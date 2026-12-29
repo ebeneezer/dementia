@@ -17,6 +17,27 @@ async function startNote(page: Page, title: string) {
   await page.keyboard.press('Enter')
 }
 
+test('Buildnummer bleibt in der Notizenübersicht klein und lässt die Bedienelemente frei', async ({page,context}) => {
+  await open(page)
+  const build = page.locator('.notes footer small')
+  await expect(build).toHaveText(/^Build \d+$/)
+  await expect(build).toHaveCSS('font-size','10px')
+  const label = await build.innerText()
+  await page.setViewportSize({width:320,height:640})
+  await context.setOffline(true)
+  await page.reload()
+  await expect(build).toHaveText(label)
+  await expect(build).toBeInViewport()
+  const count = (await page.locator('.notes footer span').boundingBox())!
+  const number = (await build.boundingBox())!
+  const compose = action(page,'Neue Notiz')
+  expect(number.x + number.width).toBeLessThan(count.x)
+  expect(count.x + count.width / 2).toBeCloseTo(160,0)
+  expect(count.x + count.width).toBeLessThan((await compose.boundingBox())!.x)
+  await compose.click()
+  await expect(build).toBeHidden()
+})
+
 test('D-04 · Zertifikatsfehler beim Offline-Start lässt lokale Notizen nutzbar', async ({page}) => {
   await page.addInitScript(() => {
     navigator.serviceWorker.register = async () => {

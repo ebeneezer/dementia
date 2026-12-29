@@ -8,6 +8,16 @@ async function menu(page:Page,item:Locator,name:string) {
   await item.click({button:'right'})
   await page.getByRole('menuitem',{name}).click()
 }
+async function touchMenu(page:Page,item:Locator,name:string) {
+  const box = (await item.boundingBox())!
+  const session = await page.context().newCDPSession(page)
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+30,y:box.y+24}]})
+  const option = page.getByRole('menuitem',{name})
+  await option.waitFor({timeout:2000})
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await session.detach()
+  await option.tap()
+}
 async function nameItem(page:Page,text:string) {
   await page.getByRole('dialog').getByRole('textbox').fill(text)
   await action(page,'OK').click()
@@ -83,7 +93,9 @@ test('Unterordner, Zyklusschutz, Papierkorb und Wiederherstellung des Baums',asy
   await page.getByRole('searchbox').fill('Hamburg')
   await expect(rows(page)).toHaveCount(0)
   await page.reload()
+  await expect(page.locator('.trash small')).toHaveText('2')
   await page.locator('.trash').click()
+  await expect(page.locator('.listTitle small')).toHaveText('1 Ordner · 1 Notiz')
   await expect(rows(page)).toContainText('Besprechung')
   await menu(page,folder(page,'Projekte'),'Wiederherstellen')
   await folder(page,'Nord').click()
@@ -197,6 +209,40 @@ test('2×2-Tabelle, Tab, Zeilen und Spalten verändern, Offline-Suche',async ({p
 
 test.describe('Mobil',()=>{
   test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  test('Leerer Ordner bleibt nach langem Druck im Papierkorb sichtbar und auffindbar',async ({page,context}) => {
+    const showFolders = async () => {
+      await action(page,'Ordner').tap()
+      await expect.poll(() => page.locator('.folders').evaluate(el => el.getBoundingClientRect().x)).toBe(0)
+    }
+    const count = page.locator('.trash small')
+    await showFolders()
+    await action(page,'Neuer Ordner').tap()
+    await nameItem(page,'Postamt')
+    await expect(page.locator('.notes h1')).toHaveText('Postamt')
+    await showFolders()
+    await touchMenu(page,folder(page,'Postamt'),'In den Papierkorb')
+    await action(page,'In den Papierkorb').tap()
+    await expect(count).toHaveText('1')
+    await expect(count).toBeVisible()
+    await expect(folder(page,'Postamt')).toHaveCount(0)
+    await context.setOffline(true)
+    await page.reload()
+    await showFolders()
+    await expect(count).toHaveText('1')
+    await page.locator('.trash').tap()
+    await expect(page.locator('.notes footer span')).toHaveText('1 Ordner')
+    await expect(folder(page,'Postamt')).toBeVisible()
+    await page.getByRole('searchbox').fill('anders')
+    await expect(page.getByText('Keine Treffer')).toBeVisible()
+    await page.getByRole('searchbox').fill('POST')
+    await expect(page.locator('.notes footer span')).toHaveText('1 Ordner')
+    await folder(page,'Postamt').tap()
+    await expect(page.locator('.notes h1')).toHaveText('Postamt')
+    await showFolders()
+    await expect(count).toHaveText('0')
+    await expect(folder(page,'Postamt')).toBeVisible()
+  })
+
   test('Formatpalette statt Tastatur und Kontextmenü per langem Druck',async ({page}) => {
     await action(page,'Neue Notiz').tap()
     await page.keyboard.insertText('Protokoll')
@@ -211,12 +257,7 @@ test.describe('Mobil',()=>{
     await expect(note(page).locator('strong')).toHaveText('Text')
     await action(page,'Notizen').tap()
     await expect.poll(() => page.locator('.notes').evaluate(el => el.getBoundingClientRect().x)).toBe(0)
-    const box = (await rows(page).boundingBox())!
-    const session = await page.context().newCDPSession(page)
-    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+30,y:box.y+30}]})
-    await page.getByRole('menuitem',{name:'Anheften'}).waitFor({timeout:2000})
-    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-    await page.getByRole('menuitem',{name:'Anheften'}).tap()
+    await touchMenu(page,rows(page),'Anheften')
     await expect(page.getByText('Angeheftet')).toBeVisible()
   })
 })

@@ -1,8 +1,15 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tauri from './src-tauri/tauri.conf.json' with { type: 'json' }
+
+// Use Tauri's Android version code as the shared preview build number.
+const [major, minor, patch] = tauri.version.split(/[-+]/)[0].split('.').map(Number)
+const { android } = tauri.bundle
+const buildNumber = 'versionCode' in android ? android.versionCode : major * 1_000_000 + minor * 1_000 + patch
 
 export default defineConfig({
   plugins: [react()],
+  define: { 'import.meta.env.VITE_BUILD_NUMBER': JSON.stringify(String(buildNumber)) },
   server: { port: 5173, strictPort: true },
   build: {
     target: 'es2022',

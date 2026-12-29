@@ -15,7 +15,11 @@ const narrow = matchMedia('(max-width: 720px)')
 const dateTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeStyle: 'short' })
 const clock = new Intl.DateTimeFormat('de-DE', { timeStyle: 'short' })
 const shortDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short' })
-const countLabel = (n: number) => n === 1 ? '1 Notiz' : n + ' Notizen'
+function countLabel(notes: number, folders: number) {
+  const label = notes === 1 ? '1 Notiz' : notes + ' Notizen'
+  if (!folders) return label
+  return folders + ' Ordner' + (notes ? ' · ' + label : '')
+}
 
 function dateGroup(time: number) {
   const today = new Date()
@@ -79,9 +83,14 @@ export default function App({ store }: { store: Store }) {
   const draft = useRef<string | undefined>(undefined)
   const query = search.trim().toLocaleLowerCase()
   const inTrash = (n: Note) => n.trashed || tree.hidden.has(n.folder)
+  // Only explicitly trashed folders have their own row. Their children
+  // return with the parent when the folder is restored.
+  const trashedFolders = folders.filter(f => f.trashed)
+  const visibleFolders = trash ? trashedFolders.filter(f => f.name.toLocaleLowerCase().includes(query)) : []
   const collect = (term: string) => notes.filter(n => inTrash(n) === trash &&
     (term ? matches(n,term) : trash || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query), [notes,folder,query,sort,tree,trash])
+  const summary = countLabel(visible.length, visibleFolders.length)
   const current = notes.find(n => n.id === selected && inTrash(n) === trash)
   const latest = useRef(current)
   latest.current = current
@@ -209,13 +218,13 @@ export default function App({ store }: { store: Store }) {
     setPane(next)
   }
 
-  function chooseFolder(next?: Folder) {
+  function chooseFolder(next?: Folder, destination: 'folders' | 'list' = 'list') {
     setTrash(!next)
     if (next) setFolderId(next.id)
     setSearch('')
     setSelected(notes.filter(n => next ? n.folder === next.id && !n.trashed : inTrash(n)).sort(pinnedFirst(sort))[0]?.id)
     listOffset.current = list.current!.scrollTop = 0
-    navigate('list')
+    navigate(destination)
   }
 
   function write(item: Item) {
@@ -268,7 +277,7 @@ export default function App({ store }: { store: Store }) {
           const remaining = tree.live.find(({folder:f}) => !tree.within(f.id,item.id))?.folder
           const fallback = remaining ?? newFolder('Notizen')
           if (!remaining) write(fallback)
-          chooseFolder(fallback)
+          chooseFolder(fallback, 'folders')
         }
       }
       if (task === 'restore') {
@@ -444,7 +453,7 @@ export default function App({ store }: { store: Store }) {
           </LibraryItem>
         })}
         <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
-          <Trash2/><span>Papierkorb</span><small>{notes.filter(inTrash).length}</small>
+          <Trash2/><span>Papierkorb</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
         </button>
       </div>
     </section>
@@ -454,7 +463,7 @@ export default function App({ store }: { store: Store }) {
           : <>
             {!sidebar && <Action label="Seitenleiste einblenden" onClick={() => setSidebar(true)}><PanelLeft /></Action>}
             <div className="listTitle"><strong>{query ? 'Suchergebnisse' : trash ? 'Papierkorb' : folder.name}</strong>
-              <small>{countLabel(visible.length)}</small></div>
+              <small>{summary}</small></div>
           </>}
         <span className="spacer" />
         <Action label="Listenoptionen" onClick={() => setMenu(!menu)}><CircleEllipsis /></Action>
@@ -476,13 +485,14 @@ export default function App({ store }: { store: Store }) {
       </header>
       {mobile && <><h1>{query ? 'Suchergebnisse' : trash ? 'Papierkorb' : folder.name}</h1>{searchBox}</>}
       <div className="rows" ref={list}>
-        {trash && !query && folders.filter(f => f.trashed).map(f =>
+        {visibleFolders.length > 0 && <h2>Ordner</h2>}
+        {visibleFolders.map(f =>
           <LibraryItem key={f.id} item={f} show={setContext}>
             <button className="folder" onClick={() => run('restore',f)} title="Ordner wiederherstellen">
               <FolderIcon/><span>{f.name}</span><RotateCcw/>
             </button>
           </LibraryItem>)}
-        {!visible.length && !(trash && !query && tree.hidden.size > 0) &&
+        {!visible.length && !visibleFolders.length &&
           <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}</div>}
         {visible.map((note, i) => {
           const group = (n: Note) => n.pinned && !trash ? 'Angeheftet' : sort === 'modified' ? dateGroup(n.modified) : ''
@@ -501,7 +511,11 @@ export default function App({ store }: { store: Store }) {
           </div>
         })}
       </div>
-      {mobile && <footer><span>{countLabel(visible.length)}</span>{!trash && newAction}</footer>}
+      <footer>
+        <small className="buildNumber">Build {import.meta.env.VITE_BUILD_NUMBER}</small>
+        {mobile && <span>{summary}</span>}
+        {mobile && !trash && newAction}
+      </footer>
     </section>
     <section className="editor" aria-label="Editor" inert={mobile && pane !== 'editor'} aria-hidden={mobile && pane !== 'editor'}>
       <header>
