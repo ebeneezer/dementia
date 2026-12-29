@@ -1,0 +1,49 @@
+# Tranche 1 und 1.5 – Prüfstand bis 0.1.5
+
+Am 29. Dezember 2026 liefen die Prüfungen auf dem Linux-Entwicklungshost mit Rust 1.100.1, Node.js 20.19.2, Playwright 1.66.1 und Chromium 161.0.8219.4. Der [Alltagstest](../IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) ist technisch im Browser durchspielbar. Die Abnahme mit der [Apple-Referenz](../APPLE-NOTIZEN-VERGLEICH.md) steht aus.
+
+## Tranche 1.5 – Vorschau 0.1.5
+
+Am 29. Dezember 2026 waren die ersten Webtests einschließlich Offline-Betrieb bestätigt. Der Android-Gerätetest mit 0.1.1 zeigte die Werkzeugleiste bei geöffneter Tastatur vollständig. Für die neu hinzugekommenen Funktionen stehen die manuellen Tests an den Geräten aus.
+
+| Bereich | Ergebnis |
+|---|---|
+| Web | Alle 24 Chromium-Tests bestanden. Sieben der neuen [Tests](../tests/library.spec.ts) liefen zusätzlich in WebKit auf Linux. Der Touchtest mit langem Druck und Formatpalette nutzt das Chromium-Protokoll. |
+| D-10 | Markierte Textstelle fett, kursiv, unterstrichen, durchgestrichen und farbig hervorgehoben. Einklappen und Suche nach Offline-Neustart, verschachtelte Nummerierung und Listentypen geprüft. |
+| D-11 | 2×2-Tabelle ausgefüllt, Zeilen und Spalten hinzugefügt, verschoben und entfernt, unter der Tabelle weitergeschrieben. Auf der HTTPS-Vorschau blieb eine fett formatierte Zelle nach dem Offline-Neuladen erhalten. |
+| D-22, lokal | Umbenennen, Anheften, Duplizieren, Verschieben, Papierkorb, Wiederherstellen und bestätigtes Löschen geprüft. Gegenläufige Verschiebevorgänge aus zwei Tabs erzeugten keinen Zyklus. Versionsverlauf und Wiederherstellung auf einem anderen Gerät sind offen. |
+| Datenformat | Sieben Rust-Tests und Austausch Rust ↔ WebAssembly mit Dokumentformat 1 und 2 bestanden. Eine mit der alten Web-App gespeicherte Checkliste blieb beim Öffnen unverändert. Nach dem Formatieren wurde nur diese Notiz neu geschrieben. Häkchen und Fettdruck blieben beim erneuten Öffnen erhalten. |
+| Android | ARM64-Debug-Build 1005. Der HTTPS-Download unter dem festen Pfad `/Dementia.apk` stimmte bytegenau mit der gebauten APK überein. Paketkennung und Signatur entsprechen Build 1001. |
+
+## Mac-Build 0.1.5
+
+Der [GitHub-Lauf mit Xcode 26.6](https://github.com/ebeneezer/dementia/actions/runs/52531486974) hat auf einem Apple-Silicon-Runner den Rust-Kern getestet, die App gebaut, ihre Architektur und Ad-hoc-Signatur geprüft und die App gestartet. Der Starttest hat den Schlüsselbund-Eintrag und die erste Ordnerdatei im leeren Profil nachgewiesen. Das auf dem Vorschau-Server bereitgestellte ZIP stimmt mit dem SHA-256-Wert des Runners überein. Offen sind das manuelle Bearbeiten im nativen Fenster, die erneute Verwendung des Schlüsselbunds nach einem Update und die Abnahme auf einem persönlichen Mac. Der Testbuild ist nicht notarisiert.
+
+## Tranche 1 – Ergebnisse aus dem Testbestand
+
+| Karte | Geprüft | Noch offen |
+|---|---|---|
+| D-00 | Vorhandenen [Mac-Bericht](Apple-Notizen-UX-Analyse.md) ausgewertet. Für Dementia liegen zwei lokale Aufnahmen der automatisierten Browserläufe vor. | Den Skydive-Lauf auf dem Mac mit Version, Anfangsstil und Sortierung vervollständigen. Der iPhone-Lauf ist mangels Gerät zurückgestellt. |
+| D-01 | Erster Start, leere Liste, Ordner anlegen, neue Notiz mit Fokus, Titel ändern, Zähler und Vorschau. Eine neue Notiz ohne Eingabe verschwindet beim Zurückgehen. | Verhalten leerer Notizen, Bildschirmtastatur und erster Fokus am Gerät vergleichen. |
+| D-02 | Listenstart mit Bindestrich und Leerzeichen, Fortsetzen und Beenden, zwei Checklistenpunkte, manuelle und automatische Sortierung. Rückgängig stellt das Häkchen zurück. | Die automatische Sortierung ist vorläufig voreingestellt. Reihenfolge und Cursor mit gleicher Einstellung prüfen. |
+| D-03 | „Kaffee“ durch „Tee“ ersetzt, einmal rückgängig gemacht, „Milch“ als dritten Eintrag kopiert. Mehrzeiliges Einfügen und simulierte Texteingabe über einen Eingabemethoden-Editor bestanden. | Autokorrektur und Auswahlgriffe auf echten Geräten prüfen. Tiptap bleibt bis dahin Kandidat. |
+| D-04 | Zwei Offline-Starts mit Suche nach „Milch“ und „Äpfel“, Schließen direkt nach dem Abhaken und nach der letzten Taste, parallele Tabs, simuliertes Speicherlimit, Neustart nach Abbruch eines nativen Schreibvorgangs und Austausch Rust ↔ WebAssembly. | Echten Speichermangel und Systemschlüsselspeicher auf Mac und Android prüfen. |
+| D-05 | Bei 15 Notizen blieb die Liste im schmalen Fenster nach Öffnen und Ändern auf dem vorherigen Bildausschnitt. Die Auswahl folgte der geänderten Notiz beim Umsortieren. Auch den Rückweg zur Ordneransicht geprüft. | Übergänge, Gesten und Alltagstest ohne Einweisung am Gerät. |
+
+## Nachweise und Grenzen
+
+### Nachtest der Android-Vorschau 0.1.1
+
+Die beiden zusätzlichen Touchtests prüfen die Position der Werkzeugleiste bei wechselnder Tastaturhöhe und bei verschobenem sichtbarem Browserbereich. In Chromium bestanden alle 16 Tests. Beim Verkleinern der Ansicht blieb die Schreibposition in einer langen Notiz sichtbar, nach dem Antippen der Checkliste ließ sich an derselben Stelle weiterschreiben. Die Tastatur wurde durch Größenänderungen simuliert.
+
+Die per QR-Code heruntergeladene ARM64-APK (Build 1001) stimmt mit dem lokalen Build überein. Signatur und Paketkennung stimmen mit 0.1.0 überein. Alle zehn normalen und runden Symbolvarianten in der APK haben transparente Ränder. Auf dem Gerät bleiben die Darstellung im Launcher und die Position der Leiste direkt über der Wortvorschlagszeile bei ein- und ausgeblendeter Tastatur zu prüfen.
+
+### Erste Vorschau 0.1.0
+
+- **Web** – Vierzehn [Browserprüfungen](../tests/notes.spec.ts) in Chromium bestanden. Die lokale Aufnahme `Desktop.webm` zeigt den Ablauf bei 1180 × 760 im Dunkelmodus. `Touch.webm` verwendet 390 × 844 mit Touch-Emulation. Die Eingaben sind skriptgesteuert. Die Aufnahmen liegen im lokalen Verzeichnis `artifacts/`.
+- **HTTPS über Tailscale** – In Chromium auf dem Entwicklungshost blockierte ein unbekanntes Testzertifikat die Registrierung des Service Workers. Nach dem Schließen des Hinweises ließ sich eine Notiz speichern und bei bestehender Verbindung erneut öffnen. In einem separaten Profil mit explizitem Vertrauen für das Serverzertifikat gelangen der Offline-Start in einem neuen Tab und die Suche nach „Milch“. Die Prüfung auf dem Mac steht aus.
+- **Abbruch** – Beim sofortigen Schließen fehlte zunächst in sechs von sechs Browserläufen das letzte Häkchen. Die Web-App übergibt die verschlüsselte Änderung jetzt noch im Eingabeereignis an IndexedDB. Der Austausch des alten Datensatzes und das Einfügen des neuen laufen in einer Transaktion. Schließen nach dem Abhaken und Schließen nach dem letzten Zeichen bestanden anschließend jeweils vier Wiederholungen und den Gesamtlauf. Der Test für fehlenden Speicher löst gezielt einen `QuotaExceededError` aus.
+- **Rust** – Fünf Tests bestanden. Beim [Abbruch im Kindprozess](../crates/core/src/disk.rs) blieb vor dem Ersetzen der Datei Revision 1 erhalten. Nach dem bestätigten Speichern war Revision 2 lesbar. Die [Testnotiz](../crates/core/tests/einkauf.json) ließ sich mit demselben Testschlüssel in [beiden Richtungen](../tests/interop.mjs) öffnen.
+- **D-08** – Der [lokale Versuch](../crates/core/tests/records.rs) kombiniert „Tee“ und das Häkchen bei „Brot“ bei unveränderter Zeilenfolge. Für verschobene, gelöschte oder neu eingefügte Zeilen reicht die Zuordnung über die Position allein nicht aus. Vor der Synchronisation sind stabile Zeilenidentitäten oder eine gleichwertige Zuordnung zu prüfen.
+- **Android** – Debug-APK für ARM64 mit SDK 36, NDK r30 und JDK 21 gebaut. Signatur und Paketinhalt geprüft. Für Gboard und Samsung-Tastatur war kein Android-Gerät über ADB verbunden.
+- **macOS** – Rust-Code für `aarch64-apple-darwin` auf Linux mit Cargo und Clippy geprüft. Build, Start und Schlüsselbundzugriff auf dem Mac stehen aus.

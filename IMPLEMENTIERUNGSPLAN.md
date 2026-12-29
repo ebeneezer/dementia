@@ -25,7 +25,9 @@ Die Web-App, die eigenständige macOS-Desktop-App und die Android-App durchlaufe
 
 Wer Apple Notizen kennt, soll in Dementia **ohne Einweisung eine Einkaufsliste schreiben, korrigieren und später über ein Wort im Text wiederfinden**. Dafür braucht man weder Konto noch Einrichtung. Nach der Installation der Apps beziehungsweise dem ersten vollständigen Laden der Web-App funktioniert der ganze Ablauf ohne Netz.
 
-Jeder Client arbeitet mit seinem eigenen lokalen Bestand. Gerätefreigabe und Abgleich folgen in Tranche 2. Die erste Tranche umfasst Titel, Fließtext, einfache Listen und Checklisten. Die weitergehende Formatierung über **Aa**, Tabellen und Anhänge folgen mit D-10 bis D-12.
+Jeder Client arbeitet mit seinem eigenen lokalen Bestand. Gerätefreigabe und Abgleich folgen in Tranche 2. Die erste Tranche umfasst Titel, Fließtext, einfache Listen und Checklisten. Formatierung und Tabellen folgen in Tranche 1.5, Anhänge in Tranche 3.
+
+Die [Prüfergebnisse der ersten Vorschau](referenzen/Tranche-1-Pruefstand.md) dokumentieren den Arbeitsstand und die noch offenen Gerätevergleiche.
 
 **Vorgeschlagene Reihenfolge**
 
@@ -121,6 +123,14 @@ Für den ersten Versuch erhält jemand, der Apple Notizen kennt, nur die Aufgabe
 
 **Zum Abschluss der Tranche** für jeden Lauf die zusätzlichen Handgriffe und Fehlversuche festhalten. Den Skydive-Auftrag in der macOS-App und im Desktop-Browser getrennt wiederholen. Die Aufnahmen und Protokolle mit D-00 vergleichen. Je Karte das Ergebnis mit Client, Version und Beleg ins Kanban eintragen. Bestätigte Abweichungen unter **Regression / Errors** erfassen und nach der Korrektur den betroffenen Schritt und den gesamten Ablauf erneut prüfen.
 
+### Tranche 1.5 – Lokale Arbeitsnotizen
+
+Für D-10 und D-11 sowie die lokalen Teile von D-22 die Arbeitsnotiz „Projekt“ anlegen. Eine Überschrift mit Unterabschnitt schreiben, einen Satz markieren, einfärben und fett setzen. Den Abschnitt einklappen, nach einem enthaltenen Wort suchen und die Suche schließen. Eine nummerierte Liste mit Unterpunkten anlegen.
+
+Eine 2×2-Tabelle füllen, Zeilen und Spalten über die Griffe ergänzen, verschieben und entfernen. Unter der Tabelle weiterschreiben. Am Telefon die Palette über **Aa** öffnen und schließen. Dabei müssen Auswahl und Schreibposition erhalten bleiben. Die Werkzeugleiste muss bei geöffneter Tastatur sichtbar bleiben.
+
+Einen Unterordner anlegen, umbenennen und verschieben. Die Notiz anheften, duplizieren und die Kopie in den Unterordner legen. Den Ordner über den Papierkorb wiederherstellen und offline erneut öffnen. Die Kopie muss unabhängig vom Original bleiben. Geräteübergreifende Wiederherstellung und frühere Fassungen bleiben offen.
+
 ### Tranche 2 – Dieselbe Notiz auf allen drei Clients
 
 Für die Abnahme von D-06 bis D-09 die Einkaufsliste auf Android beginnen, in der macOS-App ergänzen und im Browser einen Eintrag abhaken. Das Häkchen muss auf Android und dem Mac ohne manuelles Aktualisieren erscheinen. Der Abgleich ist von Anfang an Ende-zu-Ende-verschlüsselt.
@@ -131,7 +141,7 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 
 | Tranche | Ziel und Abnahme | Karten |
 |---|---|---|
-| 3 | **Eine vollständige Arbeitsnotiz führen.** Text formatieren, Tabelle, Foto und PDF einfügen. Während einer unterbrochenen Übertragung weiterschreiben. Nach Wiederverbindung lässt sich der Anhang vollständig öffnen. Export und Wiederherstellung mit einer Kopie prüfen. | D-10 bis D-13 |
+| 3 | **Eine vollständige Arbeitsnotiz führen.** Text formatieren, Tabelle, Foto und PDF einfügen. Während einer unterbrochenen Übertragung weiterschreiben. Nach Wiederverbindung lässt sich der Anhang vollständig öffnen. Export und Wiederherstellung mit einer Kopie prüfen. | D-12 und D-13 mit den Ergebnissen von D-10 und D-11 |
 | 4 | **Vertrauliche Inhalte schützen.** Notiz und Ordner getrennt sperren. Beim Gerätewechsel, in der Suche und in Vorschauen bleibt der geschützte Inhalt verborgen. | D-14 bis D-15 |
 | 5 | **OneNote schrittweise verlassen.** Einen ausgewählten Abschnitt als Kopie übernehmen, am zweiten Gerät bearbeiten und den Import wiederholen. Fehlende Inhalte müssen erkennbar sein. Es dürfen keine Dubletten entstehen. | D-16 bis D-17 |
 

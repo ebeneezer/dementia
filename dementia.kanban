@@ -41,24 +41,6 @@
           "comments": []
         },
         {
-          "id": "7734f392-ff51-4010-9ae5-f021a06cef4f",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-10 · Formatierung bei Bedarf einblenden",
-          "description": "Über Aa Überschriften, Zeichenattribute, Schriftarten und Textmarker auf die aktuelle Auswahl anwenden. Überschriften lassen sich einklappen. Das Schließen der Leiste erhält die Auswahl.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "e59b0a6f-c2d9-405b-b456-0215e2c2d044",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-11 · Tabelle in der Notiz bearbeiten",
-          "description": "Mit zwei Zeilen und zwei Spalten beginnen. Zeilen und Spalten über Griffe hinzufügen, verschieben und entfernen. Tastatur und Touch prüfen.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
           "id": "246201de-afa6-4e5e-9377-bdf03b69cf16",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-12 · Beliebige Dateien und Medien einbetten",
@@ -144,15 +126,6 @@
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-21 · Papierfarbe und Lineatur pro Notiz",
           "description": "Vorschau für blankes, liniertes, kariertes und gepunktetes Papier. Abstände und Lesbarkeit im Dunkelmodus prüfen.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "7f8296ac-8a0e-40ab-81dc-2ef5117f678a",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-22 · Anheften, Papierkorb und Versionen",
-          "description": "Häufige Notizen oben halten. Gelöschte Notizen und frühere Fassungen zurückholen, auch nach einem Gerätewechsel.",
           "labels": [],
           "checkboxes": [],
           "comments": []
@@ -328,10 +301,21 @@
             }
           ],
           "comments": []
-        },
+        }
+      ]
+    },
+    {
+      "id": "b1533b95-7e6e-42a4-ad6d-c0366fdf9742",
+      "title": "Regression / Errors",
+      "cards": []
+    },
+    {
+      "id": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+      "title": "Doing",
+      "cards": [
         {
           "id": "e42173cf-cc09-466f-9e86-d34dedd159ef",
-          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
           "title": "D-01 · Direkt losschreiben",
           "description": "Eine Aktion öffnet die neue Notiz im aktuellen Ordner. Der Cursor ist sofort bereit. Die erste Zeile ist zugleich der Titel. Einstieg ohne Konto oder Einrichtungsdialog.",
           "labels": [],
@@ -339,12 +323,12 @@
             {
               "id": "9a12a994-4391-4f73-b0b4-551fa589e221",
               "title": "Beim ersten Start einen lokalen Ordner ohne Einrichtung bereitstellen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "5f882ddd-52fc-4ef9-84ea-aed375a83988",
               "title": "Neue Notiz mit einer Aktion öffnen und sofort tippen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "e39aad75-c526-48d1-9ffe-043a701c6ed4",
@@ -354,7 +338,7 @@
             {
               "id": "c136c316-e3ef-4875-b33b-234dfad145f2",
               "title": "Titel, Wechsel zum Fließtext und laufende Vorschau prüfen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "923f3d86-23fe-4e91-85c3-83090e9f992e",
@@ -366,7 +350,7 @@
         },
         {
           "id": "1b7e1789-54a3-4194-a6ef-437508ef0a7b",
-          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
           "title": "D-02 · Listen und Checklisten beim Schreiben",
           "description": "Bindestrich und Leerzeichen beginnen eine Liste. Eingabe setzt sie fort, Eingabe im leeren Eintrag beendet sie. Checklisten sind direkt erreichbar und behalten ihre Häkchen.",
           "labels": [],
@@ -374,12 +358,12 @@
             {
               "id": "cea3e81d-30c0-41f2-abb1-91e7ff4a4f37",
               "title": "Liste mit Bindestrich und Leerzeichen am Absatzanfang beginnen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "3049390a-2f1f-4850-a0be-f9c52d855bbe",
               "title": "Liste fortsetzen und im leeren Eintrag ohne Restpunkt beenden",
-              "checked": false
+              "checked": true
             },
             {
               "id": "5bb192f5-295e-4f1d-a91b-1c17623ef856",
@@ -389,7 +373,7 @@
             {
               "id": "f680e178-a95f-4b6a-9f79-1bee50d20037",
               "title": "Checkliste mit einem Handgriff beginnen und zwei Einträge schreiben",
-              "checked": false
+              "checked": true
             },
             {
               "id": "a97bfe1d-b9c0-4c18-8338-88024dc4dd6a",
@@ -401,7 +385,7 @@
         },
         {
           "id": "f9b1c957-a76e-4037-a857-bdb6b221b591",
-          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
           "title": "D-03 · Text in der Web-App, unter macOS und auf Android bearbeiten",
           "description": "Den gemeinsamen TypeScript-Editor in der React-Oberfläche im Browser und in beiden Tauri-Apps mit D-00 vergleichen. Ein Wort markieren, ersetzen, die Änderung rückgängig machen und einen Absatz einfügen. Im Browser Desktop- und Touchbedienung prüfen, am Mac Tastatur und Maus oder Trackpad, auf Android Gboard und Samsung-Tastatur. Nach Autokorrektur Cursor und Auswahl prüfen. Keine verlorenen Zeichen oder ungewollten Fokuswechsel. Abweichungen je Client dokumentieren.",
           "labels": [],
@@ -409,17 +393,17 @@
             {
               "id": "89457df7-ee20-4d59-bca1-22e9d8e3885f",
               "title": "Gemeinsamen Editor im Browser und in beiden Tauri-Apps einbinden",
-              "checked": false
+              "checked": true
             },
             {
               "id": "ea1c06e9-2501-4dd4-bad4-66cf94558921",
               "title": "„Kaffee“ durch „Tee“ ersetzen und mit einmal Rückgängig wiederherstellen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "8ae0660b-d8fb-4acc-b003-67fe10f19ea7",
               "title": "„Milch“ als eigenen dritten Eintrag kopieren und separat einen Absatz einfügen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "98ecdee5-4017-470e-9704-d9c5b84cfb7b",
@@ -441,7 +425,7 @@
         },
         {
           "id": "98a338ca-3bb6-47d7-83f3-c1ba7c1b5725",
-          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
           "title": "D-04 · Offline sichern und wiederfinden",
           "description": "Die Notiz samt Änderungen und Listenstatus automatisch verschlüsselt ablegen. Nach einem Neustart ohne Netz nach einem Wort im Text suchen und weiterschreiben. Bei derselben Testnotiz Text, Formatierung und Häkchen zwischen nativem Rust-Kern und WebAssembly-Fassung vergleichen. Auch einen unerwarteten Abbruch und fehlenden Speicherplatz prüfen.",
           "labels": [],
@@ -449,32 +433,32 @@
             {
               "id": "7b3343d9-1e39-437c-abbf-820d2080f93d",
               "title": "Stabile Ordner- und Notizkennungen sowie versioniertes Dokumentformat umsetzen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "48686821-7eea-4377-a788-46657330e5f6",
               "title": "Automatisch verschlüsselt sichern und lokale Ablage auf Klartext prüfen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "9d66a84a-36eb-4bb5-88ba-121d882b68bf",
               "title": "Offline starten, schreiben, schließen und über „Milch“ wiederfinden",
-              "checked": false
+              "checked": true
             },
             {
               "id": "b01e4a73-2e3d-44b7-acf9-e28499fc85fa",
               "title": "Offline „Äpfel“ ergänzen und nach erneutem Start über „Äpfel“ finden",
-              "checked": false
+              "checked": true
             },
             {
               "id": "3fce43f6-93df-4de7-bd0d-34ad8b615ade",
               "title": "Testnotiz in beiden Richtungen zwischen Rust nativ und WebAssembly prüfen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "2d14ce3d-494a-4b31-af60-c3a0b6377043",
               "title": "Abbruch während und nach dem Speichern mit Testdaten prüfen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "8f446230-dad0-4586-a75c-773f856fcd5d",
@@ -484,14 +468,14 @@
             {
               "id": "8c45dccc-b33e-40b3-ade5-b8083c83b509",
               "title": "Zwei offline geänderte Kopien probeweise lokal zusammenführen",
-              "checked": false
+              "checked": true
             }
           ],
           "comments": []
         },
         {
           "id": "01f62a61-5d01-43a6-a184-acf2d67b378b",
-          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
           "title": "D-05 · Zwischen Ordner, Liste und Notiz wechseln",
           "description": "Am Desktop drei Spalten, am Telefon eine Ansicht nach der anderen. Der Rückweg erhält Position und Auswahl. Den Alltagstest ohne Einweisung durchführen. Zum Abschluss von D-01 bis D-05 den Skydive-Auftrag aus APPLE-NOTIZEN-VERGLEICH.md in Dementia wiederholen und mit Apple Notizen vergleichen. Gesten am Gerät, Übergänge per Aufnahme prüfen. Bestätigte Abweichungen unter Regression / Errors erfassen und nach der Korrektur erneut testen.",
           "labels": [],
@@ -509,7 +493,7 @@
             {
               "id": "6405d73a-ba2a-4f3d-9771-2a11f07d22e8",
               "title": "In einer langen Liste Auswahl und Scrollposition vor und nach einer Bearbeitung prüfen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "c8edadca-0b7e-4eb5-9faa-b837bf299fe1",
@@ -533,18 +517,68 @@
             }
           ],
           "comments": []
+        },
+        {
+          "id": "7734f392-ff51-4010-9ae5-f021a06cef4f",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-10 · Formatierung bei Bedarf einblenden",
+          "description": "Über Aa Überschriften, Zeichenattribute, Schriftarten und Textmarker auf die aktuelle Auswahl anwenden. Überschriften lassen sich einklappen. Das Schließen der Leiste erhält die Auswahl.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "f575841d-1b17-4770-b697-d32fb5f383a2",
+              "title": "Web 0.1.5 in Chromium und WebKit mit Überschrift, Einklappen, Marker und Zeichenformaten geprüft. Auswahl in der mobilen Formatpalette in Chromium geprüft.",
+              "checked": true
+            },
+            {
+              "id": "f80bcae2-35cc-4a28-afee-2474bbcd3fb9",
+              "title": "Formatpalette mit Android-Tastatur und am Mac mit echter Textauswahl vergleichen. Schriftwahl über Festbreite hinaus prüfen.",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "e59b0a6f-c2d9-405b-b456-0215e2c2d044",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-11 · Tabelle in der Notiz bearbeiten",
+          "description": "Mit zwei Zeilen und zwei Spalten beginnen. Zeilen und Spalten über Griffe hinzufügen, verschieben und entfernen. Tastatur und Touch prüfen.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "5fbe1541-e55b-4e39-8777-b902a37390fa",
+              "title": "Web 0.1.5 in Chromium und WebKit mit 2×2-Tabelle, Tab, Zeilen, Spalten, Text unter der Tabelle und Offline-Suche geprüft.",
+              "checked": true
+            },
+            {
+              "id": "07f591e7-5849-424d-97d4-f9ecd193b438",
+              "title": "Griffe, Touch und Schreiben mit Bildschirmtastatur auf Android sowie die Mac-App prüfen.",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "7f8296ac-8a0e-40ab-81dc-2ef5117f678a",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-22 · Anheften, Papierkorb und Versionen",
+          "description": "Häufige Notizen oben halten. Gelöschte Notizen und frühere Fassungen zurückholen, auch nach einem Gerätewechsel.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "404bff35-11a0-48b9-927e-7db40afced48",
+              "title": "Web 0.1.5 in Chromium und WebKit mit Anheften, Duplizieren, Umbenennen, Verschieben, Unterordnern, Papierkorb und Wiederherstellen geprüft.",
+              "checked": true
+            },
+            {
+              "id": "1bbefb0b-38c4-4975-a58f-633e28ba7bb7",
+              "title": "Versionsverlauf und Wiederherstellung nach Gerätewechsel prüfen.",
+              "checked": false
+            }
+          ],
+          "comments": []
         }
       ]
-    },
-    {
-      "id": "b1533b95-7e6e-42a4-ad6d-c0366fdf9742",
-      "title": "Regression / Errors",
-      "cards": []
-    },
-    {
-      "id": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
-      "title": "Doing",
-      "cards": []
     },
     {
       "id": "4cfa0108-1db6-43a4-8599-1569afae4ba6",

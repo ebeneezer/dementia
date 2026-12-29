@@ -1,0 +1,70 @@
+# Dementia
+
+Eine lokale Notiz-App für Web, macOS und Android. Die Vorschau 0.1.5 erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel. Der [Prüfstand](referenzen/Tranche-1-Pruefstand.md) trennt automatisierte Tests von der ausstehenden Abnahme am Gerät.
+
+**Für die Vorschau bitte Testdaten verwenden.** Jeder Client hat einen eigenen lokalen Bestand. Es gibt noch keinen Abgleich, Export oder Wiederherstellungsweg. Beim Löschen der Website- oder App-Daten können Notizen und Schlüssel verloren gehen.
+
+## Start im Browser
+
+Vorausgesetzt sind Node.js ab 20.19 in der 20er-Reihe oder ab 22.12, npm und ein aktuelles stabiles Rust mit Cargo. Im Projektverzeichnis ausführen.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.131 --locked
+npm ci
+npm run build
+npm run preview
+```
+
+Die angezeigte localhost-Adresse in einem normalen Browserprofil öffnen. Für den Offline-Test die Seite einmal vollständig laden, dann das Netz trennen und dieselbe Adresse erneut öffnen. Die Dateien in `dist/` gehören ins Stammverzeichnis eines HTTPS-Servers oder auf localhost. Der Entwicklungsserver `npm run dev` dient der Arbeit am Editor und registriert keinen Offline-Cache.
+
+Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für diese IP vertrauen. Wer die Zertifikatswarnung nur überspringt, kann unter Umständen Notizen bearbeiten, während der Browser den Service Worker für den Offline-Start blockiert. Nach der Zertifikatsprüfung im selben Browserprofil dieselbe Adresse einschließlich Port erneut öffnen. Website-Daten und Schlüssel beibehalten.
+
+**Neue Notiz** setzt die Einfügemarke in die Titelzeile. Nach der Eingabetaste beginnt der Text. Ein Bindestrich mit Leerzeichen startet eine Liste. Eine leere Listenzeile mit der Eingabetaste verlassen. Die Checkliste ist über die Werkzeugleiste erreichbar. Das Menü über der Notizenliste steuert, ob erledigte Punkte nach unten rücken. Die Suche umfasst alle lokalen Ordner.
+
+## Arbeiten mit Version 0.1.5
+
+- **Aa** formatiert den markierten Text oder den aktuellen Absatz. Verfügbar sind Titel, zwei Überschriftenebenen, Text, Festbreite, Zitat, Fett, Kursiv, Unterstreichen, Durchstreichen und fünf Markerfarben. Auf schmalen Bildschirmen nimmt die Palette den Platz der Tastatur ein. Das Schließen bringt die Einfügemarke zurück.
+- **Abschnitte** über den Pfeil neben der Überschrift einklappen. Während einer Suche bleiben Treffer in eingeklappten Abschnitten sichtbar.
+- **Listen** beginnen mit `- `, `* ` oder `1. `. Mit Tab und Umschalt+Tab den Einzug ändern. Auf dem Telefon liegen die beiden Einzugstasten unter **Aa**.
+- **Tabelle** fügt zwei Zeilen und zwei Spalten ein. Die Griffe links und oben steuern die jeweilige Zeile oder Spalte. Tab springt zur nächsten Zelle. Unter der Tabelle kann man direkt weiterschreiben.
+- **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Den Ordner wiederherstellen, um den ganzen Zweig zurückzuholen. Endgültiges Löschen braucht eine weitere Bestätigung und ist nur für direkt gelöschte Notizen und leere Ordner verfügbar.
+
+Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F für die Suche, D für ein Duplikat und N für eine neue Notiz. Umschalt+N mit derselben Zusatztaste legt einen Ordner an. F2 benennt die Auswahl um. Manche Browser reservieren einzelne Tastenkürzel.
+
+**Beim Update** die bisherigen Daten und Schlüssel behalten. Im Browser die Seite online neu laden, alle Dementia-Tabs schließen und wieder öffnen. Alte Notizen werden erst beim Bearbeiten im neuen Format gespeichert. Danach kann die bisherige App-Version den Bestand nicht mehr vollständig öffnen.
+
+## Native Apps
+
+Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die Versionsnummer der Vorschau ist 0.1.5, die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
+
+- **macOS** mit Xcode und dem Rust-Ziel für den jeweiligen Mac. `npm run tauri -- dev` startet die App, `npm run tauri -- build --bundles app` erstellt das App-Paket.
+- **Android ARM64** mit JDK 21, SDK 36, Build-Tools 36.0.0 und NDK. `JAVA_HOME`, `ANDROID_HOME` und `NDK_HOME` auf die jeweiligen Installationen setzen. Das Gradle-Projekt ist bereits enthalten.
+
+```sh
+rustup target add aarch64-linux-android
+CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
+```
+
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.5 (Build 1005) verwendet dieselbe Debug-Signatur wie 0.1.1 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+
+Android verwendet die transparenten PNGs für das normale und das runde App-Symbol. Beim erneuten Erzeugen der Symbole darauf achten, dass kein adaptives Symbol mit weißem Hintergrund die PNGs ab Android 8 überlagert.
+
+### macOS über GitHub Actions
+
+Der [Workflow](.github/workflows/macos.yml) baut für Apple Silicon auf einem macOS-Runner mit Xcode. Änderungen am Programm auf `ci/macos-tranche-1-5` lösen den Lauf aus. Der Runner prüft den Rust-Kern und die Signatur, startet die App mit einem leeren Profil und prüft, ob der Schlüsselbund-Eintrag und die erste verschlüsselte Ordnerdatei angelegt werden. Das Artefakt enthält `Dementia-Mac.zip` mit der fertigen App. Der Testbuild ist ad hoc signiert und hat keine Apple-Notarisierung.
+
+## Prüfungen
+
+```sh
+npx playwright install chromium
+npm test
+```
+
+Der Lauf prüft den Rust-Kern, baut die Web-App, tauscht eine verschlüsselte Testnotiz zwischen nativem Rust und WebAssembly aus und testet die Oberfläche in Chromium. `cargo test` im Projektstamm führt nur die Tests des Kerns aus.
+
+## Lokale Daten
+
+Der [Rust-Kern](crates/core/src/lib.rs) verschlüsselt Ordner und Notizen einzeln mit AES-256-GCM. Titel, Vorschau und Suchergebnisse werden aus den geöffneten Notizen abgeleitet. Notiz- und Ordnerkennungen sind UUIDs. Aufeinanderfolgende Zeilen derselben Listenart bilden eine Liste.
+
+Im Web liegen verschlüsselte Datensätze, der eingepackte Datenschlüssel und ein nicht exportierbarer Web-Crypto-Schlüssel im selben Browserprofil. Code, der unter derselben Herkunft ausgeführt wird, kann die Daten über dieses Profil öffnen. Die native App verwendet den Systemschlüsselspeicher und schreibt die verschlüsselten Dateien im lokalen App-Verzeichnis. Die Gerätesperre und die später geplanten Notizsperren sind eigene Schutzmechanismen.
