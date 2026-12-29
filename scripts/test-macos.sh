@@ -8,7 +8,7 @@ bundle=$(plutil -extract CFBundleIdentifier raw "$plist")
 [[ "$bundle" == io.github.ebeneezer.dementia ]]
 binary=$(plutil -extract CFBundleExecutable raw "$plist")
 exe="$app/Contents/MacOS/$binary"
-lipo -verify_arch arm64 "$exe"
+lipo "$exe" -verify_arch arm64
 codesign --verify --deep --strict --verbose=2 "$app"
 
 records="$HOME/Library/Application Support/$bundle/records"
