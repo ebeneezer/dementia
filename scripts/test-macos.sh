@@ -11,6 +11,23 @@ exe="$app/Contents/MacOS/$binary"
 lipo "$exe" -verify_arch arm64
 codesign --verify --deep --strict --verbose=2 "$app"
 
+icon=src-tauri/icons/Dementia.icon
+cmp assets/Dementia-App-Icon-Transparent-1024.png "$icon/Assets/Note.png"
+test -s "$app/Contents/Resources/Assets.car"
+test -n "$(plutil -extract CFBundleIconName raw "$plist")"
+test -s "$app/Contents/Resources/$(plutil -extract CFBundleIconFile raw "$plist")"
+ictool="$(dirname "$(xcode-select -p)")/Applications/Icon Composer.app/Contents/Executables/ictool"
+icon_checks=("$app")
+if [[ -x "$ictool" ]]; then
+  for style in Default Dark; do
+    preview="$RUNNER_TEMP/$style.png"
+    "$ictool" "$icon" --export-image --output-file "$preview" --platform macOS \
+      --rendition "$style" --width 256 --height 256 --scale 1
+    icon_checks+=("$preview")
+  done
+fi
+xcrun swift scripts/check-macos-icon.swift "${icon_checks[@]}"
+
 records="$HOME/Library/Application Support/$bundle/records"
 test ! -e "$records"
 "$exe" &

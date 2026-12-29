@@ -1,0 +1,27 @@
+{
+  "fill": { "solid": "srgb:0.12941,0.12941,0.12941,1.00000" },
+  "groups": [
+    {
+      "layers": [
+        {
+          "name": "Notizzettel",
+          "image-name": "Note.png",
+          "glass": false,
+          "position": {
+            "scale": 1.104043,
+            "translation-in-points": [7.18, 20.98]
+          }
+        },
+        {
+          "name": "Graphit",
+          "image-name": "Graphite.svg",
+          "glass": false
+        }
+      ],
+      "specular": false,
+      "shadow": { "kind": "layer-color", "opacity": 0 },
+      "translucency": { "enabled": false, "value": 0 }
+    }
+  ],
+  "supported-platforms": { "squares": "shared" }
+}
