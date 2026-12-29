@@ -96,7 +96,11 @@ export default function App({ store }: { store: Store }) {
   latest.current = current
   const closeFormat = useCallback((focus:boolean) => {
     setFormat(false)
-    if (focus) editor.current?.commands.focus()
+    if (focus && editor.current) {
+      // Restore the selection before WebKit can insert text after a replaced paragraph.
+      editor.current.view.focus()
+      editor.current.commands.scrollIntoView()
+    }
   }, [])
   useEffect(() => {setFormat(false); setContext(undefined)},[pane,selected,mobile])
   useLayoutEffect(() => {

@@ -1,4 +1,4 @@
-import { Editor, Mark, Node, InputRule } from '@tiptap/core'
+import { Editor, Mark, Node, InputRule, isMacOS, isiOS } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Text from '@tiptap/extension-text'
 import Bold from '@tiptap/extension-bold'
@@ -153,6 +153,10 @@ export function setStyle(editor: Editor, style: Style) {
   return editor.commands.updateAttributes('paragraph', {style, kind:'text', folded:false, checked:false, indent:0})
 }
 
+// Apple Notes and the common Windows/Linux bindings use different digits.
+export const appleKeys = isMacOS() || isiOS()
+export const listKeys = appleKeys ? {bullet:7, dash:8, number:9} : {bullet:8, dash:9, number:7}
+
 export function toggleList(editor: Editor, kind: List) {
   const active = editor.isActive('paragraph', {kind})
   return editor.commands.updateAttributes('paragraph', {
@@ -220,8 +224,9 @@ const Paragraph = Node.create({
       'Mod-Home': () => editor.commands.setTextSelection(1),
       'Shift-Enter': () => editor.commands.splitBlock(),
       'Mod-Shift-l': () => toggleList(editor, 'task'),
-      'Mod-Shift-7': () => toggleList(editor, 'number'),
-      'Mod-Shift-8': () => toggleList(editor, 'bullet'),
+      ['Mod-Shift-' + listKeys.bullet]: () => toggleList(editor, 'bullet'),
+      ['Mod-Shift-' + listKeys.dash]: () => toggleList(editor, 'dash'),
+      ['Mod-Shift-' + listKeys.number]: () => toggleList(editor, 'number'),
       'Mod-Alt-1': () => setStyle(editor, 'title'),
       'Mod-Alt-2': () => setStyle(editor, 'heading'),
       'Mod-Alt-3': () => setStyle(editor, 'subheading'),

@@ -288,6 +288,7 @@ dialog p { overflow-wrap: anywhere }
 .formatPanel button[aria-pressed=true] { background:var(--active); color:var(--accent) }
 .formatPanel .styleOptions button { position:relative; justify-content:flex-start; padding-left:30px; width:100%; color:var(--ink) }
 .styleOptions svg { width:15px; position:absolute; left:8px }
+.styleOptions kbd { margin-left:auto; font:inherit; font-size:13px; color:var(--secondary) }
 .styleOptions [data-style=title] { font-size:20px; font-weight:700 }
 .styleOptions [data-style=heading] { font-size:17px; font-weight:650 }
 .styleOptions [data-style=subheading] { font-weight:600 }
@@ -309,6 +310,7 @@ dialog p { overflow-wrap: anywhere }
 @media (hover:hover) {
   .formatPanel button:hover { background:var(--hover) }
   .formatPanel .styleOptions button:hover { background:var(--blue); color:white }
+  .formatPanel .styleOptions button:hover kbd { color:inherit }
   .fold[aria-expanded=true] { opacity: 0 }
   p:hover > .fold, .fold:focus-visible { opacity:1 }
 }

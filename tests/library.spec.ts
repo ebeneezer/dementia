@@ -199,6 +199,43 @@ test('Schriftfarbe vor der Eingabe in einer Tabellenzelle wählen und wechseln',
   await expect(cell.locator('[data-text-color=blue]')).toHaveCount(0)
 })
 
+test('Absatzstile nummerieren die Auswahl und setzen die Liste offline fort',async ({page,context}) => {
+  await write(page,'Besorgungen')
+  await page.keyboard.insertText('Brot')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Milch')
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.press('Shift+Home')
+  await format(page,'Nummerierte Liste')
+  const items = note(page).locator('p[data-kind=number]')
+  await expect(items).toHaveText(['Brot','Milch'])
+  await expect(note(page)).toBeFocused()
+  await page.keyboard.press('Control+End')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Tee')
+  await action(page,'Formatierung').click()
+  const styles = page.getByRole('group',{name:'Absatzstile'})
+  await expect(styles.getByRole('button',{name:'Nummerierte Liste'})).toHaveAttribute('aria-pressed','true')
+  await page.keyboard.press('Escape')
+  await context.setOffline(true)
+  await page.reload()
+  await expect(items).toHaveText(['Brot','Milch','Tee'])
+  for(let i=0;i<3;i++) await expect(items.nth(i)).toHaveAttribute('data-number',String(i+1))
+})
+
+test('Absatzstile verwenden die Mac-Kürzel für die drei Listenarten',async ({page}) => {
+  await page.addInitScript(()=>Object.defineProperty(navigator,'platform',{value:'MacIntel'}))
+  await page.reload()
+  await write(page,'Plan')
+  await page.keyboard.insertText('Eintrag')
+  const item = note(page).locator('p').nth(1)
+  for(const [key,kind] of [['7','bullet'],['8','dash'],['9','number'],['9','text']]){
+    await page.keyboard.press('Meta+Shift+'+key)
+    await expect(item).toHaveAttribute('data-kind',kind)
+    await expect(item).toHaveText('Eintrag')
+  }
+})
+
 test('Verschachtelte Nummerierung und Listentypen per Tastatur',async ({page}) => {
   await write(page,'Gliederung')
   const p = note(page).locator('p')
@@ -263,6 +300,21 @@ test('2×2-Tabelle, Tab, Zeilen und Spalten verändern, Offline-Suche',async ({p
 
 test.describe('Mobil',()=>{
   test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  test('Nummerierte Liste und Schnellzugriff im mobilen Formatmenü stimmen überein',async ({page}) => {
+    await write(page,'Reise')
+    await action(page,'Formatierung').tap()
+    await action(page,'Nummerierte Liste').tap()
+    await expect(action(page,'Nummerierung')).toHaveAttribute('aria-pressed','true')
+    await action(page,'Format schließen').tap()
+    await page.keyboard.insertText('Koffer')
+    await expect(note(page).locator('p[data-number="1"]')).toHaveText('Koffer')
+    await action(page,'Formatierung').tap()
+    await expect(action(page,'Nummerierte Liste')).toBeInViewport()
+    await action(page,'Nummerierung').tap()
+    await expect(action(page,'Nummerierte Liste')).toHaveAttribute('aria-pressed','false')
+    await expect(note(page).locator('p[data-number]')).toHaveCount(0)
+  })
+
   test('Schriftfarbe im schmalen Formatmenü erhält die Auswahl',async ({page}) => {
     await page.setViewportSize({width:320,height:640})
     await action(page,'Neue Notiz').tap()

@@ -4,12 +4,13 @@ import {CellSelection, moveTableColumn, moveTableRow, selectedRect, TableMap} fr
 import {TextSelection} from '@tiptap/pm/state'
 import {Bold, Check, ChevronDown, ChevronUp, Ellipsis, EllipsisVertical, Highlighter, IndentDecrease,
   IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, RotateCcw, Strikethrough, Underline, X} from 'lucide-react'
-import {changeIndent, setStyle, toggleList} from './editor'
+import {appleKeys, changeIndent, listKeys, setStyle, toggleList} from './editor'
 import {colors, textColors, type Color, type List as ListType, type Style, type TextColor} from './model'
 
-const styles: [Style,string][] = [
+const styles: [Style | keyof typeof listKeys,string][] = [
   ['title','Titel'], ['heading','Überschrift'], ['subheading','Unterüberschrift'],
-  ['text','Text'], ['mono','Festbreite'], ['quote','Zitat'],
+  ['text','Text'], ['mono','Festbreite'], ['bullet','Aufzählungsliste'],
+  ['dash','Spiegelstrichliste'], ['number','Nummerierte Liste'], ['quote','Zitat'],
 ]
 const lists: [ListType,string,ReactNode][] = [
   ['bullet','Aufzählung',<List/>], ['dash','Strichliste',<ListMinus/>],
@@ -52,10 +53,19 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
   return <div ref={panel} className="formatPanel" role="group" aria-label="Format" onMouseDown={e => e.preventDefault()}>
     {mobile && <div className="panelHeading"><strong>Format</strong><span className="spacer"/>
       {tool('Format schließen', <X/>, () => close(true))}</div>}
-    <div className="styleOptions">
-      {styles.map(([id,label]) => <button key={id} data-style={id} aria-pressed={style === id && kind === 'text'}
-        onClick={() => {setStyle(editor, id); if (!mobile) close(true)}}>
-        {!mobile && style === id && kind === 'text' && <Check/>}{label}</button>)}
+    <div className="styleOptions" role="group" aria-label="Absatzstile">
+      {styles.map(([id,label]) => {
+        const list = id === 'bullet' || id === 'dash' || id === 'number'
+        const selected = list ? kind === id : style === id && kind === 'text'
+        return <button key={id} data-style={id} aria-pressed={selected} onClick={() => {
+          if (list) toggleList(editor,id)
+          else setStyle(editor,id)
+          if (!mobile) close(true)
+        }}>
+          {!mobile && selected && <Check/>}{label}
+          {!mobile && list && <kbd aria-hidden="true">{appleKeys ? '⇧⌘' : 'Strg+⇧+'}{listKeys[id]}</kbd>}
+        </button>
+      })}
     </div>
     <div className="formatRow">
       {tool('Fett',<Bold/>,() => editor.commands.toggleBold(), editor.isActive('bold'))}
