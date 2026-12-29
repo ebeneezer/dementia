@@ -1,0 +1,381 @@
+import { test, expect, type Page } from '@playwright/test'
+
+const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const editor = (page: Page) => page.getByRole('textbox', { name: 'Notiz', exact: true })
+const search = (page: Page) => page.getByRole('searchbox')
+const rows = (page: Page) => page.locator('.row')
+const open = async (page: Page) => {
+  await page.goto('/')
+  await action(page, 'Neue Notiz').waitFor()
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+}
+
+async function startNote(page: Page, title: string) {
+  await action(page, 'Neue Notiz').click()
+  await expect(editor(page)).toBeFocused()
+  await page.keyboard.insertText(title)
+  await page.keyboard.press('Enter')
+}
+
+test('D-04 · Zertifikatsfehler beim Offline-Start lässt lokale Notizen nutzbar', async ({page}) => {
+  await page.addInitScript(() => {
+    navigator.serviceWorker.register = async () => {
+      throw new DOMException('An SSL certificate error occurred when fetching the script.', 'SecurityError')
+    }
+  })
+  await page.goto('/')
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('HTTPS-Zertifikat')
+  await action(page, 'Hinweis schließen').click()
+  await expect(alert).toHaveCount(0)
+  await startNote(page, 'Lokal gespeichert')
+  await page.reload()
+  await expect(rows(page)).toContainText('Lokal gespeichert')
+})
+
+test('D-04 · fehlgeschlagene Installation des Offline-Caches melden', async ({page}) => {
+  await page.addInitScript(() => {
+    const worker = Object.assign(new EventTarget(), {state: 'installing'})
+    navigator.serviceWorker.register = async () => {
+      setTimeout(() => {
+        worker.state = 'redundant'
+        worker.dispatchEvent(new Event('statechange'))
+      }, 0)
+      return {installing: worker} as unknown as ServiceWorkerRegistration
+    }
+  })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('App-Dateien')
+})
+
+test('D-01 und D-05 · Ordner, Titel, Vorschau und Fokus', async ({page}) => {
+  await open(page)
+  await expect(action(page, 'Checkliste')).toBeDisabled()
+  await action(page, 'Neuer Ordner').click()
+  await page.getByLabel('Ordnername').fill('Dementia UX')
+  await action(page, 'OK').click()
+  await startNote(page, 'Einkauf Samstag')
+  await page.keyboard.type('Test-Wort')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page)).toContainText('Test-Wort')
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.press('End')
+  await page.keyboard.press('Control+Shift+ArrowLeft')
+  await page.keyboard.type('Sonntag')
+  await expect(rows(page).locator('strong')).toHaveText('Einkauf Sonntag')
+  await expect(rows(page)).toHaveCount(1)
+  await rows(page).click()
+  await expect(rows(page)).toBeFocused()
+  await editor(page).click()
+  await expect(rows(page)).toHaveAttribute('aria-current', 'true')
+  await page.locator('.folder').first().click()
+  await expect(rows(page)).toHaveCount(0)
+  await search(page).fill('test-wort')
+  await expect(rows(page)).toContainText('Dementia UX')
+})
+
+test('D-01 bis D-05 · Einkauf, Rückgängig, Zwischenablage und zwei Offline-Starts', async ({page, context}) => {
+  await open(page)
+  await context.setOffline(true)
+  await page.reload()
+  await startNote(page, 'Einkauf Samstag')
+  const k = page.keyboard
+  const lines = editor(page).locator('p')
+  await k.type('- Kaffee')
+  await k.press('Enter')
+  await k.type('Milch')
+  await expect(lines.nth(1)).toHaveAttribute('data-kind', 'dash')
+  await expect(lines.nth(2)).toHaveAttribute('data-kind', 'dash')
+  await k.press('ArrowUp')
+  await k.press('Home')
+  await k.press('Shift+End')
+  await k.type('Tee')
+  await expect(lines.nth(1)).toHaveText('Tee')
+  await k.press('Control+z')
+  await expect(lines.nth(1)).toHaveText('Kaffee')
+  await k.press('Control+End')
+  await k.press('Shift+Home')
+  await k.press('Control+c')
+  await k.press('End')
+  await k.press('Enter')
+  await k.press('Control+v')
+  await expect(lines.nth(3)).toHaveText('Milch')
+  await k.press('Enter')
+  await k.press('Enter')
+  await expect(lines.nth(4)).toHaveAttribute('data-kind', 'text')
+  await action(page, 'Checkliste').click()
+  await k.type('Brot')
+  await k.press('Enter')
+  await k.type('Butter')
+  await page.getByRole('checkbox', {name:'Brot'}).click()
+  await expect(editor(page)).toBeFocused()
+  await expect(lines).toHaveText(['Einkauf Samstag','Kaffee','Milch','Milch','Butter','Brot'])
+  await rows(page).first().click()
+  await editor(page).click()
+  await page.close()
+  const second = await context.newPage()
+  await second.goto('/')
+  await search(second).fill('milch')
+  await expect(rows(second)).toHaveCount(1)
+  await expect(editor(second).locator('.match')).toHaveCount(2)
+  await expect(second.getByRole('checkbox', {name:'Brot'})).toBeChecked()
+  await expect(second.getByRole('checkbox', {name:'Butter'})).not.toBeChecked()
+  await editor(second).click()
+  await second.keyboard.press('Control+End')
+  await second.keyboard.press('Enter')
+  await second.keyboard.press('Enter')
+  await second.keyboard.insertText('Äpfel 🍏')
+  await expect(editor(second)).toContainText('Äpfel')
+  await second.close()
+  const third = await context.newPage()
+  await third.goto('/')
+  await search(third).fill('Äpfel')
+  await expect(rows(third)).toHaveCount(1)
+  await expect(editor(third).locator('p')).toHaveText(['Einkauf Samstag','Kaffee','Milch','Milch','Butter','Brot','Äpfel 🍏'])
+  await expect(editor(third).locator('[data-kind=dash]')).toHaveCount(3)
+})
+
+test('D-04 · Kontingent erschöpft, erneut speichern, verschlüsselte Ablage', async ({ page }) => {
+  await open(page)
+  await startNote(page, 'Testwort6192')
+  await page.evaluate(() => {
+    const add = IDBObjectStore.prototype.add
+    Object.assign(window, { restore: () => { IDBObjectStore.prototype.add = add } })
+    IDBObjectStore.prototype.add = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  })
+  await page.keyboard.insertText('Probe7053')
+  await expect(page.getByRole('alert')).toContainText('nicht gesichert')
+  await expect(editor(page)).toContainText('Probe7053')
+  await page.evaluate(() => (window as unknown as {restore: () => void}).restore())
+  await action(page, 'Erneut versuchen').click()
+  await expect(page.getByRole('alert')).toBeHidden()
+  const info = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>(resolve => {
+      const request = indexedDB.open('dementia')
+      request.onsuccess = () => resolve(request.result)
+    })
+    const contents = await Promise.all(['records','keys'].map(store => new Promise<unknown[]>(resolve => {
+      const request = db.transaction(store).objectStore(store).getAll()
+      request.onsuccess = () => resolve(request.result)
+    })))
+    return { data: JSON.stringify(contents, (_, v) => v instanceof Uint8Array ? new TextDecoder().decode(v) : v),
+      local: JSON.stringify(localStorage), count: contents[0].length }
+  })
+  expect(info.count).toBe(2)
+  expect(info.data + info.local).not.toMatch(/Testwort6192|Probe7053/)
+  await page.reload()
+  await expect(editor(page).locator('p')).toHaveText(['Testwort6192','Probe7053'])
+})
+
+test('D-04 · zweiter Tab überschreibt keinen neueren Stand', async ({page, context}) => {
+  await open(page)
+  await startNote(page,'Ursprung')
+  await page.keyboard.type('Text')
+  await expect(rows(page)).toContainText('Text')
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(editor(other)).toContainText('Text')
+  await page.keyboard.insertText(' Eins')
+  await expect(editor(page)).toContainText('Text Eins')
+  await editor(other).click()
+  await other.keyboard.press('Control+End')
+  await other.keyboard.insertText(' Zwei')
+  await expect(other.getByRole('alert')).toContainText('anderen Fenster')
+  await page.reload()
+  await expect(editor(page)).toContainText('Text Eins')
+})
+
+test.describe('Schmales Touchfenster', () => {
+  test.use({ viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true })
+  test('D-03 · Werkzeugleiste und Schreibposition bei wechselnder Tastaturhöhe', async ({page}) => {
+    await open(page)
+    await action(page, 'Neue Notiz').tap()
+    await expect(editor(page)).toBeFocused()
+    for (let i = 1; i <= 20; i++) {
+      await page.keyboard.insertText('Zeile ' + i)
+      await page.keyboard.press('Enter')
+    }
+    await page.keyboard.insertText('Eingabe')
+    const toolbar = page.locator('.editor footer')
+    const bottom = () => toolbar.evaluate(el => el.getBoundingClientRect().bottom)
+    const caretVisible = () => page.evaluate(() => {
+      const rect = getSelection()!.getRangeAt(0).getBoundingClientRect()
+      const area = document.querySelector('.page')!.getBoundingClientRect()
+      return rect.height > 0 && rect.top >= area.top && rect.bottom <= area.bottom
+    })
+    await expect.poll(bottom).toBe(844)
+    // The native app reduces the WebView's height, including the suggestion row.
+    for (const height of [504, 454]) {
+      await page.setViewportSize({width: 390, height})
+      await expect.poll(bottom).toBe(height)
+      await expect.poll(caretVisible).toBe(true)
+    }
+    await action(page, 'Checkliste').tap()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.insertText(' bleibt')
+    await expect(page.getByRole('checkbox', {name:'Eingabe bleibt'})).toBeVisible()
+    await page.setViewportSize({width: 390, height: 844})
+    await expect.poll(bottom).toBe(844)
+    await expect.poll(caretVisible).toBe(true)
+  })
+
+  test('D-03 · Werkzeugleiste folgt der sichtbaren Browserfläche ohne doppelten Abstand', async ({page}) => {
+    await open(page)
+    await action(page, 'Neue Notiz').tap()
+    await expect(editor(page)).toBeFocused()
+    const fit = (height: number, offsetTop: number) => page.evaluate(({height, offsetTop}) => {
+      const viewport = window.visualViewport!
+      Object.defineProperties(viewport, {
+        height: {value: height, configurable: true}, offsetTop: {value: offsetTop, configurable: true},
+      })
+      viewport.dispatchEvent(new Event('resize'))
+    }, {height, offsetTop})
+    const bounds = () => page.locator('.editor footer').evaluate(el => [
+      document.querySelector('.editor header')!.getBoundingClientRect().top,
+      el.getBoundingClientRect().bottom,
+    ])
+    await fit(430, 30)
+    await expect.poll(bounds).toEqual([30, 460])
+    await fit(395, 0)
+    await expect.poll(bounds).toEqual([0, 395])
+    await fit(844, 0)
+    await expect.poll(bounds).toEqual([0, 844])
+  })
+
+  test('D-02 und D-05 · Tastaturfokus, Checkliste und Rückweg', async ({ page }) => {
+    await open(page)
+    await action(page, 'Neue Notiz').tap()
+    await expect(editor(page)).toBeFocused()
+    await page.keyboard.type('Einkauf Samstag')
+    await page.keyboard.press('Enter')
+    await action(page,'Checkliste').tap()
+    await page.keyboard.type('Brot')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Butter')
+    await page.getByRole('checkbox', {name:'Brot'}).tap()
+    await expect(page.getByRole('checkbox', {name:'Brot'})).toBeChecked()
+    await expect(editor(page)).toBeFocused()
+    await action(page, 'Notizen').tap()
+    await expect(rows(page)).toHaveCount(1)
+    await rows(page).tap()
+    await expect(editor(page)).toBeVisible()
+    await page.goBack()
+    await expect(rows(page)).toBeVisible()
+    await action(page, 'Ordner').tap()
+    await expect(page.locator('.folder')).toBeVisible()
+    await page.locator('.folder').tap()
+    await expect(rows(page)).toContainText('Einkauf Samstag')
+    await page.goBack()
+    await expect(page.getByRole('heading', { name: 'Ordner', exact: true })).toBeVisible()
+  })
+
+  test('D-05 · Listenposition bleibt erhalten', async ({ page }) => {
+    await open(page)
+    for (let i = 0; i < 15; i++) {
+      await action(page,'Neue Notiz').tap()
+      await expect(editor(page)).toBeFocused()
+      await page.keyboard.insertText('Eintrag ' + i)
+      await action(page,'Notizen').tap()
+      await expect(rows(page).first()).toContainText('Eintrag ' + i)
+    }
+    const list = page.locator('.rows')
+    // Let the slide finish before positioning the list. Otherwise Playwright
+    // scrolls the moving tap target into view before dispatching touchstart.
+    await expect.poll(() => page.locator('.notes').evaluate(el => el.getBoundingClientRect().x)).toBe(0)
+    await list.evaluate(el => {el.scrollTop = 191})
+    const pos = await list.evaluate(el => el.scrollTop)
+    expect(pos).toBeGreaterThan(0)
+    await rows(page).nth(6).tap()
+    await action(page, 'Notizen').tap()
+    await expect(list).toBeVisible()
+    expect(await list.evaluate(el => el.scrollTop)).toBe(pos)
+    await expect(rows(page).nth(6)).toHaveAttribute('aria-current','true')
+    await expect.poll(() => page.locator('.notes').evaluate(el => el.getBoundingClientRect().x)).toBe(0)
+    await rows(page).nth(6).tap()
+    await editor(page).tap()
+    await page.keyboard.press('Control+End')
+    await page.keyboard.insertText(' neu')
+    await action(page, 'Notizen').tap()
+    await expect(rows(page).first()).toHaveAttribute('aria-current', 'true')
+    await expect(rows(page).first()).toContainText('Eintrag 8 neu')
+    expect(await list.evaluate(el => el.scrollTop)).toBe(pos)
+  })
+})
+
+test('D-03 · Absatz einfügen und nach einer IME-Eingabe weiterschreiben', async ({page, context}) => {
+  await context.grantPermissions(['clipboard-write', 'clipboard-read'])
+  await open(page)
+  await startNote(page, 'Absätze')
+  await page.evaluate(() => navigator.clipboard.writeText('Erste Zeile\nZweite Zeile'))
+  await page.keyboard.press('Control+v')
+  const paragraphs = editor(page).locator('p')
+  await expect(paragraphs).toHaveText(['Absätze', 'Erste Zeile', 'Zweite Zeile'])
+  await page.keyboard.press('Enter')
+  const input = await context.newCDPSession(page)
+  await input.send('Input.imeSetComposition', {text: 'Apfel', selectionStart: 5, selectionEnd: 5})
+  await input.send('Input.insertText', {text: 'Äpfel'})
+  await page.keyboard.type(' und Birnen')
+  await expect(paragraphs.last()).toHaveText('Äpfel und Birnen')
+  await expect(editor(page)).toBeFocused()
+})
+
+test('D-04 · zwei gleichzeitige erste Starts erzeugen genau einen Ordner', async ({page, context}) => {
+  const other = await context.newPage()
+  await Promise.all([open(page), open(other)])
+  await page.reload()
+  await expect(page.locator('.folder')).toHaveCount(1)
+})
+
+test('D-02 · manuelle Sortierung und Häkchen rückgängig machen', async ({page}) => {
+  await open(page)
+  await action(page, 'Listenoptionen').click()
+  await action(page, 'Erledigtes nach unten').click()
+  await startNote(page, 'To-do')
+  await action(page, 'Checkliste').click()
+  await page.keyboard.type('Brot')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Butter')
+  await page.getByRole('checkbox', {name:'Brot'}).click()
+  await expect(editor(page).locator('p')).toHaveText(['To-do','Brot','Butter'])
+  await expect(page.getByRole('checkbox', {name:'Brot'})).toBeChecked()
+  await action(page, 'Rückgängig').click()
+  await expect(page.getByRole('checkbox', {name:'Brot'})).not.toBeChecked()
+  await expect(page.getByRole('checkbox', {name:'Butter'})).not.toBeChecked()
+})
+
+test('D-01 · unbeschriebene Notiz beim Zurückgehen verwerfen', async ({page}) => {
+  await page.setViewportSize({width:390,height:844})
+  await open(page)
+  await action(page,'Neue Notiz').click()
+  await expect(editor(page)).toBeFocused()
+  await action(page,'Notizen').click()
+  await expect(rows(page)).toHaveCount(0)
+  await expect(page.getByText('Keine Notizen')).toBeVisible()
+})
+
+test('D-04 · direkt nach dem Abhaken schließen', async ({page, context}) => {
+  await open(page)
+  await startNote(page, 'Einkauf Samstag')
+  await action(page, 'Checkliste').click()
+  await page.keyboard.type('Brot')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Butter')
+  await page.getByRole('checkbox', {name:'Brot'}).click()
+  await page.close()
+  await context.setOffline(true)
+  const reopened = await context.newPage()
+  await reopened.goto('/')
+  await expect(reopened.getByRole('checkbox',{name:'Brot'})).toBeChecked()
+  await expect(reopened.getByRole('checkbox',{name:'Butter'})).not.toBeChecked()
+})
+
+test('D-04 · direkt nach der letzten Taste schließen', async ({page, context}) => {
+  await open(page)
+  await startNote(page, 'Einkauf')
+  await page.keyboard.type('Buttersuppe')
+  await page.close()
+  await context.setOffline(true)
+  const reopened = await context.newPage()
+  await reopened.goto('/')
+  await expect(editor(reopened).locator('p')).toHaveText(['Einkauf', 'Buttersuppe'])
+})

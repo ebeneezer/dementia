@@ -1,0 +1,17 @@
+{
+  "id": "4c54b39d-04f7-4502-8124-093a9225513b",
+  "version": 1,
+  "revision": 7,
+  "modified": 1770012222000,
+  "kind": "note",
+  "folder": "af95945c-2080-4028-b532-76ce463817b6",
+  "lines": [
+    { "kind": "text", "text": "Einkauf Samstag" },
+    { "kind": "dash", "text": "Kaffee" },
+    { "kind": "dash", "text": "Milch" },
+    { "kind": "dash", "text": "Milch" },
+    { "kind": "task", "text": "Butter", "checked": false },
+    { "kind": "task", "text": "Brot", "checked": true },
+    { "kind": "text", "text": "Äpfel 🍏" }
+  ]
+}

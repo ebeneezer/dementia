@@ -1,0 +1,14 @@
+{
+  "id":"4c54b39d-04f7-4502-8124-093a9225513b", "version":2, "revision":8, "modified":1770012222001,
+  "kind":"document", "folder":"af95945c-2080-4028-b532-76ce463817b6", "pinned":true, "trashed":false,
+  "blocks":[
+    {"kind":"paragraph","id":"a9203c7b-8b33-4594-9036-277af1988478","style":"heading","list":"text",
+     "indent":0,"checked":false,"folded":true,"runs":[{"text":"Einkauf","marks":["bold","yellow"]}]},
+    {"kind":"table","id":"ac03b81b-af7c-429f-880a-d7a3d8feb9b9","rows":[[
+      [{"id":"cfab1f72-c4e9-4ad4-a8de-2f8493577a0f","style":"text","list":"task","indent":1,
+        "checked":true,"folded":false,"runs":[{"text":"Äpfel 🍏","marks":["italic"]}]}],
+      [{"id":"2d70d4c8-1969-44dd-9852-2b220b41cd97","style":"text","list":"text","indent":0,
+        "checked":false,"folded":false,"runs":[]}]
+    ]]}
+  ]
+}

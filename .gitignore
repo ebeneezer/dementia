@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+src/wasm/
+test-results/
+playwright-report/
+.DS_Store
+*.log
+*.local
+src-tauri/gen/schemas/
+.kotlin/
+artifacts/
+.codex-attachments/

@@ -1,0 +1,538 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { Editor } from '@tiptap/core'
+import {
+  Check, ChevronLeft, ChevronRight, CircleEllipsis, Folder as FolderIcon,
+  FolderPlus, ListMinus, ListChecks, PanelLeft, Pin, Trash2, RotateCcw, Table2, Redo2, Search, SquarePen, Undo2, X,
+} from 'lucide-react'
+import { createEditor, toggleList, tools } from './editor'
+import { duplicate, hierarchy, isEmpty, matches, newFolder, newNote, paragraph, previewOf, titleOf, type Folder, type Note } from './model'
+import { Writer, type Store } from './storage'
+import { OfflineNotice } from './OfflineNotice'
+import { FormatPanel, insertTable, TableHandles } from './Formatting'
+import { ContextMenu, LibraryDialog, LibraryItem, type Prompt, type Context, type Item, type Task } from './Library'
+
+const narrow = matchMedia('(max-width: 720px)')
+const dateTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeStyle: 'short' })
+const clock = new Intl.DateTimeFormat('de-DE', { timeStyle: 'short' })
+const shortDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short' })
+const countLabel = (n: number) => n === 1 ? '1 Notiz' : n + ' Notizen'
+
+function dateGroup(time: number) {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  if (time >= +today) return 'Heute'
+  if (time >= today.setDate(today.getDate() - 1)) return 'Gestern'
+  if (time >= today.setDate(today.getDate() - 6)) return 'Vorherige 7 Tage'
+  return 'Älter'
+}
+
+type ActionProps = {
+  label: string
+  children: ReactNode
+  onClick: () => void
+  disabled?: boolean
+  pressed?: boolean
+}
+
+function Action({ label, children, ...props }: ActionProps) {
+  return <button className="action" title={label} aria-label={label} aria-pressed={props.pressed}
+    onMouseDown={e => e.preventDefault()} onClick={props.onClick} disabled={props.disabled}>{children}</button>
+}
+
+type Pane = 'folders' | 'list' | 'editor'
+type Sort = 'modified' | 'title'
+const byDate = (a: Note, b: Note) => b.modified - a.modified
+const byTitle = (a: Note, b: Note) => titleOf(a).localeCompare(titleOf(b), 'de')
+const pinnedFirst = (sort: Sort) => (a: Note, b: Note) =>
+  Number(b.pinned) - Number(a.pinned) || (sort === 'title' ? byTitle : byDate)(a,b)
+
+export default function App({ store }: { store: Store }) {
+  const [writer] = useState(() => new Writer(store))
+  const [problem, setProblem] = useState('')
+  const [folders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
+    .sort((a, b) => a.modified - b.modified))
+  const tree = useMemo(() => hierarchy(folders), [folders])
+  const [notes, setNotes] = useState(() => store.entries.filter(r => r.kind === 'document').sort(pinnedFirst('modified')))
+  const [folderId, setFolderId] = useState(tree.live[0].folder.id)
+  const folder = tree.live.find(f => f.folder.id === folderId)?.folder ?? tree.live[0].folder
+  const [trash, setTrash] = useState(false)
+  const [collapsed, setCollapsed] = useState(new Set<string>())
+  const [selected, setSelected] = useState(() => notes.find(n => n.folder === folder.id && !n.trashed)?.id)
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<Sort>('modified')
+  const [automatic, setAutomatic] = useState(() => localStorage.getItem('sortCompleted') !== 'manual')
+  const [menu, setMenu] = useState(false)
+  const [format, setFormat] = useState(false)
+  const [context, setContext] = useState<Context>()
+  const [prompt, setPrompt] = useState<Prompt>()
+  const [mobile, setMobile] = useState(narrow.matches)
+  const [sidebar, setSidebar] = useState(true)
+  const [pane, setPane] = useState<Pane>('list')
+  const [toolbar, setToolbar] = useState<ReturnType<typeof tools>>()
+  const editor = useRef<Editor | null>(null)
+  const host = useRef<HTMLDivElement>(null)
+  const scroll = useRef<HTMLDivElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const listOffset = useRef(0)
+  const searchField = useRef<HTMLInputElement>(null)
+  const focusNew = useRef(false)
+  const draft = useRef<string | undefined>(undefined)
+  const query = search.trim().toLocaleLowerCase()
+  const inTrash = (n: Note) => n.trashed || tree.hidden.has(n.folder)
+  const collect = (term: string) => notes.filter(n => inTrash(n) === trash &&
+    (term ? matches(n,term) : trash || n.folder === folder.id)).sort(pinnedFirst(sort))
+  const visible = useMemo(() => collect(query), [notes,folder,query,sort,tree,trash])
+  const current = notes.find(n => n.id === selected && inTrash(n) === trash)
+  const latest = useRef(current)
+  latest.current = current
+  const closeFormat = useCallback((focus:boolean) => {
+    setFormat(false)
+    if (focus) editor.current?.commands.focus()
+  }, [])
+  useEffect(() => {setFormat(false); setContext(undefined)},[pane,selected,mobile])
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    if (!mobile || !viewport) return
+    const style = document.documentElement.style
+    const reset = () => {
+      style.removeProperty('--visible-height')
+      style.removeProperty('--visible-top')
+    }
+    // Some mobile browsers pan and shrink only the visual viewport.
+    // When Android has already resized the WebView, use its full height.
+    const fit = () => {
+      if (viewport.scale !== 1 || viewport.height >= window.innerHeight) return reset()
+      style.setProperty('--visible-height', viewport.height + 'px')
+      style.setProperty('--visible-top', viewport.offsetTop + 'px')
+    }
+    fit()
+    viewport.addEventListener('resize', fit)
+    viewport.addEventListener('scroll', fit)
+    window.addEventListener('resize', fit)
+    return () => {
+      viewport.removeEventListener('resize', fit)
+      viewport.removeEventListener('scroll', fit)
+      window.removeEventListener('resize', fit)
+      reset()
+    }
+  }, [mobile])
+
+  useEffect(() => {
+    writer.onChange = () => setProblem(writer.error)
+    const guard = (e: BeforeUnloadEvent) => {
+      if (writer.dirty) { e.preventDefault(); e.returnValue = true }
+    }
+    const resize = () => setMobile(narrow.matches)
+    const back = (event: PopStateEvent) => {
+      setMenu(false)
+      setPane(event.state?.pane === 'editor' ? 'editor' : event.state?.pane === 'folders' ? 'folders' : 'list')
+    }
+    const retry = () => { if (document.visibilityState === 'hidden') void writer.flush() }
+    window.addEventListener('beforeunload', guard)
+    window.addEventListener('popstate', back)
+    document.addEventListener('visibilitychange', retry)
+    narrow.addEventListener('change', resize)
+    return () => {
+      window.removeEventListener('beforeunload', guard)
+      window.removeEventListener('popstate', back)
+      document.removeEventListener('visibilitychange', retry)
+      narrow.removeEventListener('change', resize)
+    }
+  }, [writer])
+  // Only changing notes mounts a new editor. Saving, typing and filtering must
+  // never replace the DOM holding an active selection or IME composition.
+  useLayoutEffect(() => {
+    if (!current) { setToolbar(undefined); return }
+    scroll.current!.scrollTop = 0
+    const instance = createEditor(host.current!, {...current, trashed:trash}, blocks => {
+      if (trash || latest.current?.id !== current.id) return
+      if (draft.current === current.id) draft.current = undefined
+      const updated: Note = { ...latest.current, blocks, modified: Date.now() }
+      latest.current = updated
+      writer.write(updated)
+      setNotes(old => old.map(note => note.id === updated.id ? updated : note))
+    })
+    editor.current = instance
+    const page = scroll.current!
+    // A keyboard resize doesn't produce an editor transaction. Reveal the
+    // caret by scrolling only the paper, without disturbing IME composition.
+    let height = page.clientHeight
+    const observer = new ResizeObserver(() => {
+      const smaller = page.clientHeight < height
+      height = page.clientHeight
+      if (!smaller || !instance.view.hasFocus()) return
+      const caret = instance.view.coordsAtPos(instance.state.selection.head)
+      const area = page.getBoundingClientRect()
+      if (caret.bottom > area.bottom - 12) page.scrollTop += caret.bottom - area.bottom + 12
+      else if (caret.top < area.top + 12) page.scrollTop += caret.top - area.top - 12
+    })
+    observer.observe(page)
+    const refresh = () => setToolbar(tools(instance))
+    instance.on('transaction', refresh)
+    refresh()
+    return () => { observer.disconnect(); editor.current = null; instance.destroy() }
+  }, [current?.id, writer, trash])
+
+  useLayoutEffect(() => {
+    if (focusNew.current && editor.current && (!mobile || pane === 'editor')) {
+      focusNew.current = false
+      editor.current.view.focus()
+    }
+    const empty = draft.current
+    if (empty && (current?.id !== empty || (mobile && pane !== 'editor'))) {
+      draft.current = undefined
+      setNotes(old => old.filter(n => n.id !== empty))
+      if (selected === empty) setSelected(undefined)
+    }
+  }, [pane, mobile, current?.id, selected])
+
+  useLayoutEffect(() => {
+    const view = editor.current?.view
+    if (view) view.dispatch(view.state.tr.setMeta('search', query))
+  }, [current?.id, query])
+
+  useLayoutEffect(() => {
+    if (mobile && pane === 'list') list.current!.scrollTop = listOffset.current
+  }, [pane, mobile])
+
+  function navigate(next: Pane) {
+    if (mobile && next !== pane) {
+      if (pane === 'list') listOffset.current = list.current!.scrollTop
+      if (history.state?.parent === next) {
+        history.back()
+      } else if (next === 'folders') {
+        history.replaceState({ pane: next }, '')
+      } else {
+        history.pushState({ pane: next, parent: pane }, '')
+      }
+    }
+    setPane(next)
+  }
+
+  function chooseFolder(next?: Folder) {
+    setTrash(!next)
+    if (next) setFolderId(next.id)
+    setSearch('')
+    setSelected(notes.filter(n => next ? n.folder === next.id && !n.trashed : inTrash(n)).sort(pinnedFirst(sort))[0]?.id)
+    listOffset.current = list.current!.scrollTop = 0
+    navigate('list')
+  }
+
+  function write(item: Item) {
+    writer.write(item)
+    const replace = <T extends Item,>(items:T[], next:T) => items.some(i => i.id === next.id)
+      ? items.map(i => i.id === next.id ? next : i) : [...items,next]
+    if (item.kind === 'directory') setFolders(old => replace(old,item))
+    else {
+      if (item.id === draft.current) draft.current = undefined
+      if (item.id === selected) latest.current = item
+      setNotes(old => replace(old,item))
+    }
+  }
+
+  function removeSelection(id: string) {
+    if (selected !== id) return
+    setSelected(visible.find(n => n.id !== id)?.id)
+    if (mobile && pane === 'editor') navigate('list')
+  }
+
+  function apply(task:Task, item?:Item, value = '') {
+    setPrompt(undefined)
+    setContext(undefined)
+    if (task === 'create') {
+      const next = newFolder(value, item?.id)
+      write(next)
+      if (item) setCollapsed(prev => {const set = new Set(prev); set.delete(item.id); return set})
+      chooseFolder(next)
+      return
+    }
+    if (!item) return
+    const modified = Date.now()
+    if (task === 'purge') {
+      if (!item.trashed || !canPurge(item)) return
+      writer.write({id:item.id,kind:'deleted',version:2,revision:item.revision,modified})
+      if (item.kind === 'document') {
+        setNotes(old => old.filter(n => n.id !== item.id))
+        removeSelection(item.id)
+      } else setFolders(old => old.filter(f => f.id !== item.id))
+      return
+    }
+    if (item.kind === 'directory') {
+      if (task === 'move' && value && tree.within(value,item.id)) return
+      const next = {...item, modified}
+      if (task === 'rename') next.name = value
+      if (task === 'move') next.parent = value || null
+      if (task === 'delete') {
+        next.trashed = true
+        if (tree.within(folder.id, item.id)) {
+          const remaining = tree.live.find(({folder:f}) => !tree.within(f.id,item.id))?.folder
+          const fallback = remaining ?? newFolder('Notizen')
+          if (!remaining) write(fallback)
+          chooseFolder(fallback)
+        }
+      }
+      if (task === 'restore') {
+        next.trashed = false
+        if (next.parent && tree.hidden.has(next.parent)) next.parent = null
+        chooseFolder(next)
+      }
+      if (next.parent) setCollapsed(prev => {const set = new Set(prev); set.delete(next.parent!); return set})
+      write(next)
+      return
+    }
+    const note = latest.current?.id === item.id ? latest.current : item
+    const next = {...note, modified}
+    if (task === 'rename') {
+      const first = note.blocks[0]
+      if (selected === note.id && editor.current) {
+        const {state,view} = editor.current
+        const title = state.doc.firstChild!
+        if (title.type.name === 'paragraph') {
+          view.dispatch(state.tr.insertText(value,1,1+title.content.size))
+        } else {
+          view.dispatch(state.tr.insert(0,state.schema.nodes.paragraph.create({style:'title'},state.schema.text(value))))
+        }
+        return
+      }
+      next.blocks = first.kind === 'paragraph'
+        ? [{...first,runs:[{text:value,marks:first.runs[0]?.marks ?? []}]},...note.blocks.slice(1)]
+        : [paragraph(value,'title'),...note.blocks]
+    }
+    if (task === 'copy') {
+      const copy = duplicate(note)
+      write(copy); setSelected(copy.id)
+      navigate('editor')
+      return
+    }
+    if (task === 'pin') next.pinned = !next.pinned
+    if (task === 'move') {
+      next.folder = value
+      if (!query && value !== folder.id) removeSelection(note.id)
+    }
+    if (task === 'delete') {next.trashed = true;removeSelection(note.id)}
+    if (task === 'restore') {
+      next.trashed = false
+      if (tree.hidden.has(next.folder)) next.folder = folder.id
+      chooseFolder(tree.byId.get(next.folder))
+      setSelected(note.id)
+    }
+    write(next)
+  }
+
+  function run(task: Task, item?:Item) {
+    setMenu(false)
+    setContext(undefined)
+    if (task === 'create' || task === 'rename' || task === 'move' || task === 'purge' ||
+        (task === 'delete' && item?.kind === 'directory')) setPrompt({item,task})
+    else apply(task,item)
+  }
+  function canPurge(item: Item) {
+    return item.trashed && (item.kind === 'document' ||
+      (!tree.children.has(item.id) && !notes.some(n => n.folder === item.id)))
+  }
+
+  function compose() {
+    setMenu(false)
+    setSearch('')
+    setTrash(false)
+    if (!trash && current?.folder === folder.id && isEmpty(current)) {
+      if (mobile && pane !== 'editor') focusNew.current = true
+      else editor.current?.view.focus()
+    } else {
+      const next = newNote(folder.id)
+      focusNew.current = true
+      draft.current = next.id
+      setNotes(old => [next,...old])
+      setSelected(next.id)
+    }
+    listOffset.current = list.current!.scrollTop = 0
+    navigate('editor')
+  }
+
+  function filter(value: string) {
+    setSearch(value)
+    const results = collect(value.trim().toLocaleLowerCase())
+    setSelected(results.find(n => n.id === selected)?.id ?? results[0]?.id)
+    list.current!.scrollTop = 0
+  }
+
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (prompt || e.defaultPrevented || e.isComposing) return
+      if (e.key === 'Escape') {
+        if (context) setContext(undefined)
+        else if (menu) setMenu(false)
+        else if (search) filter('')
+        return
+      }
+      const target = e.target as HTMLElement
+      const row = target.closest?.('[data-item]')?.getAttribute('data-item')
+      const item = row ? notes.find(n => n.id === row) ?? tree.byId.get(row) : current
+      if (e.key === 'F2' && item && !trash && !target.matches('input')) {
+        e.preventDefault();run('rename',item);return
+      }
+      if (row && item && !trash && e.key === 'Delete') {
+        e.preventDefault();run('delete',item);return
+      }
+      if (!(e.metaKey || e.ctrlKey)) return
+      const key = e.key.toLowerCase()
+      if (key === 'n') { e.preventDefault(); if(e.shiftKey) run('create');else compose() }
+      if (key === 'd' && item?.kind === 'document' && !trash) {e.preventDefault();run('copy',item)}
+      if (key === 'f') {
+        e.preventDefault()
+        navigate('list')
+        requestAnimationFrame(() => searchField.current?.focus())
+      }
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
+  })
+
+  const newAction = <Action label="Neue Notiz" onClick={compose}><SquarePen /></Action>
+  const folderAction = <Action label="Neuer Ordner" onClick={() => run('create')}><FolderPlus /></Action>
+  const historyTools = <>
+    <Action label="Rückgängig" disabled={!toolbar?.undo || trash} onClick={() => editor.current?.chain().focus().undo().run()}><Undo2 /></Action>
+    <Action label="Wiederholen" disabled={!toolbar?.redo || trash} onClick={() => editor.current?.chain().focus().redo().run()}><Redo2 /></Action>
+  </>
+  const toolsBar = <>
+    <Action label="Formatierung" disabled={!current || trash} pressed={format}
+      onClick={() => format ? closeFormat(true) : setFormat(true)}><b className="aa">Aa</b></Action>
+    <Action label="Checkliste" disabled={!current || trash} pressed={toolbar?.kind === 'task'}
+      onClick={() => {const ed = editor.current!;toggleList(ed,'task');ed.view.focus()}}><ListChecks /></Action>
+    <Action label="Strichliste" disabled={!current || trash} pressed={toolbar?.kind === 'dash'}
+      onClick={() => {const ed = editor.current!;toggleList(ed,'dash');ed.view.focus()}}><ListMinus /></Action>
+    <Action label="Tabelle einfügen" disabled={!current || trash || toolbar?.table}
+      onClick={() => insertTable(editor.current!)}><Table2 /></Action>
+  </>
+  const formatPanel = format && editor.current && !trash &&
+    <FormatPanel editor={editor.current} mobile={mobile} close={closeFormat}/>
+  const moreAction = current && <Action label="Notizoptionen" onClick={() => {
+    const anchor = host.current!.closest('.editor')!.querySelector('[aria-label="Notizoptionen"]')!.getBoundingClientRect()
+    setContext({item:current,x:anchor.left,y:anchor.bottom})
+  }}><CircleEllipsis/></Action>
+  const searchBox = <label className="search"><Search />
+    <input ref={searchField} placeholder="Suchen" type="search" aria-label="Notizen durchsuchen"
+      value={search} onChange={e => filter(e.target.value)} />
+    {search && <button aria-label="Suche löschen" onClick={() => filter('')}><X /></button>}
+  </label>
+
+  return <main className={'workspace ' + (sidebar ? '' : 'collapsed')} data-pane={pane}>
+    <section className="folders" aria-label="Ordner" inert={mobile && pane !== 'folders'} aria-hidden={mobile && pane !== 'folders'}>
+      <header>
+        {!mobile && <Action label="Seitenleiste ausblenden" onClick={() => setSidebar(false)}><PanelLeft /></Action>}
+        <span className="spacer" />
+        {folderAction}
+      </header>
+      {mobile && <h1>Ordner</h1>}
+      <div className="folderRows">
+        <h3>Auf diesem Gerät</h3>
+        {tree.live.map(({folder:f,depth}) => {
+          if ([...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
+          const parent = tree.children.get(f.id)?.some(c => !c.trashed)
+          return <LibraryItem key={f.id} item={f} show={setContext}>
+            {parent && <button className="branch" style={{left:depth*14}} aria-label={collapsed.has(f.id) ? 'Unterordner anzeigen' : 'Unterordner ausblenden'}
+              aria-expanded={!collapsed.has(f.id)} onClick={() => {
+                const next = new Set(collapsed)
+                if (next.has(f.id)) next.delete(f.id); else next.add(f.id)
+                setCollapsed(next)
+              }}><ChevronRight/></button>}
+            <button className="folder" data-item={f.id} style={{paddingLeft: (parent ? 23 : 10) + depth*14}}
+              aria-current={!trash && f.id === folder.id && !query} onClick={() => chooseFolder(f)}>
+              <FolderIcon/><span>{f.name}</span><small>{notes.filter(n => n.folder === f.id && !n.trashed).length}</small>
+              {mobile && <ChevronRight/>}
+            </button>
+          </LibraryItem>
+        })}
+        <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
+          <Trash2/><span>Papierkorb</span><small>{notes.filter(inTrash).length}</small>
+        </button>
+      </div>
+    </section>
+    <section className="notes" aria-label="Notizenliste" inert={mobile && pane !== 'list'} aria-hidden={mobile && pane !== 'list'}>
+      <header>
+        {mobile ? <button className="back" onClick={() => navigate('folders')}><ChevronLeft />Ordner</button>
+          : <>
+            {!sidebar && <Action label="Seitenleiste einblenden" onClick={() => setSidebar(true)}><PanelLeft /></Action>}
+            <div className="listTitle"><strong>{query ? 'Suchergebnisse' : trash ? 'Papierkorb' : folder.name}</strong>
+              <small>{countLabel(visible.length)}</small></div>
+          </>}
+        <span className="spacer" />
+        <Action label="Listenoptionen" onClick={() => setMenu(!menu)}><CircleEllipsis /></Action>
+        {menu && <>
+          <div className="scrim" onClick={() => setMenu(false)} />
+          <div className="menu" role="group" aria-label="Listenoptionen">
+            <h3>Sortieren nach</h3>
+            {(['modified', 'title'] as const).map(s =>
+              <button key={s} onClick={() => {setSort(s); setMenu(false)}}>
+                {sort === s && <Check />} {s === 'modified' ? 'Bearbeitungsdatum' : 'Titel'}
+              </button>)}
+            <hr />
+            <button onClick={() => {
+              localStorage.setItem('sortCompleted', automatic ? 'manual' : 'auto')
+              setAutomatic(!automatic); setMenu(false)
+            }}>{automatic && <Check />} Erledigtes nach unten</button>
+          </div>
+        </>}
+      </header>
+      {mobile && <><h1>{query ? 'Suchergebnisse' : trash ? 'Papierkorb' : folder.name}</h1>{searchBox}</>}
+      <div className="rows" ref={list}>
+        {trash && !query && folders.filter(f => f.trashed).map(f =>
+          <LibraryItem key={f.id} item={f} show={setContext}>
+            <button className="folder" onClick={() => run('restore',f)} title="Ordner wiederherstellen">
+              <FolderIcon/><span>{f.name}</span><RotateCcw/>
+            </button>
+          </LibraryItem>)}
+        {!visible.length && !(trash && !query && tree.hidden.size > 0) &&
+          <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}</div>}
+        {visible.map((note, i) => {
+          const group = (n: Note) => n.pinned && !trash ? 'Angeheftet' : sort === 'modified' ? dateGroup(n.modified) : ''
+          const label = group(note)
+          return <div key={note.id}>
+            {label && (!i || group(visible[i-1]) !== label) && <h2>{label}</h2>}
+            <LibraryItem item={note} show={setContext}>
+              <button className="row" data-item={note.id} aria-current={note.id === selected} onClick={() => {
+                setSelected(note.id); navigate('editor')
+              }}>
+                <strong>{note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
+                <span><time>{(label === 'Heute' ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
+                {(query || trash) && <small><FolderIcon/>{tree.byId.get(note.folder)?.name}</small>}
+              </button>
+            </LibraryItem>
+          </div>
+        })}
+      </div>
+      {mobile && <footer><span>{countLabel(visible.length)}</span>{!trash && newAction}</footer>}
+    </section>
+    <section className="editor" aria-label="Editor" inert={mobile && pane !== 'editor'} aria-hidden={mobile && pane !== 'editor'}>
+      <header>
+        {mobile ? <>
+          <button className="back" onClick={() => { editor.current?.commands.blur(); navigate('list') }}>
+            <ChevronLeft />{query ? 'Suche' : 'Notizen'}</button>
+          <span className="spacer" />
+          {!trash && historyTools}{moreAction}
+          {!trash && <button className="done" onClick={() => {setFormat(false);editor.current?.commands.blur()}}>Fertig</button>}
+        </> : <>
+          {!trash && <>{newAction}<span className="separator"/>{toolsBar}<span className="separator"/>{historyTools}</>}
+          {moreAction}<span className="spacer"/>{searchBox}
+        </>}
+      </header>
+      {!mobile && formatPanel}
+      {trash && current && <div className="restoreBar">Im Papierkorb
+        <button onClick={() => run('restore',current)}><RotateCcw/>Wiederherstellen</button></div>}
+      <div className="page" ref={scroll}>
+        {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
+        <div ref={host} className="paper" inert={trash}/>
+      </div>
+      {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current}/>}
+      {mobile && !trash && (formatPanel || <footer>{toolsBar}<span className="spacer" />{newAction}</footer>)}
+    </section>
+    {context && <ContextMenu context={context} close={() => setContext(undefined)}
+      run={task => run(task,context.item)} purge={canPurge(context.item)}
+      inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}
+    {prompt && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}
+      apply={value => apply(prompt.task,prompt.item,value)}/>}
+    {problem ? <aside role="alert">{problem}
+      <button onClick={() => void writer.flush()}>Erneut versuchen</button></aside>
+      : import.meta.env.PROD && <OfflineNotice />}
+  </main>
+}

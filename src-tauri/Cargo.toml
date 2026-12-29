@@ -1,0 +1,20 @@
+[package]
+name = "dementia"
+version = "0.1.5"
+edition = "2021"
+publish = false
+
+[lib]
+name = "dementia_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-secure-storage = "1.5"
+dementia-core = { path = "../crates/core" }
+base64 = "0.22"
+getrandom = "0.2"
+zeroize = "1"
