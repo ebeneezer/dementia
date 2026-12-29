@@ -3,9 +3,9 @@ import type {Editor} from '@tiptap/core'
 import {CellSelection, moveTableColumn, moveTableRow, selectedRect, TableMap} from '@tiptap/pm/tables'
 import {TextSelection} from '@tiptap/pm/state'
 import {Bold, Check, ChevronDown, ChevronUp, Ellipsis, EllipsisVertical, Highlighter, IndentDecrease,
-  IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, Strikethrough, Underline, X} from 'lucide-react'
+  IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, RotateCcw, Strikethrough, Underline, X} from 'lucide-react'
 import {changeIndent, setStyle, toggleList} from './editor'
-import {colors, type Color, type List as ListType, type Style} from './model'
+import {colors, textColors, type Color, type List as ListType, type Style, type TextColor} from './model'
 
 const styles: [Style,string][] = [
   ['title','Titel'], ['heading','Überschrift'], ['subheading','Unterüberschrift'],
@@ -16,13 +16,15 @@ const lists: [ListType,string,ReactNode][] = [
   ['number','Nummerierung',<ListOrdered/>], ['task','Checkliste',<ListChecks/>],
 ]
 const names: Record<Color,string> = {yellow:'Gelb',green:'Grün',blue:'Blau',pink:'Rosa',purple:'Violett'}
+const ink = (color?: TextColor) => color ? 'var(--text-' + color + ')' : 'var(--ink)'
 
 export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: boolean; close: (focus: boolean) => void}) {
   const panel = useRef<HTMLDivElement>(null)
   const [color,setColor] = useState<Color>('yellow')
-  const [picker,setPicker] = useState(false)
+  const [picker,setPicker] = useState<'text' | 'marker'>()
   const {style, kind, indent} = editor.getAttributes('paragraph')
   const selectedColor = editor.getAttributes('highlight').color ?? colors[color]
+  const foreground: TextColor | undefined = editor.getAttributes('textColor').color
   useLayoutEffect(() => {
     if (mobile) {
       editor.view.dom.blur()
@@ -61,14 +63,33 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
       {tool('Unterstreichen',<Underline/>,() => editor.commands.toggleUnderline(), editor.isActive('underline'))}
       {tool('Durchstreichen',<Strikethrough/>,() => editor.commands.toggleStrike(), editor.isActive('strike'))}
       <span className="separator"/>
+      {tool('Schriftfarbe', <span className="inkButton" style={{borderColor:ink(foreground)}}>A</span>,
+        () => setPicker(picker === 'text' ? undefined : 'text'), picker === 'text')}
       {tool('Textmarker',<Highlighter/>,() => editor.isActive('highlight') ? editor.commands.unsetHighlight()
         : editor.commands.setHighlight({color:colors[color]}), editor.isActive('highlight'))}
-      {tool('Markerfarbe', <span className="swatch" style={{background:selectedColor}}/>, () => setPicker(!picker), picker)}
+      {tool('Markerfarbe', <span className="swatch" style={{background:selectedColor}}/>,
+        () => setPicker(picker === 'marker' ? undefined : 'marker'), picker === 'marker')}
     </div>
-    {picker && <div className="formatRow swatches">
+    {picker === 'text' && <div className="inkPicker" role="group" aria-label="Schriftfarben">
+      <div className="panelHeading">
+        <strong>Schriftfarbe</strong><span className="spacer"/>
+        <button type="button" onClick={() => {
+          editor.commands.unsetMark('textColor')
+          setPicker(undefined)
+        }}><RotateCcw/>Automatisch</button>
+      </div>
+      <div className="formatRow swatches">
+        {(Object.keys(textColors) as TextColor[]).map(c => tool(textColors[c],
+          <span className="swatch" style={{background:ink(c)}}/>, () => {
+            editor.commands.setMark('textColor',{color:c})
+            setPicker(undefined)
+          }, c === foreground))}
+      </div>
+    </div>}
+    {picker === 'marker' && <div className="formatRow swatches" role="group" aria-label="Markerfarben">
       {(Object.keys(colors) as Color[]).map(c => tool(names[c],
         <span className="swatch" style={{background:colors[c]}}/>, () => {
-          setColor(c); setPicker(false); editor.commands.setHighlight({color:colors[c]})
+          setColor(c); setPicker(undefined); editor.commands.setHighlight({color:colors[c]})
         }, colors[c] === selectedColor))}
     </div>}
     <div className="formatRow">

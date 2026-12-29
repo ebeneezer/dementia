@@ -92,6 +92,24 @@ fn independent_changes_to_existing_lines_can_be_combined() {
 }
 
 #[test]
+fn text_color_is_optional_and_independent_of_the_marker() {
+    let mut data: serde_json::Value = serde_json::from_str(include_str!("arbeit.json")).unwrap();
+    let run = &mut data["blocks"][0]["runs"][0];
+    run["marks"] = serde_json::json!(["bold", "italic", "underline", "strike", "yellow"]);
+    let vault = Vault::from_key(&[7; 32]).unwrap();
+    for color in ["red", "orange", "green", "blue", "purple", "pink", "gray"] {
+        data["blocks"][0]["runs"][0]["color"] = color.into();
+        let record: Record = serde_json::from_value(data.clone()).unwrap();
+        let stored = vault
+            .open(record.id, &vault.seal(&record).unwrap())
+            .unwrap();
+        assert_eq!(serde_json::to_value(stored).unwrap(), data);
+    }
+    data["blocks"][0]["runs"][0]["color"] = "unknown".into();
+    assert!(serde_json::from_value::<Record>(data).is_err());
+}
+
+#[test]
 fn rich_document_rejects_broken_tables_duplicate_ids_and_invalid_marks() {
     let source = include_str!("arbeit.json");
     let vault = Vault::from_key(&[7; 32]).unwrap();

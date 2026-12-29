@@ -18,10 +18,24 @@ pub enum Mark {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextColor {
+    Red,
+    Orange,
+    Green,
+    Blue,
+    Purple,
+    Pink,
+    Gray,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Run {
     pub text: String,
     pub marks: Vec<Mark>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<TextColor>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

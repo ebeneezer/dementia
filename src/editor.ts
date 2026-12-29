@@ -1,4 +1,4 @@
-import { Editor, Node, InputRule } from '@tiptap/core'
+import { Editor, Mark, Node, InputRule } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Text from '@tiptap/extension-text'
 import Bold from '@tiptap/extension-bold'
@@ -13,8 +13,24 @@ import { closeHistory, redoDepth, undoDepth } from '@tiptap/pm/history'
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import type { Node as PMNode } from '@tiptap/pm/model'
-import { colors, type Block, type List, type Note, type Style } from './model'
+import { colors, textColors, type Block, type List, type Note, type Style } from './model'
 import { asDocument, readBlocks } from './document'
+
+// Keep a palette name on the text so dark mode and copy/paste preserve the user's choice.
+const TextColor = Mark.create({
+  name: 'textColor',
+  addAttributes() {
+    return {color: {default: null, rendered: false, parseHTML: el => el.dataset.textColor}}
+  },
+  parseHTML() {
+    return [{tag: 'span[data-text-color]', getAttrs: el =>
+      Object.hasOwn(textColors, el.dataset.textColor ?? '') ? {} : false}]
+  },
+  renderHTML({mark}) {
+    const color = mark.attrs.color
+    return ['span', {'data-text-color': color, style: 'color: var(--text-' + color + ')'}, 0]
+  },
+})
 
 function check(view: EditorView, position: number) {
   const { doc, selection } = view.state
@@ -235,6 +251,7 @@ export function createEditor(element: HTMLElement, note: Note, update: (blocks: 
     extensions: [
       Document, Paragraph, Text, UndoRedo, TrailingNode, Bold, Italic, Underline, Strike,
       Highlight.configure({multicolor:true, HTMLAttributes: {style:'background-color:' + colors.yellow}}),
+      TextColor,
       Table.configure({renderWrapper:true, cellMinWidth:92}), TableRow,
       TableCell.extend({content:'paragraph+'}), TableHeader.extend({content:'paragraph+'}),
       UniqueID.configure({types: ['paragraph', 'table']}),

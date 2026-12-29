@@ -6,10 +6,12 @@ function paragraphJSON(p: Paragraph): JSONContent {
   const {id, list, style, checked, folded, indent} = p
   return {
     type: 'paragraph', attrs: {id, kind: list, style, checked, folded, indent},
-    content: p.runs.map(run => ({
-      type: 'text', text: run.text, marks: run.marks.map(m => Object.hasOwn(colors, m)
-        ? {type: 'highlight', attrs: {color: colors[m as Color]}} : {type: m}),
-    })),
+    content: p.runs.map(run => {
+      const marks = run.marks.map(m => Object.hasOwn(colors, m)
+        ? {type: 'highlight', attrs: {color: colors[m as Color]}} : {type: m})
+      if (run.color) marks.push({type: 'textColor', attrs: {color: run.color}})
+      return {type: 'text', text: run.text, marks}
+    }),
   }
 }
 
@@ -25,11 +27,14 @@ function readParagraph(node: Node): Paragraph {
   const {id, style, kind, checked, folded, indent} = node.attrs
   const runs: Run[] = []
   node.forEach(child => {
-    const marks = child.marks.map((mark): Mark => {
-      if (mark.type.name !== 'highlight') return mark.type.name as Mark
-      return (Object.keys(colors) as Color[]).find(c => colors[c] === mark.attrs.color) ?? 'yellow'
-    })
-    runs.push({text: child.text!, marks})
+    const run: Run = {text: child.text!, marks: []}
+    for (const mark of child.marks) {
+      if (mark.type.name === 'textColor') run.color = mark.attrs.color
+      else if (mark.type.name === 'highlight') {
+        run.marks.push((Object.keys(colors) as Color[]).find(c => colors[c] === mark.attrs.color) ?? 'yellow')
+      } else run.marks.push(mark.type.name as Mark)
+    }
+    runs.push(run)
   })
   return {id, style, list: kind, checked: kind === 'task' && checked, indent, folded, runs}
 }

@@ -304,7 +304,7 @@ export default function App({ store }: { store: Store }) {
         return
       }
       next.blocks = first.kind === 'paragraph'
-        ? [{...first,runs:[{text:value,marks:first.runs[0]?.marks ?? []}]},...note.blocks.slice(1)]
+        ? [{...first,runs:[{...(first.runs[0] ?? {marks:[]}),text:value}]},...note.blocks.slice(1)]
         : [paragraph(value,'title'),...note.blocks]
     }
     if (task === 'copy') {

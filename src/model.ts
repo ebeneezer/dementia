@@ -6,8 +6,12 @@ export const colors = {
   yellow: '#ffda6280', green: '#6edb8e80', blue: '#62b6ff80', pink: '#ff83aa80', purple: '#b696ff80',
 }
 export type Color = keyof typeof colors
+export const textColors = {
+  red: 'Rot', orange: 'Orange', green: 'Grün', blue: 'Blau', purple: 'Violett', pink: 'Rosa', gray: 'Grau',
+}
+export type TextColor = keyof typeof textColors
 export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | Color
-export type Run = { text: string; marks: Mark[] }
+export type Run = { text: string; marks: Mark[]; color?: TextColor }
 export type Paragraph = {
   id: string; style: Style; list: List; indent: number; checked: boolean; folded: boolean; runs: Run[]
 }
