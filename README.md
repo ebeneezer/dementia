@@ -1,6 +1,6 @@
 # Dementia
 
-Eine lokale Notiz-App für Web, macOS und Android. Die Vorschau 0.1.5 erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel. Der [Prüfstand](referenzen/Tranche-1-Pruefstand.md) trennt automatisierte Tests von der ausstehenden Abnahme am Gerät.
+Eine lokale Notiz-App für Web, macOS und Android. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel. Der [Prüfstand](referenzen/Tranche-1-Pruefstand.md) trennt automatisierte Tests von der ausstehenden Abnahme am Gerät.
 
 **Für die Vorschau bitte Testdaten verwenden.** Jeder Client hat einen eigenen lokalen Bestand. Es gibt noch keinen Abgleich, Export oder Wiederherstellungsweg. Beim Löschen der Website- oder App-Daten können Notizen und Schlüssel verloren gehen.
 
@@ -22,13 +22,15 @@ Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für 
 
 **Neue Notiz** setzt die Einfügemarke in die Titelzeile. Nach der Eingabetaste beginnt der Text. Ein Bindestrich mit Leerzeichen startet eine Liste. Eine leere Listenzeile mit der Eingabetaste verlassen. Die Checkliste ist über die Werkzeugleiste erreichbar. Das Menü über der Notizenliste steuert, ob erledigte Punkte nach unten rücken. Die Suche umfasst alle lokalen Ordner.
 
-## Arbeiten mit Version 0.1.5
+## Arbeiten mit Version 0.1.7
+
+Die Notizenübersicht zeigt links unten **Build 1007**. Für den Vergleich der Teststände verwenden alle drei Oberflächen die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **Aa** formatiert den markierten Text oder den aktuellen Absatz. Verfügbar sind Titel, zwei Überschriftenebenen, Text, Festbreite, Zitat, Fett, Kursiv, Unterstreichen, Durchstreichen und fünf Markerfarben. Auf schmalen Bildschirmen nimmt die Palette den Platz der Tastatur ein. Das Schließen bringt die Einfügemarke zurück.
 - **Abschnitte** über den Pfeil neben der Überschrift einklappen. Während einer Suche bleiben Treffer in eingeklappten Abschnitten sichtbar.
 - **Listen** beginnen mit `- `, `* ` oder `1. `. Mit Tab und Umschalt+Tab den Einzug ändern. Auf dem Telefon liegen die beiden Einzugstasten unter **Aa**.
 - **Tabelle** fügt zwei Zeilen und zwei Spalten ein. Die Griffe links und oben steuern die jeweilige Zeile oder Spalte. Tab springt zur nächsten Zelle. Unter der Tabelle kann man direkt weiterschreiben.
-- **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Den Ordner wiederherstellen, um den ganzen Zweig zurückzuholen. Endgültiges Löschen braucht eine weitere Bestätigung und ist nur für direkt gelöschte Notizen und leere Ordner verfügbar.
+- **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Der Papierkorb zählt auch leere Ordner und durchsucht ihre Namen. Den Ordner antippen, um den ganzen Zweig zurückzuholen. Endgültiges Löschen braucht eine weitere Bestätigung und ist nur für direkt gelöschte Notizen und leere Ordner verfügbar.
 
 Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F für die Suche, D für ein Duplikat und N für eine neue Notiz. Umschalt+N mit derselben Zusatztaste legt einen Ordner an. F2 benennt die Auswahl um. Manche Browser reservieren einzelne Tastenkürzel.
 
@@ -36,7 +38,7 @@ Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F f
 
 ## Native Apps
 
-Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die Versionsnummer der Vorschau ist 0.1.5, die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
+Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die Versionsnummer der Vorschau ist 0.1.7, die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
 
 - **macOS** mit Xcode und dem Rust-Ziel für den jeweiligen Mac. `npm run tauri -- dev` startet die App, `npm run tauri -- build --bundles app` erstellt das App-Paket.
 - **Android ARM64** mit JDK 21, SDK 36, Build-Tools 36.0.0 und NDK. `JAVA_HOME`, `ANDROID_HOME` und `NDK_HOME` auf die jeweiligen Installationen setzen. Das Gradle-Projekt ist bereits enthalten.
@@ -46,9 +48,13 @@ rustup target add aarch64-linux-android
 CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
 ```
 
-Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.5 (Build 1005) verwendet dieselbe Debug-Signatur wie 0.1.1 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.7 (Build 1007) verwendet dieselbe Debug-Signatur wie 0.1.6 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
 
 Android verwendet die transparenten PNGs für das normale und das runde App-Symbol. Beim erneuten Erzeugen der Symbole darauf achten, dass kein adaptives Symbol mit weißem Hintergrund die PNGs ab Android 8 überlagert.
+
+### Mac-Vorschau installieren
+
+Auf einem Mac mit Apple Silicon das ZIP vom Vorschau-Server unter `/Dementia-Mac.zip` laden und entpacken. Eine offene Vorversion beenden, `Dementia.app` nach „Programme“ ziehen und dort öffnen. Xcode wird nur zum Bauen benötigt. Für die nicht notarisierte Vorschau kann beim ersten Öffnen eine Bestätigung erforderlich sein. Hierzu die [Hinweise von Apple](https://support.apple.com/de-de/102445) beachten.
 
 ### macOS über GitHub Actions
 

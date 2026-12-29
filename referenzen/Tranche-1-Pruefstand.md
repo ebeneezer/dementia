@@ -1,10 +1,30 @@
-# Tranche 1 und 1.5 – Prüfstand bis 0.1.5
+# Tranche 1 und 1.5 – Prüfstand bis 0.1.7
 
 Am 29. Dezember 2026 liefen die Prüfungen auf dem Linux-Entwicklungshost mit Rust 1.100.1, Node.js 20.19.2, Playwright 1.66.1 und Chromium 161.0.8219.4. Der [Alltagstest](../IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) ist technisch im Browser durchspielbar. Die Abnahme mit der [Apple-Referenz](../APPLE-NOTIZEN-VERGLEICH.md) steht aus.
 
+## Buildanzeige – 0.1.7
+
+Die Notizenübersicht zeigt links unten die gemeinsame Buildnummer. Alle 26 Chromium- und sieben Rust-Tests bestanden. Die HTTPS-Vorschau zeigte auch nach einem Offline-Neustart bei 320, 390 und 1180 Pixeln Breite „Build 1007“. Der [Test der schmalen Ansicht](../tests/notes.spec.ts) prüft den Abstand zu Notizzähler und Schaltfläche. Die heruntergeladene Android-APK trägt den Versionscode 1007 und dieselbe Signatur wie Build 1006.
+
+Der [Mac-Lauf mit Xcode 26.6](https://github.com/ebeneezer/dementia/actions/runs/52598991253) bestätigte den Start der Apple-Silicon-App, ihre Signatur, den Schlüsselbund-Eintrag und die erste Ordnerdatei. Das über die Vorschau heruntergeladene ZIP stimmte bytegenau mit dem GitHub-Artefakt überein. Die manuelle Prüfung der Buildanzeige auf Android und macOS steht noch aus.
+
+### Offener Praxistest auf dem Mac
+
+1. Die Mac-App öffnen und die Buildnummer in der Notizenliste prüfen. Einen Satz markieren und über **Aa** formatieren. Beim Schließen der Palette die Auswahl kontrollieren.
+2. In einer 2×2-Tabelle mit Tab von Zelle zu Zelle springen. Eine Spalte verschieben, eine Zeile ergänzen und unter der Tabelle weiterschreiben.
+3. Die Notiz duplizieren und nur die Kopie ändern. Die Kopie in einem Unterordner über den Papierkorb wiederherstellen. Mit ⌘Q beenden, offline neu starten und beide Fassungen prüfen.
+
+## Papierkorb auf Android und im Web – 0.1.6
+
+D-22. In der mobilen Ansicht von 0.1.5 blieb ein gelöschter leerer Ordner beim Neustart erhalten. Der Zähler zeigte trotzdem 0 und die Suche im Papierkorb blendete ihn aus. In 0.1.6 bleibt die Ordnerübersicht nach dem Löschen geöffnet. Die Anzahl entspricht den sichtbaren Ordner- und Notizeinträgen, die Suche berücksichtigt Ordnernamen.
+
+Der [Touchtest](../tests/library.spec.ts) prüft langes Drücken, Offline-Neustart, Suche und Wiederherstellung. Alle 25 Chromium- und sieben Rust-Tests bestanden. Auch der Wechsel von 0.1.5 zu 0.1.6 mit einem bereits gelöschten Ordner gelang im Browser. Der HTTPS-Download der ARM64-APK (Build 1006) entspricht der gebauten Datei und hat dieselbe Signatur wie Build 1005.
+
+**Android-Gerätetest bestanden.** Nach der Korrektur des Papierkorbs bestätigte der Anwender, dass alle von ihm getesteten Funktionen unter Android mit Version 0.1.6 funktionieren.
+
 ## Tranche 1.5 – Vorschau 0.1.5
 
-Am 29. Dezember 2026 waren die ersten Webtests einschließlich Offline-Betrieb bestätigt. Der Android-Gerätetest mit 0.1.1 zeigte die Werkzeugleiste bei geöffneter Tastatur vollständig. Für die neu hinzugekommenen Funktionen stehen die manuellen Tests an den Geräten aus.
+Am 29. Dezember 2026 waren die ersten Webtests einschließlich Offline-Betrieb bestätigt. Der Android-Gerätetest mit 0.1.1 zeigte die Werkzeugleiste bei geöffneter Tastatur vollständig. Der Anwender bestätigte auch die Darstellung und Bedienung der Tabellen in 0.1.5. Der manuelle Test der Mac-App steht noch aus.
 
 | Bereich | Ergebnis |
 |---|---|

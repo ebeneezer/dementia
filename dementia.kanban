@@ -551,8 +551,13 @@
               "checked": true
             },
             {
+              "id": "16cddc6e-7e44-4c44-880a-d342141d49b7",
+              "title": "Darstellung und Bedienung der Tabellen im Android-Praxistest bestätigt. Siehe Prüfstand 0.1.5.",
+              "checked": true
+            },
+            {
               "id": "07f591e7-5849-424d-97d4-f9ecd193b438",
-              "title": "Griffe, Touch und Schreiben mit Bildschirmtastatur auf Android sowie die Mac-App prüfen.",
+              "title": "Tabellengriffe und Tastaturbedienung in der Mac-App prüfen.",
               "checked": false
             }
           ],
@@ -568,6 +573,11 @@
             {
               "id": "404bff35-11a0-48b9-927e-7db40afced48",
               "title": "Web 0.1.5 in Chromium und WebKit mit Anheften, Duplizieren, Umbenennen, Verschieben, Unterordnern, Papierkorb und Wiederherstellen geprüft.",
+              "checked": true
+            },
+            {
+              "id": "b0918723-b4ef-4e02-9d23-7425a10ce73f",
+              "title": "Papierkorb mit leeren Ordnern korrigiert. Android-Gerätetest mit 0.1.6 (Build 1006) vom Anwender bestätigt. Siehe referenzen/Tranche-1-Pruefstand.md.",
               "checked": true
             },
             {
