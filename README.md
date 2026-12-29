@@ -22,9 +22,9 @@ Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für 
 
 **Neue Notiz** setzt die Einfügemarke in die Titelzeile. Nach der Eingabetaste beginnt der Text. Ein Bindestrich mit Leerzeichen startet eine Liste. Eine leere Listenzeile mit der Eingabetaste verlassen. Die Checkliste ist über die Werkzeugleiste erreichbar. Das Menü über der Notizenliste steuert, ob erledigte Punkte nach unten rücken. Die Suche umfasst alle lokalen Ordner.
 
-## Arbeiten mit Version 0.1.9
+## Arbeiten mit der Vorschau
 
-Die Notizenübersicht zeigt links unten **Build 1009**. Für den Vergleich der Teststände verwenden alle drei Oberflächen die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
+Die Notizenübersicht zeigt die Buildnummer links unten an. Alle drei Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **Aa** formatiert den markierten Text oder den aktuellen Absatz. Verfügbar sind Titel, zwei Überschriftenebenen, Text, Festbreite, Zitat, Fett, Kursiv, Unterstreichen, Durchstreichen und fünf Markerfarben. Auf schmalen Bildschirmen nimmt die Palette den Platz der Tastatur ein. Das Schließen bringt die Einfügemarke zurück.
 - **Schriftfarbe** über das unterstrichene **A** wählen. Die sieben Farben gelten auch für die Titelzeile im Editor und Text in Tabellen. **Automatisch** stellt die Standardfarbe wieder her. Der Textmarker bleibt dabei erhalten.
@@ -39,7 +39,7 @@ Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F f
 
 ## Native Apps
 
-Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die Versionsnummer der Vorschau ist 0.1.9, die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
+Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
 
 - **macOS** mit Xcode und dem Rust-Ziel für den jeweiligen Mac. `npm run tauri -- dev` startet die App, `npm run tauri -- build --bundles app` erstellt das App-Paket.
 - **Android ARM64** mit JDK 21, SDK 36, Build-Tools 36.0.0 und NDK. `JAVA_HOME`, `ANDROID_HOME` und `NDK_HOME` auf die jeweiligen Installationen setzen. Das Gradle-Projekt ist bereits enthalten.
@@ -56,6 +56,8 @@ Android verwendet die transparenten PNGs für das normale und das runde App-Symb
 ### Mac-Vorschau installieren
 
 Auf einem Mac mit Apple Silicon das ZIP vom Vorschau-Server unter `/Dementia-Mac.zip` laden und entpacken. Eine offene Vorversion beenden, `Dementia.app` nach „Programme“ ziehen und dort öffnen. Xcode wird nur zum Bauen benötigt. Für die nicht notarisierte Vorschau kann beim ersten Öffnen eine Bestätigung erforderlich sein. Hierzu die [Hinweise von Apple](https://support.apple.com/de-de/102445) beachten.
+
+Für das Mac-Symbol verwendet [die macOS-Konfiguration](src-tauri/tauri.macos.conf.json) ab Build 1010 zusätzlich ein [Icon-Composer-Dokument](src-tauri/icons/Dementia.icon/icon.json). Die Papiergrafik ist eine unveränderte Kopie der 1024-Pixel-Vorlage aus `assets/`. Xcode 26 kompiliert die Ebenen in `Assets.car`. Das klassische `icon.icns` bleibt für ältere Systeme im Paket.
 
 ### macOS über GitHub Actions
 

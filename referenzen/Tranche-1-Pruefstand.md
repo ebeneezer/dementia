@@ -1,6 +1,20 @@
-# Tranche 1 und 1.5 – Prüfstand bis 0.1.9
+# Tranche 1 und 1.5 – Prüfstand bis 0.1.10
 
 Am 29. Dezember 2026 liefen die Prüfungen auf dem Linux-Entwicklungshost mit Rust 1.100.1, Node.js 20.19.2, Playwright 1.66.1 und Chromium 161.0.8219.4. Der [Alltagstest](../IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) ist technisch im Browser durchspielbar. Die Abnahme mit der [Apple-Referenz](../APPLE-NOTIZEN-VERGLEICH.md) steht aus.
+
+## Mac-Symbol mit dunkelgrauem Verlauf – 0.1.10
+
+Build 1010 ändert die Darstellung des Mac-Symbols. Die Web- und Android-Vorschau bleiben bei Build 1009. Das Originalbild ist bytegenau erhalten. Im [Icon-Composer-Dokument](../src-tauri/icons/Dementia.icon/icon.json) liegt es über einem neutralen, zum Rand hin dunkler werdenden Verlauf. Die sichtbaren 742 Pixel der 1024-Pixel-Vorlage werden um den Faktor 1,104043 skaliert und zentriert. Damit belegt der Zettel rechnerisch 80 % der Kachelhöhe.
+
+Der [Mac-Lauf mit Xcode 26.6](https://github.com/ebeneezer/dementia/actions/runs/52605139565) hat das Symbol der gebauten App über AppKit und beide Vorschauen von Icon Composer [vermessen](../scripts/check-macos-icon.swift). Die Messung bezieht sich auf die undurchsichtige Kachel ohne äußeren transparenten Rand.
+
+| Ansicht | Zettel / Kachel | Anteil | Mittlerer Grauwert (Median) |
+|---|---:|---:|---:|
+| Finder über AppKit | 164 / 206 px | 79,6 % | 52 von 255 |
+| Icon Composer, Standard | 204 / 256 px | 79,7 % | 53 von 255 |
+| Icon Composer, Dunkel | 204 / 256 px | 79,7 % | 53 von 255 |
+
+Die Signatur, der App-Start, der Schlüsselbund-Eintrag und die erste Ordnerdatei wurden erfolgreich geprüft. Das ZIP von der Vorschau stimmt bytegenau mit dem Mac-Artefakt überein. Das Paket enthält den neuen Symbolkatalog und das bisherige Symbol für ältere Systeme. Der optische Vergleich im Dock auf dem Testgerät steht noch aus.
 
 ## Schriftfarbe und Listen – 0.1.9
 
@@ -11,6 +25,16 @@ Build 1009 enthält die Schriftfarben aus Build 1008 und die drei ausgeschrieben
 - In der HTTPS-Vorschau blieb beim Wechsel von Build 1007 auf 1009 der vorhandene Marker erhalten. Alle sieben Schriftfarben ließen sich wechseln. Eine offline begonnene nummerierte Liste behielt beim erneuten Öffnen Nummerierung, Schriftfarbe und Marker.
 - Die vom Vorschau-Server geladene Android-APK trägt den Versionscode 1009 und dieselbe Signatur wie Build 1007. Die eingebetteten Dateien des Editors stimmen anhand ihrer Dateinamen mit der Web-Vorschau überein. Der Gerätetest steht aus.
 - Der [Mac-Lauf mit Xcode 26.6](https://github.com/ebeneezer/dementia/actions/runs/52602047727) bestätigte Signatur, Start, Schlüsselbund und die erste Ordnerdatei. Das über die Vorschau geladene ZIP für Apple Silicon entsprach bytegenau dem geprüften Artefakt. Die Bedienung mit einer echten Mac-Tastatur bleibt zu prüfen.
+
+### Mac-Symbol im Dock – Befund zu Build 1009
+
+Auf dem Mac ließ sich die App öffnen. Die Dock-Aufnahme zeigt hinter dem Notizzettel eine hellgraue Kachel mit Verlauf. Bei Skydive sieht die Fläche ähnlich aus. Dessen App-Paket wurde nicht untersucht.
+
+Die Datei `Dementia.app/Contents/Resources/icon.icns` im ausgelieferten ZIP stimmt bytegenau mit `src-tauri/icons/icon.icns` überein. Alle zehn Größenvarianten enthalten Transparenz. Bei 1024 × 1024 Pixeln sind 70,1 % der Pixel vollständig transparent. Das Motiv belegt ab halber Deckkraft 72,5 % der Bildhöhe, im Dock nur etwa 60 % der Kachelhöhe. Die graue Fläche fehlt im Original und im App-Paket. Dieses enthält nur das klassische Symbol. [Apple beschreibt die automatische Aufteilung von Bitmap-Symbolen und die Maskierung](https://developer.apple.com/design/human-interface-guidelines/app-icons).
+
+**Gestaltung für den Mac** – Auf dem hellgrauen Hintergrund ist der cremefarbene Zettel im Dock kaum zu erkennen. Der Kontrast hat Vorrang. Schon in der bisherigen Größe soll die gesamte Kontur einschließlich der oberen Papierschlaufe klar erkennbar sein. Ziel ist ein möglichst frei stehender Notizzettel. Falls macOS eine Kachel zeigt, soll der Hintergrund neutral dunkelgrau sein, in der Mitte etwas heller und zum Rand hin sanft dunkler. Anschließend das Originalmotiv proportional vergrößern und optisch zentrieren. Form und Farben bleiben erhalten.
+
+**Prüfung** – Das Motiv als eigene Ebene in [Icon Composer](https://developer.apple.com/icon-composer/) einsetzen. Der sichtbare Zettel soll 80 % der Kachelhöhe im Dock einnehmen, gemessen von der oberen Papierschlaufe bis zur unteren Spitze. Das entspricht einer Vergrößerung um rund ein Drittel gegenüber der Aufnahme. Bei gleicher Dock-Größe mit den Nachbarsymbolen vergleichen und darauf achten, dass die Kontur vollständig sichtbar bleibt. Standard- und Dunkelvariante auch im Finder und in Spotlight prüfen. Eine völlig freie Silhouette lässt sich über die Transparenz des Bildes allein nicht sicherstellen.
 
 ## Buildanzeige – 0.1.7
 
