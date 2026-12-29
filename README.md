@@ -22,23 +22,24 @@ Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für 
 
 **Neue Notiz** setzt die Einfügemarke in die Titelzeile. Nach der Eingabetaste beginnt der Text. Ein Bindestrich mit Leerzeichen startet eine Liste. Eine leere Listenzeile mit der Eingabetaste verlassen. Die Checkliste ist über die Werkzeugleiste erreichbar. Das Menü über der Notizenliste steuert, ob erledigte Punkte nach unten rücken. Die Suche umfasst alle lokalen Ordner.
 
-## Arbeiten mit Version 0.1.7
+## Arbeiten mit Version 0.1.9
 
-Die Notizenübersicht zeigt links unten **Build 1007**. Für den Vergleich der Teststände verwenden alle drei Oberflächen die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
+Die Notizenübersicht zeigt links unten **Build 1009**. Für den Vergleich der Teststände verwenden alle drei Oberflächen die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **Aa** formatiert den markierten Text oder den aktuellen Absatz. Verfügbar sind Titel, zwei Überschriftenebenen, Text, Festbreite, Zitat, Fett, Kursiv, Unterstreichen, Durchstreichen und fünf Markerfarben. Auf schmalen Bildschirmen nimmt die Palette den Platz der Tastatur ein. Das Schließen bringt die Einfügemarke zurück.
+- **Schriftfarbe** über das unterstrichene **A** wählen. Die sieben Farben gelten auch für die Titelzeile im Editor und Text in Tabellen. **Automatisch** stellt die Standardfarbe wieder her. Der Textmarker bleibt dabei erhalten.
 - **Abschnitte** über den Pfeil neben der Überschrift einklappen. Während einer Suche bleiben Treffer in eingeklappten Abschnitten sichtbar.
-- **Listen** beginnen mit `- `, `* ` oder `1. `. Mit Tab und Umschalt+Tab den Einzug ändern. Auf dem Telefon liegen die beiden Einzugstasten unter **Aa**.
+- **Listen** beginnen mit `- `, `* ` oder `1. `. Unter **Aa** können auch mehrere markierte Absätze gleichzeitig in eine Aufzählungsliste, Spiegelstrichliste oder nummerierte Liste umgewandelt werden. Am Mac gelten dafür ⇧⌘7, ⇧⌘8 und ⇧⌘9. Mit Tab und Umschalt+Tab den Einzug ändern. Auf dem Telefon liegen die beiden Einzugstasten unter **Aa**.
 - **Tabelle** fügt zwei Zeilen und zwei Spalten ein. Die Griffe links und oben steuern die jeweilige Zeile oder Spalte. Tab springt zur nächsten Zelle. Unter der Tabelle kann man direkt weiterschreiben.
 - **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Der Papierkorb zählt auch leere Ordner und durchsucht ihre Namen. Den Ordner antippen, um den ganzen Zweig zurückzuholen. Endgültiges Löschen braucht eine weitere Bestätigung und ist nur für direkt gelöschte Notizen und leere Ordner verfügbar.
 
 Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F für die Suche, D für ein Duplikat und N für eine neue Notiz. Umschalt+N mit derselben Zusatztaste legt einen Ordner an. F2 benennt die Auswahl um. Manche Browser reservieren einzelne Tastenkürzel.
 
-**Beim Update** die bisherigen Daten und Schlüssel behalten. Im Browser die Seite online neu laden, alle Dementia-Tabs schließen und wieder öffnen. Alte Notizen werden erst beim Bearbeiten im neuen Format gespeichert. Danach kann die bisherige App-Version den Bestand nicht mehr vollständig öffnen.
+**Beim Update** die bisherigen Daten und Schlüssel behalten. Im Browser die Seite online neu laden, alle Dementia-Tabs schließen und wieder öffnen. Alte Notizen werden erst beim Bearbeiten im neuen Format gespeichert. Versionen vor 0.1.8 können Notizen mit Schriftfarbe nicht öffnen.
 
 ## Native Apps
 
-Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die Versionsnummer der Vorschau ist 0.1.7, die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
+Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die Versionsnummer der Vorschau ist 0.1.9, die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
 
 - **macOS** mit Xcode und dem Rust-Ziel für den jeweiligen Mac. `npm run tauri -- dev` startet die App, `npm run tauri -- build --bundles app` erstellt das App-Paket.
 - **Android ARM64** mit JDK 21, SDK 36, Build-Tools 36.0.0 und NDK. `JAVA_HOME`, `ANDROID_HOME` und `NDK_HOME` auf die jeweiligen Installationen setzen. Das Gradle-Projekt ist bereits enthalten.
@@ -48,7 +49,7 @@ rustup target add aarch64-linux-android
 CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
 ```
 
-Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.7 (Build 1007) verwendet dieselbe Debug-Signatur wie 0.1.6 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.9 (Build 1009) verwendet dieselbe Debug-Signatur wie 0.1.7 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
 
 Android verwendet die transparenten PNGs für das normale und das runde App-Symbol. Beim erneuten Erzeugen der Symbole darauf achten, dass kein adaptives Symbol mit weißem Hintergrund die PNGs ab Android 8 überlagert.
 

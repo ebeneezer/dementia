@@ -522,12 +522,17 @@
           "id": "7734f392-ff51-4010-9ae5-f021a06cef4f",
           "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
           "title": "D-10 · Formatierung bei Bedarf einblenden",
-          "description": "Über Aa Überschriften, Zeichenattribute, Schriftarten und Textmarker auf die aktuelle Auswahl anwenden. Überschriften lassen sich einklappen. Das Schließen der Leiste erhält die Auswahl.",
+          "description": "Über Aa Überschriften, Zeichenattribute, Schriftarten, Schriftfarbe und Textmarker auf die aktuelle Auswahl anwenden. Überschriften lassen sich einklappen. Das Schließen der Leiste erhält die Auswahl.",
           "labels": [],
           "checkboxes": [
             {
               "id": "f575841d-1b17-4770-b697-d32fb5f383a2",
               "title": "Web 0.1.5 in Chromium und WebKit mit Überschrift, Einklappen, Marker und Zeichenformaten geprüft. Auswahl in der mobilen Formatpalette in Chromium geprüft.",
+              "checked": true
+            },
+            {
+              "id": "652563c4-b96d-4385-b39f-b1fc95c13583",
+              "title": "Schriftfarbe in Titel und Tabelle unabhängig vom Textmarker sowie nummerierte Listen über Aa in Chromium und WebKit mit Build 1009 geprüft.",
               "checked": true
             },
             {

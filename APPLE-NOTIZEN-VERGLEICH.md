@@ -1,5 +1,7 @@
 # Apple Notizen und Dementia im Vergleich
 
+Bildschirmfotos von Apple Notizen dienen der Planung späterer Tranchen. Für jede Aufnahme halten wir Plattform, sichtbaren Zustand und Bezug zur jeweiligen Funktion fest. Rückmeldungen aus einem Praxistest ergänzen die Bildbeobachtung. Bei der Planung einer Tranche gleichen wir die passenden Referenzen mit Dementia ab. Ein Bildschirmfoto allein löst keine Änderung am laufenden Build aus.
+
 ## D-00 – Stand der Bedienreferenz
 
 **Mac teilweise erfasst, iPhone offen.** Der [Skydive-Bericht vom 29. Dezember 2026](referenzen/Apple-Notizen-UX-Analyse.md) beschreibt Apple Notizen 4.13 (3146.141.6) auf Deutsch im Dunkelmodus mit iCloud. Die macOS-Version fehlt. Die Tabelle wertet die im Bericht mit **B** gekennzeichneten Beobachtungen aus. Die mit **V** markierten Vermutungen bleiben offen.
@@ -48,6 +50,37 @@ Für den [Alltagstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-client
 - **D-10** · Am linken Rand der Überschrift erscheint beim Überfahren ein Dreieck. Einklappen verbirgt auch Tabellen und Bilder (§ 3).
 - **D-11** · Der erste Klick auf den Tabellengriff wählt die Zeile oder Spalte aus. Nach „Rechts hinzufügen“ steht die Einfügemarke in der obersten Zelle der neuen Spalte (§ 5).
 - **D-12** · Beim Einfügen eines PNG folgten auf den grauen Platzhalter das Bild im Text und die Miniatur in der Liste. Die Einfügemarke stand rechts vom Bild (§ 6).
+
+## Schrift und Kontextmenü auf dem Mac
+
+Der erste Bildschirmabzug vom 30. Dezember 2026 zeigt das Kontextmenü für ein markiertes Wort. Die Untermenüs „Absatzstile“ und „Schrift“ sind getrennt. Checkliste (⇧⌘L) und Tabelle (⌥⌘T) stehen direkt im Menü. „Als erledigt markieren“ (⇧⌘U) ist für den ausgewählten Text deaktiviert. Zu den weiteren Einträgen gehören das Anpassen des Stils beim Einsetzen, Schreibtools, Rechtschreibung, Ersetzungen, Transformationen, Sprachausgabe und die Anzeige der Notiz mit hellem Hintergrund.
+
+Die zweite Aufnahme zeigt das geöffnete Untermenü **Absatzstile**. Der Haken steht bei „Titel“. Darunter folgen „Überschrift“, „Unterüberschrift“, „Text“, „Proportional“, „Aufzählungsliste“ (⇧⌘7), „Spiegelstrichliste“ (⇧⌘8), „Nummerierte Liste“ (⇧⌘9) und „Zitatblock“. Dementia bietet die drei Listenarten unter **Aa** mit denselben Mac-Kürzeln an.
+
+Für den Farbvergleich unterscheiden wir drei Stellen.
+
+- **Titel in der geöffneten Notiz** – Apple verwendet die [erste Zeile als Titel](https://support.apple.com/de-de/guide/notes/not9474646a9/mac). Im Editor gibt es [Schriftfarbe und Hervorhebung](https://support.apple.com/de-de/guide/notes/apd1955d3b21/mac) als getrennte Formatierungen.
+- **Titel in der Notizliste** – Der Praxistest auf dem Mac vom 30. Dezember 2026 bestätigt, dass sich einzelne [Listentitel](https://support.apple.com/de-de/guide/notes/apd000074a4e/mac) nicht einfärben lassen.
+- **Ordner in der Seitenleiste** – Im selben Test ließen sich auch [Ordnernamen](https://support.apple.com/de-de/guide/notes/apd558a85438/mac) nicht einfärben. Das Blau in der Aufnahme kennzeichnet den ausgewählten Ordner.
+
+In Dementia gehört die Schriftfarbe im Editor zu D-10. Die unabhängige Farbmarkierung einer Notiz oder eines Ordners in der Liste ist als eigene Erweiterung unter D-20 geplant.
+
+## Aktionen für die geöffnete Notiz auf dem Mac
+
+Die dritte Aufnahme vom 30. Dezember 2026 zeigt das **…**-Menü rechts neben „Teilen“. Die Titelzeile bleibt im Editor markiert. Die vier Untermenüs sind geschlossen.
+
+| Reihenfolge bei Apple Notizen | Stand in Dementia 0.1.9 |
+|---|---|
+| Notiz anpinnen | Anheften und Loslösen |
+| Notiz sperren | Für D-14 vorgemerkt |
+| In Notiz suchen | Offen. Die bisherige Suche umfasst alle Notizen. |
+| Bewegen in › | „Verschieben …“ öffnet die Ordnerauswahl. |
+| Neueste Notizen › | Offen |
+| Mathematische Ergebnisse › | Offen |
+| Anhangsdarstellung › | Mit D-12 vergleichen |
+| Notiz löschen | In den Papierkorb |
+
+Nach „Notiz sperren“ trennt eine Linie die ersten beiden Aktionen von den übrigen. Dementia bietet hier zusätzlich „Umbenennen …“ und „Duplizieren“ an. Die Aufnahmen dokumentieren die Bedienung. Die offenen Einträge sind Vergleichspunkte für die weitere Planung.
 
 ## Weitere Ideen aus den Apple-Handbüchern
 

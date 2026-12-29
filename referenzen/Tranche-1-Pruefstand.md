@@ -1,6 +1,16 @@
-# Tranche 1 und 1.5 – Prüfstand bis 0.1.7
+# Tranche 1 und 1.5 – Prüfstand bis 0.1.9
 
 Am 29. Dezember 2026 liefen die Prüfungen auf dem Linux-Entwicklungshost mit Rust 1.100.1, Node.js 20.19.2, Playwright 1.66.1 und Chromium 161.0.8219.4. Der [Alltagstest](../IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) ist technisch im Browser durchspielbar. Die Abnahme mit der [Apple-Referenz](../APPLE-NOTIZEN-VERGLEICH.md) steht aus.
+
+## Schriftfarbe und Listen – 0.1.9
+
+Build 1009 enthält die Schriftfarben aus Build 1008 und die drei ausgeschriebenen Listenarten unter **Aa**. Die Schriftfarbe gilt für den Text im Editor einschließlich der Titelzeile und der Tabellenzellen. Die Listenansicht bleibt unverändert.
+
+- Alle 32 Chromium- und acht Rust-Tests bestanden. Rust und WebAssembly konnten die Testdaten beider Dokumentversionen gegenseitig lesen.
+- Bei einem Test in der schmalen WebKit-Ansicht landete die erste Eingabe nach dem Schließen der Formatpalette unter der leeren nummerierten Zeile. Der Editor stellt die Auswahl jetzt sofort wieder her. Anschließend bestanden sieben WebKit-Tests dreimal hintereinander. Die Prüfung der Mac-Kürzel im Browser verwendet eine simulierte Mac-Tastaturbelegung.
+- In der HTTPS-Vorschau blieb beim Wechsel von Build 1007 auf 1009 der vorhandene Marker erhalten. Alle sieben Schriftfarben ließen sich wechseln. Eine offline begonnene nummerierte Liste behielt beim erneuten Öffnen Nummerierung, Schriftfarbe und Marker.
+- Die vom Vorschau-Server geladene Android-APK trägt den Versionscode 1009 und dieselbe Signatur wie Build 1007. Die eingebetteten Dateien des Editors stimmen anhand ihrer Dateinamen mit der Web-Vorschau überein. Der Gerätetest steht aus.
+- Der [Mac-Lauf mit Xcode 26.6](https://github.com/ebeneezer/dementia/actions/runs/52602047727) bestätigte Signatur, Start, Schlüsselbund und die erste Ordnerdatei. Das über die Vorschau geladene ZIP für Apple Silicon entsprach bytegenau dem geprüften Artefakt. Die Bedienung mit einer echten Mac-Tastatur bleibt zu prüfen.
 
 ## Buildanzeige – 0.1.7
 
