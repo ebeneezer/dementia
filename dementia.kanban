@@ -1,0 +1,568 @@
+{
+  "lists": [
+    {
+      "id": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+      "title": "Backlog",
+      "cards": [
+        {
+          "id": "23f721f5-ad56-495a-a3c1-d85b62a763d9",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-06 · Ein zweites Gerät hinzufügen",
+          "description": "Über ein bereits autorisiertes Gerät freigeben. Den Zugriff eines verlorenen Geräts auf zukünftige Änderungen entziehen. Mit Testdaten die Wiederherstellung auf einem neuen Gerät prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "b0d7f833-210d-412c-8afa-874ec17a32da",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-07 · Notizen verschlüsselt abgleichen",
+          "description": "Ende-zu-Ende-Verschlüsselung ab dem ersten Netzabgleich. Bei aktiven Apps und guter Verbindung soll neuer Text binnen einer Sekunde ankommen. Cursor, Auswahl und Bildlauf bleiben stabil.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "7fb08439-0e14-41ee-992c-9d2f02be8f8c",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-08 · Offline-Änderungen zusammenführen",
+          "description": "Auf zwei getrennten Geräten dieselbe Notiz an verschiedenen Stellen ändern. Nach dem Wiederverbinden müssen beide Ergänzungen erhalten sein. Auch konkurrierendes Löschen und Ändern ohne stillen Verlust prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "46601a7d-38bc-47b1-af2f-33d4f11879c8",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-09 · Meilenstein 1 – Web, macOS und Android synchronisieren",
+          "description": "Auf Android die Einkaufsliste beginnen, in der macOS-App ergänzen und im Browser einen Eintrag abhaken. Das Häkchen erscheint auf beiden anderen Clients automatisch. Offline im Browser ergänzen und nach Wiederverbindung verschlüsselt abgleichen. Nach der Abmeldung im Browser sind geschützte Inhalte und Schlüssel dort unzugänglich.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "7734f392-ff51-4010-9ae5-f021a06cef4f",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-10 · Formatierung bei Bedarf einblenden",
+          "description": "Über Aa Überschriften, Zeichenattribute, Schriftarten und Textmarker auf die aktuelle Auswahl anwenden. Überschriften lassen sich einklappen. Das Schließen der Leiste erhält die Auswahl.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "e59b0a6f-c2d9-405b-b456-0215e2c2d044",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-11 · Tabelle in der Notiz bearbeiten",
+          "description": "Mit zwei Zeilen und zwei Spalten beginnen. Zeilen und Spalten über Griffe hinzufügen, verschieben und entfernen. Tastatur und Touch prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "246201de-afa6-4e5e-9377-bdf03b69cf16",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-12 · Beliebige Dateien und Medien einbetten",
+          "description": "Fotos und PDFs als Vorschau, weitere Formate als Dateikarte. Drag & Drop und Teilen unter Android unterstützen. Das Original bleibt erhalten. Unterbrochene Übertragungen fortsetzen, während Text weiter abgeglichen wird.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "cb54c05b-3348-4e7b-b080-e70a6b7d92b2",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-13 · Daten exportieren und wiederherstellen",
+          "description": "Eine Sammlung mit formatierten Notizen und Anhängen exportieren und in einen leeren Testbestand einlesen. Inhalte und Originaldateien vergleichen. Einzelne Notizen als Markdown oder PDF ausgeben.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "e43c5813-e328-47ad-bc46-c35807cee116",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-14 · Notizen und Ordner einzeln sperren",
+          "description": "Unterordner und Anhänge einschließen. Sperren auf allen Geräten, in Suche, Vorschauen und zuletzt geöffneten Notizen prüfen. Eine zusätzliche Notizsperre bleibt beim Öffnen des Ordners bestehen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "e585b45b-2430-4efb-8520-6e1586ad8cab",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-15 · Per Biometrie entsperren",
+          "description": "Biometrie nur bei geeigneter Systemunterstützung anbieten. Entsperren mit Passwort, Abbruch, erneutes Sperren und Gerätewechsel prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "1e9f97d7-2c22-4c5d-b7ac-f94c4d9fedfd",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-16 · OneNote-Abschnitt übernehmen",
+          "description": "Den Obsidian Importer als Grundlage prüfen. Über Microsoft mit Leserechten einen Abschnitt auswählen. Ordner, Seiten, Tabellen und Anhänge als bearbeitbare Kopien übernehmen. Lokale .one- und .onepkg-Dateien gesondert prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "d73265fe-4d09-49b2-8ea1-33cd696e01c7",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-17 · Import prüfen und fortsetzen",
+          "description": "Vor dem Import eine Vorschau zeigen. Handschrift, frei platzierte Inhalte und fehlende Anhänge prüfen. Abbruch, erneuter Import und zwischenzeitlich in Dementia geänderte Kopien dürfen weder Duplikate noch stilles Überschreiben verursachen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "e16f0610-3ccb-4917-bd01-1c9408f45d79",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-18 · Aufwand für den Cloudbetrieb kalkulieren",
+          "description": "Speicher, Übertragung und Sicherungen bei typischer Nutzung mit und ohne Medien abschätzen. Kostenfreie Grundfunktionen und ein tragfähiges Angebot getrennt betrachten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "36bee3cb-0a9a-4964-af1f-355578b143b8",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-19 · Aus Apple Notizen umziehen",
+          "description": "Apple-Datenkopie ohne Mac, lokale Übernahme auf dem Mac mit dem Obsidian Importer und Markdown prüfen. Geschützte Inhalte beachten. Direkter iCloud-Webzugriff bleibt eine Prüfoption.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "f3c02652-3cdc-46ad-b57d-4333478a7c68",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-20 · Notizen und Ordner farblich markieren",
+          "description": "Unabhängige Markierung in der Liste über Kontextmenü oder langes Drücken. Die Papierfarbe bleibt erhalten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "63248722-0b0e-4d4c-87e5-acc252dc482e",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-21 · Papierfarbe und Lineatur pro Notiz",
+          "description": "Vorschau für blankes, liniertes, kariertes und gepunktetes Papier. Abstände und Lesbarkeit im Dunkelmodus prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "7f8296ac-8a0e-40ab-81dc-2ef5117f678a",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-22 · Anheften, Papierkorb und Versionen",
+          "description": "Häufige Notizen oben halten. Gelöschte Notizen und frühere Fassungen zurückholen, auch nach einem Gerätewechsel.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "bb3acfa8-6544-4a4b-a397-05eaa655c355",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-23 · Tags, intelligente Ordner und interne Links",
+          "description": "Mit Tags und Filtern wiederkehrende Suchen vereinfachen. Links auf Notizen und Abschnitte sollen beim Umbenennen gültig bleiben.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "8afba695-558c-4b1c-bf98-04f9243be7ac",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-24 · Direkt in eine Notiz scannen",
+          "description": "Auf dem Smartphone mehrere Seiten aufnehmen, Ränder und Perspektive korrigieren und das Dokument an der Schreibposition einfügen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "e0b3630f-85b2-441e-82e3-a43758bf8034",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-25 · Druck- und Handschrift lokal erkennen",
+          "description": "Verschiedene Sprachen und Schriften auf echten Kamerafotos prüfen. Text im Original markieren, kopieren und suchen. Das Original bleibt erhalten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "4b8488cf-f217-4a3e-ab17-41c25e675802",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-26 · Vom Smartphone einfügen",
+          "description": "In der Desktop- oder Web-App anfordern, auf Android bestätigen. Scan, Foto, Video, Sprachaufnahme oder Unterschrift an der vorgemerkten Stelle einfügen. Abbruch und inzwischen gesperrte Ziele berücksichtigen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "c9c78078-0ca0-42e8-a296-0a93d892d05b",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-27 · Zeichnen und von Hand schreiben",
+          "description": "Stiftstriche und Skizzen einfügen, auswählen und verschieben. Die Position beim Wechsel der Lineatur beibehalten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "496488bc-e6a2-47b3-bf9e-a7fcd5306310",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-28 · Schnellnotiz und Quellen übernehmen",
+          "description": "Aus einer anderen Anwendung schreiben oder ausgewählten Text mit Quellenlink übernehmen. Nur bei Bedarf zusätzliche Optionen zeigen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "7d706197-3ebf-4956-99f5-59616af4804e",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-29 · Anhänge über alle Notizen finden",
+          "description": "Von einer Dateivorschau direkt zur zugehörigen Notiz springen. Gesperrte Inhalte ausblenden.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "9fbf6aec-e544-42e7-a903-bee1da0b747d",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-30 · Gemeinsam an Notizen arbeiten",
+          "description": "Notizen und Ordner mit getrennten Rechten zum Lesen und Bearbeiten freigeben. Entzug der Freigabe und parallele Änderungen prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "24b9ee83-b38a-4dae-be54-0ac3c5e5fcfb",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-31 · Dokumentierte API für externe Anwendungen",
+          "description": "REST mit JSON, OpenAPI, getrennte verschlüsselte Dateiübertragung und Änderungsmeldungen. Leserechte, Schreibrechte und Schlüsselfreigabe pro Anwendung begrenzen und widerrufbar halten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "4fa779e9-d6ed-4a39-a848-eb163878cf1c",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-32 · MR als möglicher API-Client",
+          "description": "Desktop-Utility in MRMAC über dieselbe API wie andere Anwendungen. Asynchrone HTTP-Befehle und JSON für Hashes und Arrays sind getrennte Planungspunkte in MR.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "6d8338d7-0083-4ca3-a521-3bbdddda76b8",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-33 · Sprachaufnahmen durchsuchbar machen",
+          "description": "Zum gesprochenen Text navigieren und durch Auswahl einer Textstelle die passende Stelle in der Aufnahme abspielen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "a1693059-0a96-4dfa-8b3f-50bd863f6ddc",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-34 · PDFs kommentieren und unterschreiben",
+          "description": "In einem eingebetteten Dokument markieren, Seiten bearbeiten und unterschreiben. Das Original erhalten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "43a45d4e-2bee-49c8-a576-c64c8865ac13",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-35 · Weitere Notizbestände importieren",
+          "description": "Je nach Nachfrage Evernote, Markdown-Ordner und andere Formate über die gemeinsame Importvorschau erschließen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "4258ea17-c6df-483b-a49d-3eef7f4b752d",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-36 · Linux-Desktop-App nach Meilenstein 1",
+          "description": "Den gemeinsamen Rust-Kern und die React-Oberfläche mit TypeScript-Editor über Tauri 2 einbinden. Den Schreibtest gegen Apple Notizen auf dem Mac durchführen. Offline-Bearbeitung und verschlüsselten Abgleich mit Web, macOS und Android prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        }
+      ]
+    },
+    {
+      "id": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+      "title": "To Do",
+      "cards": [
+        {
+          "id": "8552cd11-5d52-4898-b4ed-a6e131b7eb65",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-00 · Apple Notizen 1:1 – Referenz für den ersten Alltagstest erfassen",
+          "description": "Mac teilweise erfasst. Der Skydive-Bericht vom 29.12.2026 und die offenen Prüfpunkte sind in APPLE-NOTIZEN-VERGLEICH.md verlinkt. Den Ablauf „Einkauf Samstag“ auf dem Mac vervollständigen und auf dem iPhone erfassen. Version, Einstellungen, sichtbare Werkzeuge, Gesten, Tastatureingaben, Cursor, Auswahl, Übergänge und Rückweg dokumentieren. D-01 bis D-05 auf allen drei Clients daran prüfen. Der Vergleich bleibt für jede Tranche verbindlich.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "73f5e14c-595d-4ad1-b920-3035e3bcda76",
+              "title": "Mac-Lauf „Einkauf Samstag“ mit Skydive und Bildschirmaufnahme vervollständigen",
+              "checked": false
+            },
+            {
+              "id": "c0453ee8-6a3c-4695-af52-4268ed655227",
+              "title": "Dieselbe Aufgabe auf dem iPhone mit Gesten und Bildschirmtastatur aufnehmen",
+              "checked": false
+            },
+            {
+              "id": "5a0e21ef-8ad2-4640-b446-138ac59c51ff",
+              "title": "Versionen, Darstellung, Anfangsstil und Sortierung je Lauf festhalten",
+              "checked": false
+            },
+            {
+              "id": "5a845360-fa42-4e47-ac29-2491765ba2db",
+              "title": "Leere Notiz, Titeländerung, Einfügen eines Absatzes und Autokorrektur getrennt prüfen",
+              "checked": false
+            },
+            {
+              "id": "0ac6e29b-e15b-434b-8cff-c1263edeab19",
+              "title": "Rückweg in einer langen Liste und Offline-Suche im Testbestand erfassen",
+              "checked": false
+            },
+            {
+              "id": "0a159754-876b-41dc-bdc7-59bfd7f39ca3",
+              "title": "Zwischenzustände für D-01 bis D-05 mit Belegen und offenen Punkten dokumentieren",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "e42173cf-cc09-466f-9e86-d34dedd159ef",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-01 · Direkt losschreiben",
+          "description": "Eine Aktion öffnet die neue Notiz im aktuellen Ordner. Der Cursor ist sofort bereit. Die erste Zeile ist zugleich der Titel. Einstieg ohne Konto oder Einrichtungsdialog.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "9a12a994-4391-4f73-b0b4-551fa589e221",
+              "title": "Beim ersten Start einen lokalen Ordner ohne Einrichtung bereitstellen",
+              "checked": false
+            },
+            {
+              "id": "5f882ddd-52fc-4ef9-84ea-aed375a83988",
+              "title": "Neue Notiz mit einer Aktion öffnen und sofort tippen",
+              "checked": false
+            },
+            {
+              "id": "e39aad75-c526-48d1-9ffe-043a701c6ed4",
+              "title": "Zähler, Auswahl, Cursor und Bildschirmtastatur mit D-00 vergleichen",
+              "checked": false
+            },
+            {
+              "id": "c136c316-e3ef-4875-b33b-234dfad145f2",
+              "title": "Titel, Wechsel zum Fließtext und laufende Vorschau prüfen",
+              "checked": false
+            },
+            {
+              "id": "923f3d86-23fe-4e91-85c3-83090e9f992e",
+              "title": "Titel ändern und eine leere Notiz verlassen, jeweils mit D-00 vergleichen",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "1b7e1789-54a3-4194-a6ef-437508ef0a7b",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-02 · Listen und Checklisten beim Schreiben",
+          "description": "Bindestrich und Leerzeichen beginnen eine Liste. Eingabe setzt sie fort, Eingabe im leeren Eintrag beendet sie. Checklisten sind direkt erreichbar und behalten ihre Häkchen.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "cea3e81d-30c0-41f2-abb1-91e7ff4a4f37",
+              "title": "Liste mit Bindestrich und Leerzeichen am Absatzanfang beginnen",
+              "checked": false
+            },
+            {
+              "id": "3049390a-2f1f-4850-a0be-f9c52d855bbe",
+              "title": "Liste fortsetzen und im leeren Eintrag ohne Restpunkt beenden",
+              "checked": false
+            },
+            {
+              "id": "5bb192f5-295e-4f1d-a91b-1c17623ef856",
+              "title": "Cursor und Einzug nach dem Listenende mit D-00 vergleichen",
+              "checked": false
+            },
+            {
+              "id": "f680e178-a95f-4b6a-9f79-1bee50d20037",
+              "title": "Checkliste mit einem Handgriff beginnen und zwei Einträge schreiben",
+              "checked": false
+            },
+            {
+              "id": "a97bfe1d-b9c0-4c18-8338-88024dc4dd6a",
+              "title": "„Brot“ abhaken und Reihenfolge, Fokus, Cursor und Tastatur mit D-00 vergleichen",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "f9b1c957-a76e-4037-a857-bdb6b221b591",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-03 · Text in der Web-App, unter macOS und auf Android bearbeiten",
+          "description": "Den gemeinsamen TypeScript-Editor in der React-Oberfläche im Browser und in beiden Tauri-Apps mit D-00 vergleichen. Ein Wort markieren, ersetzen, die Änderung rückgängig machen und einen Absatz einfügen. Im Browser Desktop- und Touchbedienung prüfen, am Mac Tastatur und Maus oder Trackpad, auf Android Gboard und Samsung-Tastatur. Nach Autokorrektur Cursor und Auswahl prüfen. Keine verlorenen Zeichen oder ungewollten Fokuswechsel. Abweichungen je Client dokumentieren.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "89457df7-ee20-4d59-bca1-22e9d8e3885f",
+              "title": "Gemeinsamen Editor im Browser und in beiden Tauri-Apps einbinden",
+              "checked": false
+            },
+            {
+              "id": "ea1c06e9-2501-4dd4-bad4-66cf94558921",
+              "title": "„Kaffee“ durch „Tee“ ersetzen und mit einmal Rückgängig wiederherstellen",
+              "checked": false
+            },
+            {
+              "id": "8ae0660b-d8fb-4acc-b003-67fe10f19ea7",
+              "title": "„Milch“ als eigenen dritten Eintrag kopieren und separat einen Absatz einfügen",
+              "checked": false
+            },
+            {
+              "id": "98ecdee5-4017-470e-9704-d9c5b84cfb7b",
+              "title": "Autokorrektur annehmen und ohne Zeichenverlust oder Fokuswechsel weiterschreiben",
+              "checked": false
+            },
+            {
+              "id": "4a6d41aa-279f-4bc5-bfd8-ef17b52fc2d0",
+              "title": "Auswahl und Cursor in allen fünf Testläufen mit D-00 vergleichen",
+              "checked": false
+            },
+            {
+              "id": "83d2bcb6-7194-4425-bcac-932be6dbb3e3",
+              "title": "Entscheidung zur Editorbibliothek anhand des Schreibtests dokumentieren",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "98a338ca-3bb6-47d7-83f3-c1ba7c1b5725",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-04 · Offline sichern und wiederfinden",
+          "description": "Die Notiz samt Änderungen und Listenstatus automatisch verschlüsselt ablegen. Nach einem Neustart ohne Netz nach einem Wort im Text suchen und weiterschreiben. Bei derselben Testnotiz Text, Formatierung und Häkchen zwischen nativem Rust-Kern und WebAssembly-Fassung vergleichen. Auch einen unerwarteten Abbruch und fehlenden Speicherplatz prüfen.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "7b3343d9-1e39-437c-abbf-820d2080f93d",
+              "title": "Stabile Ordner- und Notizkennungen sowie versioniertes Dokumentformat umsetzen",
+              "checked": false
+            },
+            {
+              "id": "48686821-7eea-4377-a788-46657330e5f6",
+              "title": "Automatisch verschlüsselt sichern und lokale Ablage auf Klartext prüfen",
+              "checked": false
+            },
+            {
+              "id": "9d66a84a-36eb-4bb5-88ba-121d882b68bf",
+              "title": "Offline starten, schreiben, schließen und über „Milch“ wiederfinden",
+              "checked": false
+            },
+            {
+              "id": "b01e4a73-2e3d-44b7-acf9-e28499fc85fa",
+              "title": "Offline „Äpfel“ ergänzen und nach erneutem Start über „Äpfel“ finden",
+              "checked": false
+            },
+            {
+              "id": "3fce43f6-93df-4de7-bd0d-34ad8b615ade",
+              "title": "Testnotiz in beiden Richtungen zwischen Rust nativ und WebAssembly prüfen",
+              "checked": false
+            },
+            {
+              "id": "2d14ce3d-494a-4b31-af60-c3a0b6377043",
+              "title": "Abbruch während und nach dem Speichern mit Testdaten prüfen",
+              "checked": false
+            },
+            {
+              "id": "8f446230-dad0-4586-a75c-773f856fcd5d",
+              "title": "Vollen Speicher und erschöpftes Browserkontingent samt erneutem Speichern prüfen",
+              "checked": false
+            },
+            {
+              "id": "8c45dccc-b33e-40b3-ade5-b8083c83b509",
+              "title": "Zwei offline geänderte Kopien probeweise lokal zusammenführen",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "01f62a61-5d01-43a6-a184-acf2d67b378b",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-05 · Zwischen Ordner, Liste und Notiz wechseln",
+          "description": "Am Desktop drei Spalten, am Telefon eine Ansicht nach der anderen. Der Rückweg erhält Position und Auswahl. Den Alltagstest ohne Einweisung durchführen. Zum Abschluss von D-01 bis D-05 den Skydive-Auftrag aus APPLE-NOTIZEN-VERGLEICH.md in Dementia wiederholen und mit Apple Notizen vergleichen. Gesten am Gerät, Übergänge per Aufnahme prüfen. Bestätigte Abweichungen unter Regression / Errors erfassen und nach der Korrektur erneut testen.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "8d6e70dd-3b35-4d39-abf2-86a50d262ca1",
+              "title": "Leeren Ordner, drei Desktopspalten und Fokuswechsel mit dem Mac vergleichen",
+              "checked": false
+            },
+            {
+              "id": "a7a2829f-837e-4804-a56d-5ebf4c015c8d",
+              "title": "Auf dem Telefon den Weg vom Ordner zur Notiz und zurück mit dem iPhone vergleichen",
+              "checked": false
+            },
+            {
+              "id": "6405d73a-ba2a-4f3d-9771-2a11f07d22e8",
+              "title": "In einer langen Liste Auswahl und Scrollposition vor und nach einer Bearbeitung prüfen",
+              "checked": false
+            },
+            {
+              "id": "c8edadca-0b7e-4eb5-9faa-b837bf299fe1",
+              "title": "Alltagstest ohne Einweisung in der macOS-App und in beiden Web-Ansichten durchführen",
+              "checked": false
+            },
+            {
+              "id": "27e4270d-7514-4d02-94bc-ef8a6afb78b4",
+              "title": "Alltagstest auf Android mit Gboard und Samsung-Tastatur durchführen",
+              "checked": false
+            },
+            {
+              "id": "583c826c-9c7c-4c0b-a625-c3e31a3f1e97",
+              "title": "Skydive-Protokolle, Aufnahmen und Gesten mit D-00 vergleichen",
+              "checked": false
+            },
+            {
+              "id": "e97c8a60-73f0-4346-8978-e87789288bd9",
+              "title": "Ergebnisse je Karte belegen und bestätigte Abweichungen nach Korrektur erneut prüfen",
+              "checked": false
+            }
+          ],
+          "comments": []
+        }
+      ]
+    },
+    {
+      "id": "b1533b95-7e6e-42a4-ad6d-c0366fdf9742",
+      "title": "Regression / Errors",
+      "cards": []
+    },
+    {
+      "id": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+      "title": "Doing",
+      "cards": []
+    },
+    {
+      "id": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
+      "title": "Done",
+      "cards": []
+    }
+  ],
+  "archive": {
+    "lists": [],
+    "cards": []
+  },
+  "settings": {
+    "labels": [
+      {
+        "id": "bc7eb798-5c67-46f2-a8d8-d5d479b97b24",
+        "title": "",
+        "color": "#61bd4f"
+      }
+    ]
+  }
+}
