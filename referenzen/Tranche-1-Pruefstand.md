@@ -1,4 +1,42 @@
-# Tranche 1 und 1.5 – Prüfstand bis 0.1.10
+# Tranche 1 und 1.5 – Prüfstand bis 0.1.12
+
+## Übergabe am 30. Dezember 2026
+
+Build 1012 ist die letzte lokale Vorschau dieses Chats. [Web](https://dev.ts.mraus.de:4174/), [Android ARM64](https://dev.ts.mraus.de:4174/Dementia.apk) und [Mac Apple Silicon](https://dev.ts.mraus.de:4174/Dementia-Mac.zip) bleiben unter ihren festen Adressen erreichbar. Jeder Client hat weiterhin seinen eigenen lokalen Bestand. Tranche 2 wurde hier nicht begonnen.
+
+Der [Programmstand](https://github.com/ebeneezer/dementia/commit/721b4628c1ca523dac61258181c627210482735a) liegt auf `ci/macos-tranche-1-5`. Der bestehende Arbeitsbaum auf Dev enthält daneben lokale Änderungen. Der GitHub-Zweig `main` enthält die App noch nicht.
+
+### Funktionsprüfung
+
+40 Chromium-Tests bestanden. 17 ausgewählte WebKit-Tests bestanden in zwei Durchgängen. Acht reguläre Rust-Tests, der separate Test mit vollem Dateisystem und der Austausch beider Dokumentversionen zwischen Rust und WebAssembly bestanden. Die Aufzeichnungen liegen auf Dev unter `artifacts/Tranche-1-Build-1012/`. Playwright hat die Abläufe mit künstlichen Pausen aufgenommen. Die Zeiten sind keine Messung der Reaktionsgeschwindigkeit.
+
+| Karte | Ergebnis in Build 1012 |
+|---|---|
+| D-00 | Gegenprobe im Testordner „Dementia UX“ mit Chromium 161.0.8219.4, Deutsch, Dunkelmodus, Titel als Anfangsstil und automatischer Checklisten-Sortierung. Desktop 1180 × 760 und Touchsimulation 390 × 844. Die Zwischenstände stehen in `Desktop.json` und `Touch.json`. [Vergleich mit der Mac-Referenz](../APPLE-NOTIZEN-VERGLEICH.md#nachprüfung-am-30-dezember-2026). |
+| D-01 | Eingabe sofort in Zeile 1. Nach „Einkauf Samstag“ steht der Cursor an Position 15, nach Eingabe in Zeile 2 an Position 0. Titeländerung, Zähler und Verlassen einer leeren Notiz separat geprüft. |
+| D-02 | Nach Listenende normaler Absatz an Position 0. „Brot“ rückt unter „Butter“. Der Cursor bleibt hinter „Butter“. |
+| D-03 | Rückgängig stellt „Kaffee“ einschließlich Wortauswahl wieder her. Die Kopie von „Milch“ lässt sich unabhängig bearbeiten. Mehrzeiliges Einfügen und simulierte Korrektur von „Apfel“ zu „Äpfel“ mit sofortiger Fortsetzung „ und Birnen“ bestanden. |
+| D-04 | „Einkauf Samstag“ in beiden Ansichten nach zwei Offline-Starts über „Milch“ und „Äpfel“ gefunden. Eine Notiz, drei Listeneinträge, ein gesetztes Häkchen, eine Ergänzung. Auf der HTTPS-Vorschau blieben beim Wechsel von 1009 auf 1012 Farbe und Marker erhalten. Schriftart, Größe und ausgeblendete Datumsgruppen blieben nach Offline-Neustart erhalten. |
+| D-05 | Bei Listenfokus blaue, bei Editorfokus graue Auswahl. Rückweg in langer Liste geprüft. Vier verschiedene Zeitabschnitte über die Zeitumstellung hinweg getestet. Ausblenden der Gruppen lässt Reihenfolge und einzelne Datumsangaben unverändert. |
+| D-10 | Standard, Serif und Mono sowie vier relative Schriftgrößen. „Projekt“ mit zwei Überschriftenebenen, fettem blauem Satz, einklappbarem Abschnitt, Suchtreffer im Abschnitt und nummerierter Unterliste. Auswahl und Weiterschreiben in einer Tabellenzelle bei 320 Pixel Breite geprüft. |
+| D-11 | Im selben Ablauf die 2×2-Tabelle gefüllt, Zeilen und Spalten ergänzt, bewegt und gelöscht. Unter der Tabelle weitergeschrieben. Desktop mit Auswahl vor Menü, Touch mit einem Tippen. |
+| D-22 lokal | Unterordner in der Seitenleiste angelegt, umbenannt und verschoben. Kopie der angehefteten Notiz im Unterordner bearbeitet und per Papierkorb wiederhergestellt. Offline nur in der Kopie „Unterschrift der Kopie“. Titelanfang nach Duplizieren und Verschieben per Ziehen separat geprüft. |
+
+**Editorentscheidung für die lokale Fassung**
+
+Tiptap und ProseMirror bleiben im Einsatz. Auswahl, Rückgängig, Tabellen, der Wechsel zur Formatpalette und die Eingabe während der Sicherung funktionierten in den geprüften Abläufen. Echte Tastaturkorrekturen und die Auswahlgriffe auf den Geräten bleiben für die endgültige Entscheidung offen.
+
+**Speicherfehler**
+
+Ein privates Linux-Dateisystem mit 1 MiB meldete tatsächlich „Speicher voll“. Nach dem fehlgeschlagenen Schreibversuch war Revision 1 vollständig lesbar. Nach Freigabe und Wiederholung enthielt Revision 2 die zusätzliche Zeile „Zitronen“ genau einmal. Im [Chromium-Test](../tests/notes.spec.ts) wurde das echte Kontingent eines isolierten Profils vor dem erneuten Öffnen auf ein Byte begrenzt. Die Eingabe blieb neben der Warnung im Editor. Ein zweiter Tab zeigte weiterhin den letzten gesicherten Stand. Nach Freigabe, erneutem Speichern und Neuladen war die Ergänzung genau einmal vorhanden.
+
+### Geräte und offene Abnahme
+
+Der [Mac-Lauf mit Xcode 26.6](https://github.com/ebeneezer/dementia/actions/runs/52650582864) bestätigte den Start, Schlüsselbundzugriff, erste Ordnerdatei und einen zweiten Start mit unveränderter Datei. Das heruntergeladene ZIP stimmt mit dem Artefakt überein. Developer ID und Notarisierung bleiben zurückgestellt. Bei der APK wurden Kennung, Buildnummer, ARM64, dieselbe Signatur wie in Build 1009 und die ausgelieferten Programmdateien geprüft.
+
+Die bisherigen positiven Rückmeldungen zu Web, Offlinebetrieb, Android und Mac bleiben dokumentiert. Die formale Abnahme erfordert noch den zusammenhängenden Apple-Vergleich auf Mac und iPhone sowie die vollständigen Läufe ohne Einweisung, einschließlich Gboard und Samsung-Tastatur. Es war kein Mobilgerät angeschlossen. Die Browserläufe mit WebKit ersetzen keinen Test der nativen Mac-Bedienung. Die Karten bleiben bis zur jeweiligen Abnahme offen.
+
+## Frühere Prüfungen
 
 Am 29. Dezember 2026 liefen die Prüfungen auf dem Linux-Entwicklungshost mit Rust 1.100.1, Node.js 20.19.2, Playwright 1.66.1 und Chromium 161.0.8219.4. Der [Alltagstest](../IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) ist technisch im Browser durchspielbar. Die Abnahme mit der [Apple-Referenz](../APPLE-NOTIZEN-VERGLEICH.md) steht aus.
 

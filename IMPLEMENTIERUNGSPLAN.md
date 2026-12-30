@@ -27,7 +27,7 @@ Wer Apple Notizen kennt, soll in Dementia **ohne Einweisung eine Einkaufsliste s
 
 Jeder Client arbeitet mit seinem eigenen lokalen Bestand. Gerätefreigabe und Abgleich folgen in Tranche 2. Die erste Tranche umfasst Titel, Fließtext, einfache Listen und Checklisten. Formatierung und Tabellen folgen in Tranche 1.5, Anhänge in Tranche 3.
 
-Die [Prüfergebnisse der ersten Vorschau](referenzen/Tranche-1-Pruefstand.md) dokumentieren den Arbeitsstand und die noch offenen Gerätevergleiche.
+Der [Prüfstand von Build 1012](referenzen/Tranche-1-Pruefstand.md) dokumentiert die lokale Fassung einschließlich Tranche 1.5 und die offenen Gerätevergleiche. Jede Tranche erhält einen eigenen Chat. Tranche 2 beginnt erst im nächsten Chat.
 
 **Vorgeschlagene Reihenfolge**
 
@@ -75,7 +75,7 @@ Der gemeinsame TypeScript-Editor verarbeitet Auswahl, Tastatureingaben und Rück
 3. Nur den Text „Milch“ kopieren, am Ende des zweiten Eintrags die Eingabetaste drücken und den Text einfügen. Die beiden gleichlautenden Einträge müssen sich unabhängig bearbeiten lassen. In einem eigenen Versuch einen ganzen Absatz einfügen.
 4. In einem separaten Absatz eine Tastaturkorrektur annehmen und sofort weiterschreiben. Ausgangswort und Korrektur protokollieren. Kein Zeichen darf fehlen, doppelt erscheinen oder an einer anderen Stelle landen.
 
-Für die **Abnahme** die Schritte mit den Eingabegeräten aus dem Alltagstest wiederholen. Auch die Auswahlgriffe auf dem Touchscreen und die Tastatur nach dem Einfügen prüfen. Tiptap auf Basis von ProseMirror bleibt bis zur [Auswertung des Schreibtests](ARCHITEKTUR.md#prüfung-im-ersten-meilenstein) der erste Kandidat.
+Für die **Abnahme** die Schritte mit den Eingabegeräten aus dem Alltagstest wiederholen. Auch die Auswahlgriffe auf dem Touchscreen und die Tastatur nach dem Einfügen prüfen. Nach dem [Schreibtest](referenzen/Tranche-1-Pruefstand.md) verwenden wir vorerst Tiptap auf Basis von ProseMirror. Maßgeblich für die endgültige Entscheidung bleibt die [Geräteprüfung](ARCHITEKTUR.md#prüfung-im-ersten-meilenstein).
 
 #### D-04 – Offline sichern und wiederfinden
 

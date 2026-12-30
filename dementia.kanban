@@ -298,6 +298,11 @@
               "id": "0a159754-876b-41dc-bdc7-59bfd7f39ca3",
               "title": "Zwischenzustände für D-01 bis D-05 mit Belegen und offenen Punkten dokumentieren",
               "checked": false
+            },
+            {
+              "id": "cf0bfacb-cc66-4b07-a58c-2b5fea7a0d23",
+              "title": "Web 1012 · Desktop und Touchsimulation in Chromium mit Fokus, Auswahl und Handgriffen getrennt protokolliert. Mac-Teilreferenz ausgewertet. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -307,7 +312,26 @@
     {
       "id": "b1533b95-7e6e-42a4-ad6d-c0366fdf9742",
       "title": "Regression / Errors",
-      "cards": []
+      "cards": [
+        {
+          "id": "5e83e6c0-9929-4ebc-944d-087eed5cc1ae",
+          "listId": "b1533b95-7e6e-42a4-ad6d-c0366fdf9742",
+          "title": "R-01 · D-04 · Suchvorschläge und Toptreffer fehlen",
+          "description": "Apple Notizen zeigt Vorschläge beim Fokussieren des leeren Suchfelds und kennzeichnet Toptreffer. In Web 1012 auf Chromium und WebKit fehlt beides. Ordnerangabe und Treffer im Text funktionieren. Beleg in APPLE-NOTIZEN-VERGLEICH.md, Nachprüfung am 30. Dezember 2026. Für spätere Planung vorgemerkt.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "74bc91bd-f3d7-4531-985e-0b8de81e0267",
+          "listId": "b1533b95-7e6e-42a4-ad6d-c0366fdf9742",
+          "title": "R-02 · D-03 und D-10 · Textkontextmenü und Mac-Kürzel",
+          "description": "Apple bietet Absatzstile und Schrift direkt per Rechtsklick. Im gemeinsamen Editor von Web 1012 fehlen diese Menüeinträge. Bei simulierter Mac-Tastatur hatten ⇧⌘H und ⌥⌘T keine Wirkung. Nativen Mac-Vergleich nachholen. Beleg in APPLE-NOTIZEN-VERGLEICH.md, Nachprüfung am 30. Dezember 2026. Für spätere Planung vorgemerkt.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        }
+      ]
     },
     {
       "id": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
@@ -344,6 +368,11 @@
               "id": "923f3d86-23fe-4e91-85c3-83090e9f992e",
               "title": "Titel ändern und eine leere Notiz verlassen, jeweils mit D-00 vergleichen",
               "checked": false
+            },
+            {
+              "id": "069adba2-7939-4206-a048-9d172e964bcc",
+              "title": "Web 1012 · Titel, Folgeabsatz, Vorschau, Zähler und leere Notiz in Chromium geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -379,6 +408,11 @@
               "id": "a97bfe1d-b9c0-4c18-8338-88024dc4dd6a",
               "title": "„Brot“ abhaken und Reihenfolge, Fokus, Cursor und Tastatur mit D-00 vergleichen",
               "checked": false
+            },
+            {
+              "id": "d061e86d-f68f-4f38-995e-8de5023501fd",
+              "title": "Web 1012 · Listenende und Abhaken mit Fokus hinter dem offenen Eintrag in Chromium geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -418,7 +452,12 @@
             {
               "id": "83d2bcb6-7194-4425-bcac-932be6dbb3e3",
               "title": "Entscheidung zur Editorbibliothek anhand des Schreibtests dokumentieren",
-              "checked": false
+              "checked": true
+            },
+            {
+              "id": "30c35142-f8b3-4013-a45d-a764c7a4b31e",
+              "title": "Web 1012 · Kopie unabhängig geändert, Auswahl nach Rückgängig und simulierte Texteingabe geprüft. Tiptap bleibt vorläufig. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -463,11 +502,16 @@
             {
               "id": "8f446230-dad0-4586-a75c-773f856fcd5d",
               "title": "Vollen Speicher und erschöpftes Browserkontingent samt erneutem Speichern prüfen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "8c45dccc-b33e-40b3-ade5-b8083c83b509",
               "title": "Zwei offline geänderte Kopien probeweise lokal zusammenführen",
+              "checked": true
+            },
+            {
+              "id": "0a1b7206-ee34-403a-8636-b57e5c60442a",
+              "title": "Web 1012 · Chromium mit begrenztem Kontingent und nativer Rust-Kern mit vollem Dateisystem. Letzter Stand und einmalige Ergänzung nach Wiederholung geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
               "checked": true
             }
           ],
@@ -483,7 +527,7 @@
             {
               "id": "8d6e70dd-3b35-4d39-abf2-86a50d262ca1",
               "title": "Leeren Ordner, drei Desktopspalten und Fokuswechsel mit dem Mac vergleichen",
-              "checked": false
+              "checked": true
             },
             {
               "id": "a7a2829f-837e-4804-a56d-5ebf4c015c8d",
@@ -514,6 +558,11 @@
               "id": "e97c8a60-73f0-4346-8978-e87789288bd9",
               "title": "Ergebnisse je Karte belegen und bestätigte Abweichungen nach Korrektur erneut prüfen",
               "checked": false
+            },
+            {
+              "id": "e865fc3b-1b42-4bbe-838b-78112654a8f0",
+              "title": "Web 1012 · Leerer Ordner, drei Spalten und Auswahlfarben mit Mac-Bericht verglichen. Datumsgruppen in Chromium und WebKit je Ordner und als Standard geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -537,8 +586,13 @@
             },
             {
               "id": "f80bcae2-35cc-4a28-afee-2474bbcd3fb9",
-              "title": "Formatpalette mit Android-Tastatur und am Mac mit echter Textauswahl vergleichen. Schriftwahl über Festbreite hinaus prüfen.",
+              "title": "Formatpalette mit Android-Tastatur und am Mac mit echter Textauswahl vergleichen.",
               "checked": false
+            },
+            {
+              "id": "498885c4-2c36-4635-a691-35fb5898e212",
+              "title": "Web 1012 · Schriftart und Größe unabhängig von Farbe und Marker im Text und in Tabellenzellen in Chromium und WebKit geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -564,6 +618,11 @@
               "id": "07f591e7-5849-424d-97d4-f9ecd193b438",
               "title": "Tabellengriffe und Tastaturbedienung in der Mac-App prüfen.",
               "checked": false
+            },
+            {
+              "id": "772f2ac7-6d46-49a7-9c78-1db2a39722ec",
+              "title": "Web 1012 · Desktopgriff wählt vor dem Öffnen des Menüs die Zeile oder Spalte aus. Touch öffnet direkt. Chromium und WebKit bestanden. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []
@@ -589,6 +648,11 @@
               "id": "1bbefb0b-38c4-4975-a58f-633e28ba7bb7",
               "title": "Versionsverlauf und Wiederherstellung nach Gerätewechsel prüfen.",
               "checked": false
+            },
+            {
+              "id": "6ae90b22-a2b0-4798-bc24-c303e83f7762",
+              "title": "Web 1012 · Titelanfang nach Duplizieren, Verschieben durch Ziehen und unabhängige Kopie nach Offline-Wiederherstellung in Chromium und WebKit geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
+              "checked": true
             }
           ],
           "comments": []

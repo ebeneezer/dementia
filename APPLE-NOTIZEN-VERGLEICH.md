@@ -16,6 +16,20 @@ Bildschirmfotos von Apple Notizen dienen der Planung späterer Tranchen. Für je
 
 Apple dokumentiert den [Listenstart per Tastatur](https://support.apple.com/de-de/guide/notes/apd93c815aa0/mac). [Anfangsstil, Datumsgruppen und automatische Sortierung erledigter Einträge](https://support.apple.com/de-de/guide/notes/apd97da26aed/mac) sind am Mac einstellbar. Für den Vergleich halten wir die jeweilige Einstellung fest. Die beobachtete Reihenfolge gilt für diesen Testfall.
 
+### Nachprüfung am 30. Dezember 2026
+
+Der Vergleich stützt sich auf den Mac-Bericht, die Aufnahmen und die Rückmeldung zur Datumsgruppierung. Die Gegenprobe lief in der Desktop-Webansicht mit Chromium und WebKit unter Linux. [Prüfstand und Geräteabnahme](referenzen/Tranche-1-Pruefstand.md) sind getrennt dokumentiert.
+
+| Ablauf | Dementia 1011 | Gegenprobe mit 1012 |
+|---|---|---|
+| Nach Datum gruppieren | Bei Datumssortierung immer aktiv | Standard für alle Ordner und eigene Wahl pro Ordner. Bei Titelsortierung wie in der [Mac-Referenz](https://support.apple.com/de-de/guide/notes/apd000074a4e/mac) deaktiviert. |
+| Unterordner anlegen | Modaler Dialog | Name direkt in der Seitenleiste ausgewählt. Eingabetaste bestätigt, Esc bricht ab. |
+| Duplizieren | Fokus auf dem Dokumentfenster | Die erste Eingabe landet vor dem Titel der Kopie. |
+| Notiz in Unterordner ziehen | Beide Notizen bleiben im Ausgangsordner | Genau eine Notiz wechselt den Ordner. Das Original bleibt ausgewählt. |
+| Auf den Spaltengriff klicken | Auswahl und Menü gleichzeitig | Erster Klick wählt beide Zellen aus, zweiter öffnet das Menü. Die Touchbedienung bleibt bei einem Tippen. |
+
+Offen sind die Vorschläge und Toptreffer der Suche sowie das Textkontextmenü mit Absatzstilen und Schrift. Bei simulierter Mac-Tastatur lösten ⇧⌘H und ⌥⌘T im Web weder Überschrift noch Tabelle aus. Die drei Listenkürzel funktionieren. Diese Prüfungen erlauben keine Aussage über native Systemmenüs. Die Galerie und weitere in den Aufnahmen sichtbare Funktionen bleiben Referenz für spätere Tranchen.
+
 ### Direktvergleich mit Skydive
 
 Für D-00 führen wir den folgenden Auftrag auf dem Mac in Apple Notizen aus. Sobald die erste Dementia-Fassung vorliegt, wiederholen wir ihn in der macOS-App und im Desktop-Browser. Pro Durchlauf setzen wir für **[App]** genau einen Client ein. Die Ergebnisse des ersten Laufs bleiben Skydive beim zweiten verborgen.

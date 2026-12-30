@@ -26,16 +26,19 @@ Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für 
 
 Die Notizenübersicht zeigt die Buildnummer links unten an. Alle drei Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
+- **… → Nach Datum gruppieren → Aus** blendet die Datumsüberschriften im aktuellen Ordner aus. **Standard** übernimmt wieder die Einstellung „Alle Ordner gruppieren“. Ordner mit eigener Wahl behalten sie. Angeheftete Notizen bleiben oben. Bei Titelsortierung pausiert die Gruppierung. Die App merkt sich beides auf dem Gerät.
+- **Unterordner am Desktop** direkt in der Seitenleiste benennen und mit der Eingabetaste bestätigen. Esc bricht ab. Eine Notiz lässt sich aus der Liste auf den Zielordner ziehen. Nach dem Duplizieren steht die Einfügemarke am Titelanfang der Kopie.
 - **Aa** formatiert den markierten Text oder den aktuellen Absatz. Verfügbar sind Titel, zwei Überschriftenebenen, Text, Festbreite, Zitat, Fett, Kursiv, Unterstreichen, Durchstreichen und fünf Markerfarben. Auf schmalen Bildschirmen nimmt die Palette den Platz der Tastatur ein. Das Schließen bringt die Einfügemarke zurück.
+- **Aa → T** bietet Standard, Serif und Mono für einzelne Textstellen sowie vier Schriftgrößen relativ zum Absatzstil. Die zweite Größe entspricht dem Absatzstandard.
 - **Schriftfarbe** über das unterstrichene **A** wählen. Die sieben Farben gelten auch für die Titelzeile im Editor und Text in Tabellen. **Automatisch** stellt die Standardfarbe wieder her. Der Textmarker bleibt dabei erhalten.
 - **Abschnitte** über den Pfeil neben der Überschrift einklappen. Während einer Suche bleiben Treffer in eingeklappten Abschnitten sichtbar.
 - **Listen** beginnen mit `- `, `* ` oder `1. `. Unter **Aa** können auch mehrere markierte Absätze gleichzeitig in eine Aufzählungsliste, Spiegelstrichliste oder nummerierte Liste umgewandelt werden. Am Mac gelten dafür ⇧⌘7, ⇧⌘8 und ⇧⌘9. Mit Tab und Umschalt+Tab den Einzug ändern. Auf dem Telefon liegen die beiden Einzugstasten unter **Aa**.
-- **Tabelle** fügt zwei Zeilen und zwei Spalten ein. Die Griffe links und oben steuern die jeweilige Zeile oder Spalte. Tab springt zur nächsten Zelle. Unter der Tabelle kann man direkt weiterschreiben.
+- **Tabelle** fügt zwei Zeilen und zwei Spalten ein. Ein Klick auf den linken oder oberen Griff wählt die Zeile oder Spalte aus. Der zweite Klick öffnet das Menü. Auf dem Touchscreen genügt ein Tippen. Tab springt zur nächsten Zelle. Unter der Tabelle kann man direkt weiterschreiben.
 - **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Der Papierkorb zählt auch leere Ordner und durchsucht ihre Namen. Den Ordner antippen, um den ganzen Zweig zurückzuholen. Endgültiges Löschen braucht eine weitere Bestätigung und ist nur für direkt gelöschte Notizen und leere Ordner verfügbar.
 
 Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F für die Suche, D für ein Duplikat und N für eine neue Notiz. Umschalt+N mit derselben Zusatztaste legt einen Ordner an. F2 benennt die Auswahl um. Manche Browser reservieren einzelne Tastenkürzel.
 
-**Beim Update** die bisherigen Daten und Schlüssel behalten. Im Browser die Seite online neu laden, alle Dementia-Tabs schließen und wieder öffnen. Alte Notizen werden erst beim Bearbeiten im neuen Format gespeichert. Versionen vor 0.1.8 können Notizen mit Schriftfarbe nicht öffnen.
+**Beim Update** die bisherigen Daten und Schlüssel behalten. Im Browser die Seite online neu laden, alle Dementia-Tabs schließen und wieder öffnen. Alte Notizen werden erst beim Bearbeiten im neuen Format gespeichert. Für Notizen mit Schriftfarbe ist mindestens 0.1.8 erforderlich, für neue Schriftarten oder Größen mindestens 0.1.11. Nach Nutzung der neuen Formate keine ältere App auf denselben Bestand ansetzen.
 
 ## Native Apps
 
@@ -49,7 +52,7 @@ rustup target add aarch64-linux-android
 CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
 ```
 
-Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.9 (Build 1009) verwendet dieselbe Debug-Signatur wie 0.1.7 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.12 (Build 1012) verwendet dieselbe Debug-Signatur wie 0.1.7 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
 
 Android verwendet die transparenten PNGs für das normale und das runde App-Symbol. Beim erneuten Erzeugen der Symbole darauf achten, dass kein adaptives Symbol mit weißem Hintergrund die PNGs ab Android 8 überlagert.
 
@@ -61,7 +64,7 @@ Für das Mac-Symbol verwendet [die macOS-Konfiguration](src-tauri/tauri.macos.co
 
 ### macOS über GitHub Actions
 
-Der [Workflow](.github/workflows/macos.yml) baut für Apple Silicon auf einem macOS-Runner mit Xcode. Änderungen am Programm auf `ci/macos-tranche-1-5` lösen den Lauf aus. Der Runner prüft den Rust-Kern und die Signatur, startet die App mit einem leeren Profil und prüft, ob der Schlüsselbund-Eintrag und die erste verschlüsselte Ordnerdatei angelegt werden. Das Artefakt enthält `Dementia-Mac.zip` mit der fertigen App. Der Testbuild ist ad hoc signiert und hat keine Apple-Notarisierung.
+Der [Workflow](.github/workflows/macos.yml) baut für Apple Silicon auf einem macOS-Runner mit Xcode. Änderungen am Programm auf `ci/macos-tranche-1-5` lösen den Lauf aus. Der Runner prüft den Rust-Kern und die Signatur, startet die App mit einem leeren Profil und prüft, ob der Schlüsselbund-Eintrag und die erste verschlüsselte Ordnerdatei angelegt werden. Beim zweiten Start prüft er, ob die App den lokalen Bestand erneut öffnet und die Ordnerdatei unverändert bleibt. Das Artefakt enthält `Dementia-Mac.zip` mit der fertigen App. Der Testbuild ist ad hoc signiert und hat keine Apple-Notarisierung.
 
 ## Prüfungen
 
@@ -71,6 +74,8 @@ npm test
 ```
 
 Der Lauf prüft den Rust-Kern, baut die Web-App, tauscht eine verschlüsselte Testnotiz zwischen nativem Rust und WebAssembly aus und testet die Oberfläche in Chromium. `cargo test` im Projektstamm führt nur die Tests des Kerns aus.
+
+Unter Linux mit unprivilegierten Benutzernamensräumen führt `bash scripts/test-disk-full.sh` zusätzlich den Speicherplatztest auf einem eigenen temporären 1-MiB-Dateisystem aus.
 
 ## Lokale Daten
 
