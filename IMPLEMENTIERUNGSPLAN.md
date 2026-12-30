@@ -133,9 +133,9 @@ Einen Unterordner anlegen, umbenennen und verschieben. Die Notiz anheften, dupli
 
 ### Tranche 2 – Dieselbe Notiz auf allen drei Clients
 
-**Technisch umgesetzt, Geräteabnahme teilweise offen.** Der Dreifachabgleich wurde im Praxistest bestätigt. Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den Stand von Build 2006 mit Oldfire, zwei nativen Rust-Speichern und einem Webprofil. Auf den Zielgeräten fehlen noch die protokollierte Zeitmessung, die gezielten Abbruch- und Konfliktfälle sowie der Bedienvergleich. D-06 bis D-09 bleiben bis zur vollständigen Abnahme in Doing.
+**Tranche 2 ist mit Build 2006 (0.2.6) abgeschlossen.** Der Git-Tag `T2-fertig` kennzeichnet diesen Stand. D-06 bis D-09 stehen im [Kanban](dementia.kanban) unter **Done**. Der Dreifachabgleich wurde im Praxistest bestätigt. Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert die Ergebnisse mit Oldfire, zwei nativen Rust-Speichern und einem Webprofil.
 
-Für die Abnahme von D-06 bis D-09 die Einkaufsliste auf Android beginnen, in der macOS-App ergänzen und im Browser einen Eintrag abhaken. Das Häkchen muss auf Android und dem Mac ohne manuelles Aktualisieren erscheinen. Der Abgleich ist von Anfang an Ende-zu-Ende-verschlüsselt.
+Die offene Geräteabnahme wird unter **To Do** separat geführt. Für den Vergleich auf den Zielgeräten die Einkaufsliste auf Android beginnen, in der macOS-App ergänzen und im Browser einen Eintrag abhaken. Das Häkchen muss auf Android und dem Mac ohne manuelles Aktualisieren erscheinen. Der Abgleich ist von Anfang an Ende-zu-Ende-verschlüsselt.
 
 Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps innerhalb einer Sekunde. Nach getrennten Offline-Änderungen bleiben beide Ergänzungen erhalten. Gerätefreigabe, Abmeldung im Browser und Wiederherstellung mit Testdaten prüfen.
 

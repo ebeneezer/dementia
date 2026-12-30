@@ -270,6 +270,36 @@
             }
           ],
           "comments": []
+        },
+        {
+          "id": "5096b3d5-d5b0-4fde-bd26-7ccd16199020",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "T2 · Geräteabnahme für D-06 bis D-09 nachholen",
+          "description": "Die Entwicklung von Tranche 2 ist mit Build 2006 abgeschlossen. Die folgenden Prüfungen auf den Zielgeräten stehen noch aus. Ergebnisse je Client und Build in referenzen/Tranche-2-Pruefstand.md festhalten.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "73cf5693-3b84-4af9-a357-7d0133760916",
+              "title": "D-06 · Freigabe und Entzug mit installierten Apps einschließlich Kamera am Gerät abnehmen.",
+              "checked": false
+            },
+            {
+              "id": "dceabee9-27dc-46e7-89b0-d005f5e83556",
+              "title": "D-07 · Zeit auf den Zielgeräten und Eingabe mit physischer Tastatur und Android-Bildschirmtastatur prüfen.",
+              "checked": false
+            },
+            {
+              "id": "c8a96950-3d0d-4e50-8039-0f9e3b9b34e6",
+              "title": "D-08 · Abbruch und Konflikt in den installierten Apps auf physischen Geräten wiederholen.",
+              "checked": false
+            },
+            {
+              "id": "deacb5d7-7d4e-400f-bbbe-96b2f277e059",
+              "title": "D-09 · Einkaufstest einschließlich Offline-Änderung und Apple-Bedienvergleich auf den Zielgeräten protokollieren.",
+              "checked": false
+            }
+          ],
+          "comments": []
         }
       ]
     },
@@ -620,10 +650,16 @@
             }
           ],
           "comments": []
-        },
+        }
+      ]
+    },
+    {
+      "id": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
+      "title": "Done",
+      "cards": [
         {
           "id": "23f721f5-ad56-495a-a3c1-d85b62a763d9",
-          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "listId": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
           "title": "D-06 · Ein zweites Gerät hinzufügen",
           "description": "Über ein bereits autorisiertes Gerät freigeben. Den Zugriff eines verlorenen Geräts auf zukünftige Änderungen entziehen. Mit Testdaten die Wiederherstellung auf einem neuen Gerät prüfen.",
           "labels": [],
@@ -637,18 +673,13 @@
               "id": "a72bfc65-3e78-4b21-b480-5b945621f34f",
               "title": "Build 2006 · Gerätespezifische Freigaben, Widerruf, Neustart und Wiederherstellung mit zwei nativen Rust-Speichern und einem Webprofil über Oldfire geprüft. Siehe referenzen/Tranche-2-Pruefstand.md.",
               "checked": true
-            },
-            {
-              "id": "73cf5693-3b84-4af9-a357-7d0133760916",
-              "title": "Freigabe und Entzug mit installierten Apps einschließlich Kamera am Gerät abnehmen.",
-              "checked": false
             }
           ],
           "comments": []
         },
         {
           "id": "b0d7f833-210d-412c-8afa-874ec17a32da",
-          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "listId": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
           "title": "D-07 · Notizen verschlüsselt abgleichen",
           "description": "Ende-zu-Ende-Verschlüsselung ab dem ersten Netzabgleich. Bei aktiven Apps und guter Verbindung soll neuer Text binnen einer Sekunde ankommen. Cursor, Auswahl und Bildlauf bleiben stabil.",
           "labels": [],
@@ -662,18 +693,13 @@
               "id": "41ee9dfc-8413-40ef-b752-307e2c60cb69",
               "title": "Build 2006 · Beide Empfänger nach 435, 512 und 433 ms über Oldfire HTTPS. Laufende Eingabe, Auswahl, Bildlauf und Rückgängig in Chromium und WebKit geprüft. Siehe referenzen/Tranche-2-Pruefstand.md.",
               "checked": true
-            },
-            {
-              "id": "dceabee9-27dc-46e7-89b0-d005f5e83556",
-              "title": "Zeit auf den Zielgeräten und Eingabe mit physischer Tastatur und Android-Bildschirmtastatur prüfen.",
-              "checked": false
             }
           ],
           "comments": []
         },
         {
           "id": "7fb08439-0e14-41ee-992c-9d2f02be8f8c",
-          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "listId": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
           "title": "D-08 · Offline-Änderungen zusammenführen",
           "description": "Auf zwei getrennten Geräten dieselbe Notiz an verschiedenen Stellen ändern. Nach dem Wiederverbinden müssen beide Ergänzungen erhalten sein. Auch konkurrierendes Löschen und Ändern ohne stillen Verlust prüfen.",
           "labels": [],
@@ -687,18 +713,13 @@
               "id": "408f948c-b1bb-45cf-acc3-0e9e5ffd571a",
               "title": "Build 2006 · Unterbrechung zwischen nativer Speicherung und Bestätigung sowie Offline-Änderung gegen Löschung nach Neustart mit drei Profilen geprüft. Siehe referenzen/Tranche-2-Pruefstand.md.",
               "checked": true
-            },
-            {
-              "id": "c8a96950-3d0d-4e50-8039-0f9e3b9b34e6",
-              "title": "Abbruch und Konflikt in den installierten Apps auf physischen Geräten wiederholen.",
-              "checked": false
             }
           ],
           "comments": []
         },
         {
           "id": "46601a7d-38bc-47b1-af2f-33d4f11879c8",
-          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "listId": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
           "title": "D-09 · Meilenstein 1 – Web, macOS und Android synchronisieren",
           "description": "Auf Android die Einkaufsliste beginnen, in der macOS-App ergänzen und im Browser einen Eintrag abhaken. Das Häkchen erscheint auf beiden anderen Clients automatisch. Offline im Browser ergänzen und nach Wiederverbindung verschlüsselt abgleichen. Nach der Abmeldung im Browser sind geschützte Inhalte und Schlüssel dort unzugänglich.",
           "labels": [],
@@ -712,21 +733,11 @@
               "id": "40cbf0c8-2a18-4870-92ab-d810d08ca4dd",
               "title": "Dreifachabgleich auf Mac, Android und Web durch Dr. Raus bestätigt. Build 2006 · Einkaufstest mit zwei Rust-Prozessen, Webprofil, Abmeldung und Rückkehr per Code bestanden. Siehe referenzen/Tranche-2-Pruefstand.md.",
               "checked": true
-            },
-            {
-              "id": "deacb5d7-7d4e-400f-bbbe-96b2f277e059",
-              "title": "Einkaufstest einschließlich Offline-Änderung und Apple-Bedienvergleich auf den Zielgeräten protokollieren.",
-              "checked": false
             }
           ],
           "comments": []
         }
       ]
-    },
-    {
-      "id": "4cfa0108-1db6-43a4-8599-1569afae4ba6",
-      "title": "Done",
-      "cards": []
     }
   ],
   "archive": {

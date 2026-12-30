@@ -1,6 +1,8 @@
 # Dementia
 
-Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel. Der [Prüfstand](referenzen/Tranche-1-Pruefstand.md) trennt automatisierte Tests von der ausstehenden Abnahme am Gerät.
+Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel.
+
+**Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
 **Für die Vorschau bitte Testdaten verwenden.** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://dev.ts.mraus.de:4174/Dementia-Mac.zip) und [Android](https://dev.ts.mraus.de:4174/Dementia.apk) stehen als Build 2006 bereit. Ab Build 2001 verbindet sich ein neues Profil automatisch mit der Dementia Cloud. Den Stand der Freischaltung beschreibt der [Betriebsplan zur Speichervergabe](server/README.md). Export, Datensicherung und der Abgleich mehrerer unvollständiger Kopien nach einem Speicherverlust stehen aus.
 
