@@ -8,8 +8,8 @@ Das [Bedienerlebnis von Apple Notizen](BEDIENKONZEPT.md#oberstes-projektziel) ha
 
 | Bereich | Verantwortung |
 |---|---|
-| Rust | Gemeinsames Datenmodell, versioniertes Dokumentformat, Verschlüsselung, Synchronisation sowie Import und Export |
-| TypeScript | Ein gemeinsamer Editor für Texteingabe, Auswahl, Formatierung, Listen, Tabellen und Rückgängig |
+| Rust | Gemeinsames Datenmodell, versioniertes Dokumentformat, Validierung, Verschlüsselung der Datensätze, Zusammenführung und nativer Speicher |
+| TypeScript | Ein gemeinsamer Editor für Texteingabe, Auswahl, Formatierung, Listen, Tabellen und Rückgängig. Abgleich, Medien und Export für alle Clients |
 | React mit TypeScript | Ordner, Notizenliste, Navigation, Werkzeugleisten und kontextabhängige Menüs |
 | Systemintegration | Zugriff auf lokale Dateien, Schlüsselspeicher, Biometrie und Kamera. Swift unter macOS und Kotlin unter Android nur dort, wo die Plattform es erfordert. |
 
@@ -23,7 +23,7 @@ Der Editor verarbeitet Tastatureingaben, Cursor und Auswahl direkt. Er übergibt
 
 ## Zentraler Datenbestand
 
-**Beschlossen.** Dementia nutzt die S3-Schnittstelle des Ceph Object Gateway (RADOS Gateway, RGW) im Oldfire DC. Verschlüsselte Ordner, Notizen und später Anhänge liegen als Objekte im gemeinsamen Ceph-Cluster. PostgreSQL und PostgREST entfallen.
+**Beschlossen.** Dementia nutzt die S3-Schnittstelle des Ceph Object Gateway (RADOS Gateway, RGW) im Oldfire DC. Verschlüsselte Ordner, Notizen und Anhänge liegen als Objekte im gemeinsamen Ceph-Cluster. PostgreSQL und PostgREST entfallen.
 
 Die Geräte bearbeiten ihre verschlüsselte Arbeitskopie auch offline und gleichen Änderungen über den Server ab. Notizinhalte, Anhänge und Vorschaubilder bleiben [Ende-zu-Ende-verschlüsselt](BEDIENKONZEPT.md#gerätewechsel-und-abgleich). Die Schlüssel zur Entschlüsselung bleiben bei den berechtigten Clients.
 
@@ -47,11 +47,27 @@ Die Gateways bedienen die [Vorschau](referenzen/Tranche-2-Pruefstand.md). Die ze
 
 Ab Build 2001 bindet die [Speichervergabe](server/README.md) neue Profile automatisch an private Buckets. Der Dienst signiert zulässige Einzelanfragen. Der Client überträgt die verschlüsselten Datensätze direkt zu RGW. Bei Ausfall des Signierdienstes kann er lokal weiterarbeiten. Die [externe API](BEDIENKONZEPT.md#protokoll) und Push-Benachrichtigungen bleiben offen. Bei der Kopplung und für geänderte Datensätze laufen bis zu vier Abrufe gleichzeitig. Die Abfrage der vollständigen Objektliste ist für kleine Testbestände ausgelegt.
 
-### Vorschlag zur Speicherung von Anhängen
+### Anhänge ab Tranche 3
 
-Die Notiz verweist auf eine unveränderliche Anhangsversion. Der Client verschlüsselt die Datei blockweise und überträgt große Objekte per S3 Multipart Upload. Die verschlüsselte Notiz enthält die Zuordnung zum Objekt.
+[Dokumentversion 3](crates/core/src/document.rs) ergänzt den Absatz um eine atomare Dateireferenz. Sie enthält eine zufällige UUID, den Dateischlüssel, Dateiname, MIME-Typ, Größe und Anzeigeoption. Die Versionen 1 und 2 bleiben lesbar. Ein neuer Anhang wird erst nach dem lokalen Speichern aller Teile eingefügt. Miniaturen entstehen auf dem Gerät.
 
-Erst nach Abschluss und Prüfung des Uploads veröffentlicht der Client die neue Referenz per bedingtem Schreiben der Notiz. Bei einem Konflikt bleibt der bisherige Verweis gültig. Eine spätere Bereinigung muss auch ältere Notizversionen und unterbrochene Übertragungen berücksichtigen. Unabhängige Textänderungen haben beim Abgleich Vorrang.
+[Medien](src/media.ts) werden je Datei mit einem eigenen zufälligen 256-Bit-Schlüssel in Blöcken zu 1.048.576 Byte verschlüsselt. Jeder Block enthält einen zufälligen 12-Byte-IV und ein 16-Byte-Authentifizierungstag. AES-GCM bindet Dateikennung, Gesamtgröße und Blocknummer an den Inhalt. Die Anhangsdaten liegen als Chiffretext im IndexedDB-Speicher `sync` oder nativ in einzelnen `.media`-Dateien.
+
+RGW erhält pro Block ein unveränderliches Objekt unter `dementia/v1/media/<UUID>/<Nummer>`. Ein bedingtes PUT mit `If-None-Match: *` genügt. Die vorhandene Signaturprüfung und die Objektliste erlauben das Fortsetzen ohne zusätzliche S3-Multipart-Berechtigungen. Bei Wiederaufnahme prüft der Client bereits übertragene Teile einer noch unveröffentlichten Datei. Der Server sieht Objektkennungen, Größen und Zugriffszeiten.
+
+[Die Replik](src/replica.ts) veröffentlicht Text während des Uploads ohne die noch unbestätigten Verweise. Die lokale Revision bleibt offen. Erst nach vollständiger Übertragung erscheint der neue Verweis auf den anderen Geräten. Diese laden die Originale automatisch. Nicht mehr referenzierte Teile bleiben vorerst erhalten, damit Rückgängig, Duplikate oder zeitweise getrennte Geräte ihre Daten behalten. Die [Aufbewahrungsfrist](server/README.md#inaktivität) gilt weiterhin für den gesamten Cloud-Bestand.
+
+### Sicherung und Wiederherstellung
+
+[Das Archiv](src/archive.ts) enthält die Kennung `DMNT0001`, 16 Byte Salt, 12 Byte IV, vier Byte Manifestlänge in Big-Endian, das verschlüsselte Manifest und die verschlüsselten Originalblöcke in der Reihenfolge des ersten Vorkommens. PBKDF2 mit SHA-256 und 600.000 Durchläufen leitet aus dem Passwort den AES-256-GCM-Schlüssel ab. Der Header wird authentifiziert. Das Manifest enthält die Dokumente einschließlich der Dateischlüssel. Es ist auf 128 MiB begrenzt. Doppelte Verweise benötigen nur eine Kopie der Datei.
+
+Ab Build 3001 verwenden Menü, Dialog und [Status](src/sync.ts) dieselbe Bedingung für **Abgeglichen**. Vor dem Verpacken wird erneut synchronisiert. Vor der Ausgabe prüft der Client den Status und ob der lokale Bestand unverändert ist. Ein getrennter Client kann noch unveröffentlichte Änderungen besitzen.
+
+Die Wiederherstellung überprüft erst Passwort, Baum, Länge und jeden Block. Nach Bestätigung prüft sie die Blöcke beim Schreiben erneut. Nur ein unverbundener Bestand mit unverändertem Standardordner ist ein zulässiges Ziel. Im Browser ersetzt eine strikte IndexedDB-Transaktion die Datensätze. Der native [Speicher](crates/core/src/disk.rs) legt ein verschlüsseltes Journal an und schließt einen unterbrochenen Vorgang vor der nächsten Anzeige ab. Gerätezugänge und Abgleichsbestätigungen werden nicht kopiert.
+
+### Sprache
+
+[Die Oberfläche](src/language.ts) wählt beim Start aus den Sprachvorgaben von macOS, Android oder Browser die erste unterstützte Sprache (Deutsch oder Englisch) und übernimmt deren regionale Variante. Ersatzsprache ist Englisch. Diese Auswahl wird nicht synchronisiert.
 
 ## Prüfung im ersten Meilenstein
 

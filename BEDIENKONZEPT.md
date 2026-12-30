@@ -17,6 +17,12 @@ Eigene Funktionen müssen sich in diese Abläufe einfügen. Sie dürfen weder ei
 
 Die [Clientarchitektur](ARCHITEKTUR.md) beschreibt den gemeinsamen Editor und die Anbindung an die Plattformen. Die Reihenfolge der Umsetzung steht im [Implementierungsplan](IMPLEMENTIERUNGSPLAN.md). Das [Kanban](dementia.kanban) enthält auch Ideen, über deren Umsetzung später entschieden wird.
 
+## Sprache der Oberfläche
+
+Die installierten Apps folgen der Sprachvorgabe des Betriebssystems für Dementia. Die Web-App verwendet die Sprachreihenfolge des Browsers. Ohne Einrichtungsdialog wählt jeder Client die erste verfügbare Übersetzung, möglichst in der passenden regionalen Variante. Ist keine der bevorzugten Sprachen verfügbar, ist Englisch als Ersatz vorgesehen.
+
+Nach einer Änderung gilt die neue Vorgabe spätestens beim nächsten Öffnen. Menüs, Hinweise, Fehlermeldungen, Datumsgruppen und Beschriftungen für die Sprachausgabe folgen der gewählten Sprache. Datum, Uhrzeit und Zahlen berücksichtigen die regionalen Vorgaben. Die Sprachwahl bleibt lokal. Notiztexte, selbst vergebene Namen und Anhänge bleiben unverändert.
+
 ## Öffnen und schreiben
 
 Auf dem Desktop stehen Ordner, Notizenliste und geöffnete Notiz nebeneinander. Wechselt der Fokus von der Liste in den Editor, bleibt die Notiz ausgewählt. In der [Mac-Referenz](APPLE-NOTIZEN-VERGLEICH.md) wechselt die Markierung dabei von Blau zu Grau. Im leeren Ordner sind die Bearbeitungswerkzeuge deaktiviert.
@@ -58,6 +64,12 @@ Ordner können Unterordner enthalten. Ein Rechtsklick oder langes Drücken öffn
 - **Jetzt sperren** schließt den geschützten Bereich sofort. Gesperrte Inhalte bleiben auch in Vorschauen, Suchtreffern und zuletzt geöffneten Notizen verborgen.
 
 Für verschachtelte Sperren empfiehlt sich eine zusätzliche Schutzregel. Eine separat gesperrte Notiz bleibt beim Entsperren ihres Ordners geschlossen.
+
+## Sicherung des gesamten Bestands
+
+**Listenoptionen → Sicherung erstellen …** ist ausschließlich bei **Abgeglichen** verfügbar. Bei einem anderen Status sind der Menüeintrag und im geöffneten Dialog **Sichern** ausgegraut. Nach erneutem vollständigem Abgleich werden sie wieder aktiv. Die mit einem eigenen Passwort geschützte Kopie enthält Ordner, Notizen, Originaldateien und den Papierkorb. **Sicherung wiederherstellen …** prüft die Kopie vor der Bestätigung und benötigt einen leeren, unverbundenen Bestand.
+
+Eine einzelne geöffnete Notiz lässt sich über **Notizoptionen** auch offline als Markdown oder PDF exportieren. Diese Dateien sind unverschlüsselt.
 
 ## Dateien und Scans
 

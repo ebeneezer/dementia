@@ -44,7 +44,7 @@ Die verschlüsselte lokale Arbeitskopie bleibt auch nach dem Hochladen erhalten.
 4. Eine neue UUID wird mit `If-None-Match: *` angelegt. Eine bekannte UUID darf nur mit `If-Match` und dem bestätigten ETag ersetzt werden. Bei einem Konflikt liest der Client die Gegenfassung. Ein identischer bereits übertragener Datensatz gilt als bestätigt. Abweichende Fassungen bleiben erhalten.
 5. Leere Listen, fehlende Objekte und Netzwerkfehler lösen keine lokale Löschung aus. Für eine Löschung dient ein ausdrücklich verschlüsselter Löschvermerk. Nach dem vollständigen Verlust eines Buckets muss ein eigener Wiederherstellungslauf die erhaltenen Kopien abgleichen, bevor sie erneut veröffentlicht werden.
 
-Für die spätere Anhangsfunktion bleiben lokal gespeicherte Originale auch nach bestätigter Übertragung erhalten. Die Arbeitskopie schützt nur die auf dem Gerät vorhandenen Daten. Ein bisher nur als Vorschau geladener Anhang lässt sich daraus nicht wiederherstellen.
+Seit Tranche 3 bleiben lokal gespeicherte Originale auch nach bestätigter Übertragung erhalten. Die Arbeitskopie schützt nur die auf dem Gerät vorhandenen Daten. Der Client lädt Originale blockweise unter `dementia/v1/media/<UUID>/<Nummer>`. Die [Sicherung](README.md#den-gesamten-bestand-sichern) setzt einen abgeschlossenen Abgleich voraus und prüft alle Teile.
 
 ## Einrichtung im PVE-Cluster
 
@@ -182,7 +182,7 @@ Der reale Abgleich lief in einem eigenen Prüf-Bucket mit drei Browserprofilen. 
 
 Im isolierten Labor liefen drei RGW-Prozesse der PVE-Paketversion 20.2.5 hinter HAProxy. Ein Schreib- und Lesetest funktionierte mit drei, mit zwei und nach Wiederaufnahme wieder mit drei Gateways. Sechs lokale BlueStore-OSDs bildeten drei logische Hosts ab. Im zweiten Aufbau lagen die Objekte im EC-4+2-Namensraum und die Indexobjekte im dreifach replizierten Namensraum. Ein Kontrollobjekt im Standardnamensraum blieb erhalten. Diese Prüfung bildet keine unabhängigen physischen Hosts ab.
 
-Build 2000 verbindet [S3-Zugriff](src/rgw.ts), [Abgleich](src/replica.ts) und [Gerätefreigabe](src/access.ts). Die [Prüfung der zweiten Tranche](referenzen/Tranche-2-Pruefstand.md) lief auf dem Entwicklungshost mit einem separaten, lokalen RGW 20.2.5. Anhänge und Wiederaufbau eines verlorenen Buckets stehen aus.
+Build 2000 verbindet [S3-Zugriff](src/rgw.ts), [Abgleich](src/replica.ts) und [Gerätefreigabe](src/access.ts). Die [Prüfung der zweiten Tranche](referenzen/Tranche-2-Pruefstand.md) lief auf dem Entwicklungshost mit einem separaten, lokalen RGW 20.2.5. Die [dritte Tranche](referenzen/Tranche-3-Pruefstand.md) ergänzt Anhänge. Das Zusammenführen mehrerer unvollständiger Kopien nach Bucket-Verlust bleibt offen.
 
 ### S3-Berechtigungen für Build 2000
 

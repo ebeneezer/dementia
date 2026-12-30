@@ -5,24 +5,6 @@
       "title": "Backlog",
       "cards": [
         {
-          "id": "246201de-afa6-4e5e-9377-bdf03b69cf16",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-12 · Beliebige Dateien und Medien einbetten",
-          "description": "Fotos und PDFs als Vorschau, weitere Formate als Dateikarte. Drag & Drop und Teilen unter Android unterstützen. Das Original bleibt erhalten. Unterbrochene Übertragungen fortsetzen, während Text weiter abgeglichen wird.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "cb54c05b-3348-4e7b-b080-e70a6b7d92b2",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-13 · Daten exportieren und wiederherstellen",
-          "description": "Eine Sammlung mit formatierten Notizen und Anhängen exportieren und in einen leeren Testbestand einlesen. Inhalte und Originaldateien vergleichen. Einzelne Notizen als Markdown oder PDF ausgeben.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
           "id": "e43c5813-e328-47ad-bc46-c35807cee116",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-14 · Notizen und Ordner einzeln sperren",
@@ -647,6 +629,66 @@
               "id": "6ae90b22-a2b0-4798-bc24-c303e83f7762",
               "title": "Web 1012 · Titelanfang nach Duplizieren, Verschieben durch Ziehen und unabhängige Kopie nach Offline-Wiederherstellung in Chromium und WebKit geprüft. Siehe referenzen/Tranche-1-Pruefstand.md.",
               "checked": true
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "246201de-afa6-4e5e-9377-bdf03b69cf16",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-12 · Beliebige Dateien und Medien einbetten",
+          "description": "Fotos und PDFs als Vorschau, weitere Formate als Dateikarte. Drag & Drop und Teilen unter Android unterstützen. Das Original bleibt erhalten. Unterbrochene Übertragungen fortsetzen, während Text weiter abgeglichen wird.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "d1bee150-56da-4d8c-8e22-18d570687233",
+              "title": "Build 3001 · Dateien, Foto- und PDF-Vorschau, Aufnahme, Übertragung mit Unterbrechung und bytegleiches Original in der Oldfire-Prüfung bestanden. Siehe referenzen/Tranche-3-Pruefstand.md.",
+              "checked": true
+            },
+            {
+              "id": "99ec6bd6-ff94-4426-917e-cb1378e6d722",
+              "title": "Auf den Zielgeräten Teilen, Aufnahme, große Dateien und Bedienung einschließlich Anhangsmenü mit der Apple-Referenz vergleichen.",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "cb54c05b-3348-4e7b-b080-e70a6b7d92b2",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-13 · Daten exportieren und wiederherstellen",
+          "description": "Eine Sammlung mit formatierten Notizen und Anhängen exportieren und in einen leeren Testbestand einlesen. Inhalte und Originaldateien vergleichen. Einzelne Notizen als Markdown oder PDF ausgeben. Sicherung nur bei Status „Abgeglichen“ freigeben. Andernfalls bleiben Menüeintrag und Schaltfläche ausgegraut.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "1f3f594c-0775-4430-b900-6bfe053d3b87",
+              "title": "Build 3001 · Sicherung nur bei „Abgeglichen“. Browser → Rust → Browser mit Tabelle, Formatierung, Papierkorb und Original geprüft. Markdown und PDF offline geprüft. Siehe referenzen/Tranche-3-Pruefstand.md.",
+              "checked": true
+            },
+            {
+              "id": "14a80bd7-90d0-47bb-ad3d-ba733aa0d3ef",
+              "title": "Auf Mac und Android Dateidialoge und Wiederherstellung in getrennten leeren Testprofilen prüfen.",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "96359e9a-428f-4c9c-aabf-d4f0aac29ce0",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-37 · Mehrsprachige Oberfläche nach System- oder Browservorgabe",
+          "description": "Tranche 3. Installierte Apps folgen der Systemvorgabe, die Web-App den bevorzugten Sprachen des Browsers. Automatisch die erste unterstützte Sprache mit passender regionaler Variante wählen, ersatzweise Englisch. Menüs, Meldungen, barrierefreie Beschriftungen, Datumsgruppen, Uhrzeiten und Zahlen prüfen. Unterschiedliche Vorgaben je Client, fehlende Übersetzung und Sprachwechsel beim erneuten Öffnen ohne Netz testen. Die Sprachwahl bleibt lokal, Notizinhalt und eigene Namen bleiben unverändert.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "8ad94032-3406-4e44-9637-74f2fceedd3b",
+              "title": "Build 3001 · Browserreihenfolge, Sprachwechsel offline, Englisch als Ersatz und abweichende simulierte Android-Sprache geprüft. Siehe referenzen/Tranche-3-Pruefstand.md.",
+              "checked": true
+            },
+            {
+              "id": "27ecca94-7194-4e9a-b065-1dce7f91485f",
+              "title": "Reale Systemvorgaben, regionale Formate und Sprachausgabe auf Mac und Android abnehmen.",
+              "checked": false
             }
           ],
           "comments": []

@@ -4,7 +4,22 @@ Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem versc
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Für die Vorschau bitte Testdaten verwenden.** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://dev.ts.mraus.de:4174/Dementia-Mac.zip) und [Android](https://dev.ts.mraus.de:4174/Dementia.apk) stehen als Build 2006 bereit. Ab Build 2001 verbindet sich ein neues Profil automatisch mit der Dementia Cloud. Den Stand der Freischaltung beschreibt der [Betriebsplan zur Speichervergabe](server/README.md). Export, Datensicherung und der Abgleich mehrerer unvollständiger Kopien nach einem Speicherverlust stehen aus.
+**Tranche 3 · Build 3001 (0.3.1) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://dev.ts.mraus.de:4174/Dementia-Mac.zip) und [Android](https://dev.ts.mraus.de:4174/Dementia.apk) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Ältere Clients können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+
+## Anhänge und Export
+
+- Über die Büroklammer Fotos, Videos oder Dateien auswählen oder Audio aufnehmen. Im Editor lassen sich auch Dateien ablegen und Bilder aus der Zwischenablage einfügen. Unter Android bei einer geteilten Datei das Ziel bestätigen.
+- Einen Anhang öffnen, um das Original zu sichern, ihn umzubenennen oder zu entfernen. Bei Bildern und PDF lässt sich die Darstellung verkleinern. Bei einem PDF können Sie durch die Seiten blättern.
+- Über **Notizoptionen → Als Markdown exportieren** oder **Als PDF exportieren** geben Sie eine einzelne Notiz unverschlüsselt aus. Markdown enthält eingebettete Originale als Daten-URLs. Manche Programme blenden solche Links aus. Das PDF gibt die Ansicht mit Bildern, der ersten PDF-Seite und Dateinamen wieder.
+
+## Den gesamten Bestand sichern
+
+1. Prüfen Sie zuerst, ob auch die anderen Geräte ihre Änderungen übertragen haben. Auf dem sichernden Gerät muss der Status **Abgeglichen** lauten. Anderenfalls bleiben **Sicherung erstellen …** und **Sichern** ausgegraut. Das gilt auch offline und bei ausschließlich lokalen Beständen.
+2. Öffnen Sie oben in der **Notizenliste** die drei Punkte und wählen Sie **Sicherung erstellen …**. Geben Sie zweimal ein Passwort mit mindestens zwölf Zeichen ein. Wählen Sie **Sichern** und bewahren Sie die Datei mit der Endung `.dementia` getrennt vom Passwort auf.
+3. Die verschlüsselte Datei enthält alle lokalen Ordner, Notizen, Originalanhänge und den Papierkorb. Fehlende oder beschädigte Originale verhindern die Ausgabe. Änderungen, die ausschließlich auf einem anderen Gerät liegen, können fehlen. Gerätefreigaben, Zugangsdaten und endgültig gelöschte Notizen sind ausgeschlossen.
+4. Zum Wiederherstellen in einem leeren, unverbundenen Profil **Listenoptionen → Sicherung wiederherstellen …** wählen. Datei und Passwort angeben, **Prüfen** wählen, die Anzahl der Ordner, Notizen und Originale kontrollieren und mit **Wiederherstellen** bestätigen. Die Kopie bleibt zunächst lokal.
+
+Das Passwort ist für diese Datei unverzichtbar. Der Wiederherstellungscode der Dementia Cloud öffnet einen noch vorhandenen Cloud-Bestand. Er ersetzt das Passwort der Datei nicht.
 
 ## Dementia Cloud ab Build 2002
 
@@ -94,7 +109,7 @@ rustup target add aarch64-linux-android
 CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
 ```
 
-Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.2.6 (Build 2006) verwendet dieselbe Debug-Signatur wie 0.2.4 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.3.1 (Build 3001) verwendet dieselbe Debug-Signatur wie 0.2.6 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
 
 Das normale und das runde Android-Symbol verwenden den Graphitverlauf der Mac-App.
 
@@ -102,7 +117,7 @@ Das normale und das runde Android-Symbol verwenden den Graphitverlauf der Mac-Ap
 
 Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
 
-Nach der Abnahme mit gesetztem `ANDROID_HOME` auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Sync-Build-2006` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+Nach der Abnahme mit gesetztem `ANDROID_HOME` auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3001` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
 
 ### Mac-Vorschau installieren
 
@@ -134,6 +149,8 @@ APPLE_TEAM_ID=TEAMID1234 NOTARY_PROFILE=Dementia bash scripts/sign-macos.sh \
 npx playwright install chromium
 npm test
 ```
+
+Auf Dev die [gemeinsame Veröffentlichung](#gemeinsame-veröffentlichung-auf-dev) beachten und den Testlauf in einem getrennten Build-Verzeichnis starten.
 
 Der Lauf prüft den Rust-Kern, baut die Web-App, tauscht eine verschlüsselte Testnotiz zwischen nativem Rust und WebAssembly aus und testet die Oberfläche in Chromium. `cargo test` im Projektstamm führt nur die Tests des Kerns aus.
 

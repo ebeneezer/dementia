@@ -30,6 +30,12 @@ Die Benutzer wählen auf jedem Gerät explizit **Gerät hinzufügen** oder **Cod
 - Der Dienst läuft als Einzelinstanz. Er lädt die Freigaben beim Start aus S3. Vor einem Wechsel der Instanz die alte Instanz anhalten. Parallelbetrieb mit unabhängigen Freigabe-Caches ist nicht vorgesehen.
 - Die angezeigte Belegung summiert die in der S3-Liste gemeldeten Objektgrößen, einzeln auf 4.096 Byte aufgerundet. Zehn separate Objekte zu je 20.000 Byte belegten im Testbucket 200.000 Byte logisch und 204.800 Byte nach Rundung. Zehn GET-Anfragen änderten beide Werte nicht. Der physische Aufwand für EC, Metadaten und Index wird nicht als Kontingent angezeigt.
 
+## Medien ab Tranche 3
+
+Der Dienst signiert für `dementia/v1/media/<UUID>/<Blocknummer>` ausschließlich GET und erstmalige PUTs mit Prüfsumme und `If-None-Match: *`. Für reparaturbedürftige oder unvollständige Übertragungen bleibt der Textabgleich verfügbar. Der Wartungsdienst akzeptiert nur den bekannten Pfad mit einer Blocknummer von 0 bis 1.048.575. Die bisherige Monatsfrist gilt unverändert.
+
+Für bestehende T2-Buckets ergänzt `node server/prepare-retention.mjs lab` beziehungsweise `preview` die Löschregel des Wartungsbenutzers um `media/*`. Das Werkzeug vergleicht zuvor die vorhandenen Regeln, bewahrt andere Einträge und liest die geänderte Richtlinie zurück. Der Vergabedienst erhält keine Löschrechte. Erst die Regeln und beide Module aktualisieren, dann die drei Clients veröffentlichen. Bei einer Rückkehr zu T2 wären Bestände mit Medien für die alte Wartung unbekannt.
+
 ## Betrieb in Oldfire
 
 Einrichtung über [prepare.mjs](prepare.mjs) auf Dev als `idoc` mit privatem Konfigurationsverzeichnis außerhalb des Projekts. Das Werkzeug benötigt den administrativen Zugang zum PVE-Knoten ausschließlich für die Ersteinrichtung. Der laufende Dienst erhält nur `issuer.json`. Die Datei `setup.json` mit den Angaben des Bucket-Eigentümers bleibt unter `~/.config/dementia/issuer-preview/` auf Dev. Beide Dateien vor Verlust schützen und nie in Pakete aufnehmen.
@@ -64,7 +70,7 @@ Zur Kontrolle im Containerhost `docker compose ps`, `docker compose logs --tail 
 Die folgenden Tests benötigen die beiden leeren privaten Laborbuckets und `prune.json` aus der Laboreinrichtung. Die Vergabe läuft lokal, die verschlüsselten Daten gehen per HTTPS direkt an Oldfire. [Die Laborprüfung](../tests/lab.mjs) verwirft den Lauf bei belegten Buckets. Nach dem Test springt die Uhr ausschließlich im Testprozess vor. Der Wartungsdienst löscht die Testobjekte und kontrolliert beide Buckets. Die Läufe nacheinander starten.
 
 ```sh
-export DEMENTIA_TEST_DIST=artifacts/Sync-Build-2006/web
+export DEMENTIA_TEST_DIST=artifacts/Tranche-3-Build-3001/web
 export DEMENTIA_CLOUD_TEST="$HOME/.config/dementia/issuer-lab/issuer.json"
 cargo build --locked -p dementia-core --example device
 node tests/triple.mjs
