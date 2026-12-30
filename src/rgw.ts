@@ -28,6 +28,21 @@ export type Access = GatewayAccess | CloudAccess
 export interface RemoteRecord { entry: Stored; etag: string }
 export interface Revision { id: string; etag: string; size?: number }
 
+// Bound both HTTPS requests and native decryption jobs. All readers must
+// finish before the caller can release a vault or change accounts.
+export async function readRecords(remote: RgwStore, ids: string[], progress?: (done: number) => void) {
+  const records = new Map<string, RemoteRecord>()
+  for (let offset=0; offset<ids.length; offset+=4) {
+    const batch = await Promise.allSettled(ids.slice(offset,offset+4).map(id => remote.read(id)))
+    for (const [i,result] of batch.entries()) {
+      if (result.status==='rejected') throw result.reason
+      records.set(ids[offset+i],result.value)
+    }
+    progress?.(records.size)
+  }
+  return records
+}
+
 const root = 'dementia/v1/'
 const prefix = root + 'records/'
 const manifest = root + 'access'

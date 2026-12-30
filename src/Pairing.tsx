@@ -53,7 +53,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
           return
         }
       }
-      timer=setTimeout(()=>void poll().catch(fail),850)
+      timer=setTimeout(()=>void poll().catch(fail),400)
     }
     async function show() {
       setFailed(false)

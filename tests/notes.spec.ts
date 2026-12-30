@@ -62,11 +62,29 @@ test('D-04 · fehlgeschlagene Installation des Offline-Caches melden', async ({p
         worker.state = 'redundant'
         worker.dispatchEvent(new Event('statechange'))
       }, 0)
-      return {installing: worker} as unknown as ServiceWorkerRegistration
+      return Object.assign(new EventTarget(),{installing: worker}) as unknown as ServiceWorkerRegistration
     }
   })
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('App-Dateien')
+})
+
+test('D-04 · fertiges Web-Update ankündigen und offene Eingabe behalten',async ({page})=>{
+  await page.addInitScript(()=>{
+    const registration=Object.assign(new EventTarget(),{active:{state:'activated'},waiting:null})
+    navigator.serviceWorker.register=async()=>registration as unknown as ServiceWorkerRegistration
+    window.addEventListener('simulate-update',()=>{
+      Object.assign(registration,{waiting:{state:'installed'}})
+      registration.dispatchEvent(new Event('updatefound'))
+    })
+  })
+  await page.goto('/')
+  await startNote(page,'Entwurf vor dem Update')
+  await page.evaluate(()=>window.dispatchEvent(new Event('simulate-update')))
+  await expect(page.getByText('Update bereit.')).toBeVisible()
+  await expect(page.locator('.ProseMirror')).toContainText('Entwurf vor dem Update')
+  await page.getByRole('button',{name:'Hinweis schließen'}).click()
+  await expect(page.getByText('Update bereit.')).toHaveCount(0)
 })
 
 test('D-01 und D-05 · Ordner, Titel, Vorschau und Fokus', async ({page}) => {

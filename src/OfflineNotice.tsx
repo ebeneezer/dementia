@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { X } from 'lucide-react'
 
-async function prepareOffline() {
+async function prepareOffline(watch: (registration: ServiceWorkerRegistration) => void) {
   if (isTauri()) return
   if (!('serviceWorker' in navigator)) {
     return 'Öffnen Sie die Seite in einem Browser mit aktivierten Service Workern.'
@@ -10,8 +10,8 @@ async function prepareOffline() {
   let container: ServiceWorkerContainer | undefined
   try {
     container = navigator.serviceWorker
-    const registration = await container.register('/sw.js')
-    if (registration.active) return
+    const registration = await container.register('/sw.js',{updateViaCache:'none'})
+    if (registration.active) { watch(registration); return }
     // Registration can succeed before the worker finishes caching the app.
     const worker = registration.installing
     if (worker?.state === 'installing') {
@@ -20,6 +20,7 @@ async function prepareOffline() {
     if ((!worker || worker.state === 'redundant') && !registration.active && !registration.waiting) {
       return 'Die App-Dateien konnten nicht gespeichert werden. Prüfen Sie Verbindung und freien Speicher.'
     }
+    watch(registration)
   } catch (error) {
     if (container?.controller) return
     if (/certificate|zertifikat|\bSSL\b|\bTLS\b/i.test(String(error))) {
@@ -36,8 +37,43 @@ async function prepareOffline() {
 
 export function OfflineNotice() {
   const [message, setMessage] = useState<string>()
-  useEffect(() => { void prepareOffline().then(setMessage) }, [])
+  const [update,setUpdate] = useState(false)
+  useEffect(() => {
+    let active=true
+    let cleanup=()=>{}
+    void prepareOffline(registration=>{
+      if(!active) return
+      let worker:ServiceWorker | null=null
+      function check() {
+        if(registration.active && (registration.waiting || worker?.state==='installed')) setUpdate(true)
+      }
+      function watch() {
+        worker?.removeEventListener('statechange',check)
+        worker=registration.installing
+        worker?.addEventListener('statechange',check)
+        check()
+      }
+      // Announce a waiting version without interrupting an edit or forcing
+      // a reload while another tab still owns the encrypted profile.
+      const refresh=()=>{
+        if(!document.hidden && navigator.onLine) void registration.update().catch(()=>{})
+      }
+      watch()
+      registration.addEventListener('updatefound',watch)
+      document.addEventListener('visibilitychange',refresh)
+      cleanup=()=>{
+        registration.removeEventListener('updatefound',watch)
+        worker?.removeEventListener('statechange',check)
+        document.removeEventListener('visibilitychange',refresh)
+      }
+    }).then(text=>{if(active) setMessage(text)})
+    return ()=>{active=false;cleanup()}
+  }, [])
 
+  if (update) return <aside role="status">
+    <div><strong>Update bereit.</strong> Schließen Sie alle Dementia-Tabs und öffnen Sie die Web-App erneut.</div>
+    <button aria-label="Hinweis schließen" onClick={()=>setUpdate(false)}><X/></button>
+  </aside>
   if (!message) return null
   return <aside id="offline-error" role="alert">
     <div><strong>Offline-Start nicht verfügbar.</strong> {message}</div>

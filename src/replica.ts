@@ -1,5 +1,5 @@
 import { duplicate, hierarchy, upgrade, type Entry } from './model'
-import { type RemoteRecord, type RgwStore } from './rgw'
+import { readRecords, type RemoteRecord, type RgwStore } from './rgw'
 import { Writer } from './storage'
 
 interface Receipt {
@@ -156,7 +156,8 @@ export class Replica {
   async round(remote: RgwStore, index?: Map<string,string>, candidates = this.pending, initial?:Map<string,RemoteRecord>) {
     this.blocked.clear()
     if (index) {
-      const downloads = new Map<string,Entry>()
+      const needed: string[] = []
+      const cached = new Map<string,RemoteRecord>()
       for (const [id,etag] of index) {
         if (this.receipts.get(id)?.etag === etag) {
           this.conflicts.delete(id)
@@ -164,8 +165,12 @@ export class Replica {
         }
         const conflict = this.conflicts.get(id)
         if (conflict?.etag === etag && conflict.local === this.writer.saved.get(id)) continue
-        const cached=initial?.get(id)
-        const result = cached?.etag===etag ? cached : await remote.read(id)
+        const record=initial?.get(id)
+        if (record?.etag===etag) cached.set(id,record)
+        else needed.push(id)
+      }
+      const downloads = new Map<string,Entry>()
+      for (const [id,result] of [...cached,...await readRecords(remote,needed)]) {
         downloads.set(id,upgrade(result.entry))
         index.set(id,result.etag)
       }

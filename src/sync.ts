@@ -1,6 +1,6 @@
 import { changeDevice, createAccount, createCodec, parse, recovery, resetOwner, unlock, type Connection, type Grant } from './access'
 import { allocate, issue, proofFor } from './cloud'
-import { Gateway, RgwStore, type Access, type RemoteRecord } from './rgw'
+import { Gateway, readRecords, RgwStore, type Access, type RemoteRecord } from './rgw'
 import { hierarchy, upgrade } from './model'
 import { Replica, type Conflict } from './replica'
 import type { Writer } from './storage'
@@ -37,6 +37,7 @@ export class Sync {
   problem = ''
   ready = false
   enrolling = false
+  progress = ''
   reserved = false
   revoked = false
   usage?: {bytes:number; objects:number}
@@ -45,7 +46,7 @@ export class Sync {
     this.onChange = listener
     return () => {this.onChange = () => {}}
   }
-  snapshot = () => JSON.stringify([this.status,this.problem,this.devices,this.connection?.generation,this.enrolling,this.reserved,this.usage,
+  snapshot = () => JSON.stringify([this.status,this.problem,this.devices,this.connection?.generation,this.enrolling,this.reserved,this.usage,this.progress,this.revoked,
     this.replica?.blocked.size,Array.from(this.replica?.conflicts.values() ?? [],c => [c.etag,c.local.revision])])
   private gateway?: Gateway
   private remote?: RgwStore
@@ -176,15 +177,20 @@ export class Sync {
       // Check the whole remote copy while the old account is still intact.
       // Reuse only records whose ETags still match on the first sync.
       const codec=await createCodec(grant.keys)
-      const initial=new Map<string,RemoteRecord>()
+      let initial:Map<string,RemoteRecord>
       const imports:NonNullable<Connection['imports']>=[]
       try {
         const remote=new RgwStore(access,codec)
+        const ids:string[]=[]
         for await(const {id} of gateway.list(1000,true)) {
           if(id==='claim' || id==='account') continue
           if(this.writer.saved.has(id)) throw new Error('other-account')
-          initial.set(id,await remote.read(id))
+          ids.push(id)
         }
+        initial=await readRecords(remote,ids,done=>{
+          this.progress='Notizen und Ordner werden geprüft … '+done+' von '+ids.length
+          this.onChange()
+        })
         const entries=Array.from(initial.values(),r=>upgrade(r.entry))
         const tree=hierarchy(entries.filter(e=>e.kind==='directory'))
         if(!tree.live.length || entries.some(e=>e.kind==='document' && !tree.byId.has(e.folder))) {
@@ -210,10 +216,12 @@ export class Sync {
         placeholder:this.pristine ? this.writer.saved.keys().next().value : this.connection?.placeholder,
         release:this.setupCode ? await proofFor(this.setupCode) : this.connection?.release}
       await this.writer.store.writeState('account',JSON.stringify(connection))
-      await this.activate(connection,initial)
+      this.progress='Notizen werden auf diesem Gerät gesichert …'
+      await this.activate(connection,initial,{grant,etag})
       await this.flush()
       return 'joined'
     } finally {
+      this.progress=''
       this.enrolling=false
       if(this.stopped) this.resume()
       if(this.setupCode && !this.reserved && this.backoff) this.retrySetup=setTimeout(this.retry,this.backoff)
@@ -256,7 +264,7 @@ export class Sync {
     }
   }
 
-  private async activate(connection:Connection,initial?:Map<string,RemoteRecord>) {
+  private async activate(connection:Connection,initial?:Map<string,RemoteRecord>,verified?:{grant:Grant;etag:string}) {
     this.cancelSetup()
     this.reserved=false
     this.revoked=false
@@ -276,6 +284,8 @@ export class Sync {
     const replica = new Replica(this.writer,connection.account,connection.placeholder)
     await replica.load()
     this.replica = replica
+    // The following LIST still checks for a concurrent change or revocation.
+    if(verified) await this.refresh(verified.grant,verified.etag)
     this.backoff = 0
     this.problem = ''
     this.writer.onCommit = () => {
@@ -369,7 +379,7 @@ export class Sync {
       this.ready = true
     },error => {
       if(this.gateway?.cloud && String(error).includes('no-grant')) this.revoked=true
-      this.problem = this.revoked ? 'Freigabe entzogen. Verbinden Sie dieses Gerät erneut mit demselben Bestand.' : explanation(error)
+      this.problem = this.revoked ? 'Die Freigabe wurde entzogen oder der Cloud-Bestand ist abgelaufen. Ihre lokale Kopie bleibt erhalten.' : explanation(error)
       this.backoff = Math.min(60000,this.backoff * 2 || 1000)
     }).finally(() => {
       this.running = undefined
@@ -408,6 +418,29 @@ export class Sync {
       await this.activate(connection)
     } finally { this.resume() }
   }
+  // Only an explicit user action can publish a former offline copy. A new
+  // recovery secret and account ID keep old grants and receipts separate.
+  async rebuild() {
+    await this.pause()
+    try {
+      if (!this.gateway?.cloud || !this.revoked || this.writer.dirty || !this.writer.canReceive() ||
+          this.replica?.conflicts.size || this.replica?.blocked.size) throw new Error('not-clean')
+      const {proof}=this.gateway.cloud
+      try {
+        await issue('open',proof)
+        throw new Error('access-conflict')
+      } catch(error) {
+        if(!String(error).includes('no-grant')) throw error
+      }
+      const pending=recovery()
+      await this.writer.store.writeState('account',JSON.stringify({pending}))
+      // Reuse the durable setup path even across a crash or a lost response.
+      location.reload()
+    } catch (error) {
+      this.resume()
+      throw error
+    }
+  }
   async resolve(conflict:Conflict, choice:'local'|'remote'|'both') {
     await this.pause()
     try { await this.replica!.resolve(conflict,choice) }
@@ -417,8 +450,7 @@ export class Sync {
     await this.flush()
     await this.pause()
     try {
-      if (!this.replica || !this.ready || this.problem || this.writer.dirty || this.replica.pending.size ||
-          this.replica.conflicts.size || this.replica.blocked.size) throw new Error('not-clean')
+      if (!this.replica || !this.clean || (!this.revoked && (!this.ready || this.problem))) throw new Error('not-clean')
       await this.writer.store.logout!()
       this.codec?.close()
       document.documentElement.hidden = true

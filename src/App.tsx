@@ -128,12 +128,14 @@ export default function App({ store }: { store: Store }) {
     const read=()=>sync.noteRead()
     window.addEventListener('pointerdown',read)
     window.addEventListener('keydown',read)
+    window.addEventListener('wheel',read,{passive:true})
     window.addEventListener('focus',read)
     window.addEventListener('online',read)
     if (document.hasFocus()) read()
     return () => {
       window.removeEventListener('pointerdown',read)
       window.removeEventListener('keydown',read)
+      window.removeEventListener('wheel',read)
       window.removeEventListener('focus',read)
       window.removeEventListener('online',read)
     }

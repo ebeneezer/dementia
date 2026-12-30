@@ -25,7 +25,7 @@ function Code({value,label}:{value:string; label:string}) {
 export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
   const ref = useRef<HTMLDialogElement>(null)
   const current = sync.connection
-  const [mode,setMode] = useState<'home'|'join'|'pair'|'create'|'logout'|'remove'|'renew'|
+  const [mode,setMode] = useState<'home'|'join'|'pair'|'create'|'logout'|'remove'|'renew'|'rebuild'|
     'scan'|'wait'|'request'|'connecting'|'approve'|'transfer'|'sent'|'linked'|'manual'|'activate'>('home')
   const [device,setDevice] = useState({id:'',name:''})
   const [invitation,setInvitation] = useState('')
@@ -150,10 +150,11 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
         {managed ? <details><summary>Speicher und Aufbewahrung</summary>
           <p>Dementia Cloud · Oldfire, Deutschland<br/>Kein festes Speicherlimit</p>
           {sync.usage && <p>{new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} MB belegt · {sync.usage.objects} Objekte</p>}
-          <p>Nach einem Monat ohne Lesen oder Ändern ist die Löschung des gesamten Cloud-Bestands vorgesehen. Die lokale Kopie bleibt erhalten.</p>
+          <p>Nach einem Kalendermonat ohne Lesen oder Ändern wird der gesamte Cloud-Bestand gelöscht. Die lokale Kopie bleibt erhalten. Offline-Nutzung zählt erst bei erneuter Verbindung.</p>
           {sync.devices && <p>Bewahren Sie den Wiederherstellungscode separat auf. Ohne ihn geht bei Geräteverlust der Zugriff verloren.</p>}
         </details> : <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}
+        {managed && sync.revoked && <button className="wide" onClick={()=>setMode('rebuild')}>Lokale Kopie als neuen Bestand sichern …</button>}
         {!!sync.replica?.blocked.size && <p>Einträge fehlen oder warten auf zugehörige Ordner. Lokale Daten bleiben erhalten.</p>}
         {conflicts.map(c => <article key={c.local.id}>
           <b>Beide Fassungen sind erhalten.</b>
@@ -170,7 +171,7 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
             <button onClick={() => void run(() => sync.resolve(c,'remote'))}>Entfernte behalten</button>
           </div>
         </article>)}
-        {sync.devices && <>
+        {sync.devices && !sync.revoked && <>
           {sync.devices.length>0 && <h3>Freigegebene Geräte</h3>}
           {sync.devices.map(d => <div className="device" key={d.id}>
             <Smartphone/>{d.name}<button className="danger" aria-label={'Freigabe entziehen für '+d.name}
@@ -215,7 +216,7 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
         <div>{invitation?finish:cancel}</div>
       </>}
       {mode==='connecting' && (busy
-        ? <p role="status">Verbindung wird geprüft …</p>
+        ? <p role="status">{sync.progress || 'Verbindung wird geprüft …'}</p>
         : <div>{cancel}{code
           ? <button onClick={()=>void run(()=>join(code))}>Erneut versuchen</button>
           : <button onClick={()=>{setProblem('');setMode('scan')}}>Erneut scannen</button>}
@@ -284,8 +285,15 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
         <label className="check"><input type="checkbox" required/>Neuen Code sicher verwahrt</label>
         <div>{cancel}<button className="danger">Zurücksetzen</button></div>
       </form>}
+      {mode === 'rebuild' && <>
+        <h3>Neuen Cloud-Bestand anlegen?</h3>
+        <p>Nur die auf diesem Gerät vorhandenen Notizen und Ordner einschließlich Papierkorb werden übernommen. Andere Geräte bleiben getrennt. Sichern Sie anschließend den neuen Wiederherstellungscode.</p>
+        <p>Hat ein anderes Gerät noch Zugriff auf den bisherigen Bestand, wählen Sie stattdessen „Code scannen“.</p>
+        <div>{cancel}<button className="primary" onClick={()=>void run(()=>sync.rebuild())}>Neu anlegen</button></div>
+      </>}
       {mode === 'logout' && <>
         <p>Alle abgeglichenen Notizen, Schlüssel und Zugangsdaten aus diesem Browserprofil entfernen? Für die Rückkehr benötigen Sie einen gültigen Code{!managed && ' und S3-Zugang'}.</p>
+        {sync.revoked && <p>Der frühere Zugang ist gesperrt. Prüfen Sie vor dem Abmelden, ob Ihre Notizen auf einem anderen Gerät vorhanden sind.</p>}
         <div>{cancel}<button className="danger" onClick={() => void run(() => sync.logout())}>Abmelden</button></div>
       </>}
       {mode === 'remove' && <>
