@@ -9,7 +9,7 @@ import { duplicate, hierarchy, isEmpty, matches, newFolder, newNote, paragraph, 
 import { Writer, type Store } from './storage'
 import { OfflineNotice } from './OfflineNotice'
 import { FormatPanel, insertTable, TableHandles } from './Formatting'
-import { ContextMenu, LibraryDialog, LibraryItem, type Prompt, type Context, type Item, type Task } from './Library'
+import { ContextMenu, DateGrouping, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
 
 const narrow = matchMedia('(max-width: 720px)')
 const dateTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeStyle: 'short' })
@@ -63,13 +63,23 @@ export default function App({ store }: { store: Store }) {
   const [collapsed, setCollapsed] = useState(new Set<string>())
   const [selected, setSelected] = useState(() => notes.find(n => n.folder === folder.id && !n.trashed)?.id)
   const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<Sort>('modified')
+  const [sort, setSort] = useState<Sort>(() => localStorage.getItem('sortNotes') === 'title' ? 'title' : 'modified')
+  const [grouping,setGrouping] = useState<Grouping>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('dateGrouping') ?? 'null')
+      if (typeof saved?.default === 'boolean' && saved.folders && typeof saved.folders === 'object') return saved
+    } catch { /* Invalid view settings must not prevent opening notes. */ }
+    return {default:true,folders:{}}
+  })
   const [automatic, setAutomatic] = useState(() => localStorage.getItem('sortCompleted') !== 'manual')
   const [menu, setMenu] = useState(false)
   const [format, setFormat] = useState(false)
   const [context, setContext] = useState<Context>()
   const [prompt, setPrompt] = useState<Prompt>()
+  const dragging = useRef<string | undefined>(undefined)
+  const [dropTarget,setDropTarget] = useState<string>()
   const [mobile, setMobile] = useState(narrow.matches)
+  const inlineParent = !mobile && prompt?.task === 'create' ? prompt.item : undefined
   const [sidebar, setSidebar] = useState(true)
   const [pane, setPane] = useState<Pane>('list')
   const [toolbar, setToolbar] = useState<ReturnType<typeof tools>>()
@@ -82,6 +92,15 @@ export default function App({ store }: { store: Store }) {
   const focusNew = useRef(false)
   const draft = useRef<string | undefined>(undefined)
   const query = search.trim().toLocaleLowerCase()
+  const groupOptions = {
+    value:grouping, disabled:sort === 'title',
+    save(next:Grouping) {
+      localStorage.setItem('dateGrouping',JSON.stringify(next))
+      setGrouping(next)
+    },
+  }
+  const groupFolder = query || trash ? undefined : folder.id
+  const grouped = sort === 'modified' && ((groupFolder ? grouping.folders[groupFolder] : undefined) ?? grouping.default)
   const inTrash = (n: Note) => n.trashed || tree.hidden.has(n.folder)
   // Only explicitly trashed folders have their own row. Their children
   // return with the parent when the folder is restored.
@@ -90,6 +109,9 @@ export default function App({ store }: { store: Store }) {
   const collect = (term: string) => notes.filter(n => inTrash(n) === trash &&
     (term ? matches(n,term) : trash || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query), [notes,folder,query,sort,tree,trash])
+  const pinned = !trash && visible[0]?.pinned
+  const section = (n: Note) => n.pinned && !trash ? 'Angeheftet'
+    : grouped ? dateGroup(n.modified) : pinned ? 'Notizen' : ''
   const summary = countLabel(visible.length, visibleFolders.length)
   const current = notes.find(n => n.id === selected && inTrash(n) === trash)
   const latest = useRef(current)
@@ -313,6 +335,7 @@ export default function App({ store }: { store: Store }) {
     }
     if (task === 'copy') {
       const copy = duplicate(note)
+      if (!mobile) focusNew.current = true
       write(copy); setSelected(copy.id)
       navigate('editor')
       return
@@ -335,6 +358,9 @@ export default function App({ store }: { store: Store }) {
   function run(task: Task, item?:Item) {
     setMenu(false)
     setContext(undefined)
+    if (!mobile && task === 'create' && item) {
+      setCollapsed(prev => {const set = new Set(prev); set.delete(item.id); return set})
+    }
     if (task === 'create' || task === 'rename' || task === 'move' || task === 'purge' ||
         (task === 'delete' && item?.kind === 'directory')) setPrompt({item,task})
     else apply(task,item)
@@ -441,7 +467,8 @@ export default function App({ store }: { store: Store }) {
         <h3>Auf diesem Gerät</h3>
         {tree.live.map(({folder:f,depth}) => {
           if ([...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
-          const parent = tree.children.get(f.id)?.some(c => !c.trashed)
+          const creating = inlineParent?.id === f.id
+          const parent = creating || tree.children.get(f.id)?.some(c => !c.trashed)
           return <LibraryItem key={f.id} item={f} show={setContext}>
             {parent && <button className="branch" style={{left:depth*14}} aria-label={collapsed.has(f.id) ? 'Unterordner anzeigen' : 'Unterordner ausblenden'}
               aria-expanded={!collapsed.has(f.id)} onClick={() => {
@@ -449,11 +476,40 @@ export default function App({ store }: { store: Store }) {
                 if (next.has(f.id)) next.delete(f.id); else next.add(f.id)
                 setCollapsed(next)
               }}><ChevronRight/></button>}
-            <button className="folder" data-item={f.id} style={{paddingLeft: (parent ? 23 : 10) + depth*14}}
+            <button className="folder" data-item={f.id} data-drop={dropTarget === f.id || undefined}
+              style={{paddingLeft: (parent ? 23 : 10) + depth*14}}
+              onDragOver={e => {
+                if (!dragging.current) return
+                e.preventDefault()
+                e.dataTransfer.dropEffect = 'move'
+                setDropTarget(f.id)
+              }}
+              onDragLeave={e => {
+                if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDropTarget(undefined)
+              }}
+              onDrop={e => {
+                const note = notes.find(n => n.id === dragging.current)
+                if (!note) return
+                e.preventDefault()
+                dragging.current = undefined
+                setDropTarget(undefined)
+                if (!inTrash(note) && note.folder !== f.id) apply('move',note,f.id)
+              }}
               aria-current={!trash && f.id === folder.id && !query} onClick={() => chooseFolder(f)}>
               <FolderIcon/><span>{f.name}</span><small>{notes.filter(n => n.folder === f.id && !n.trashed).length}</small>
               {mobile && <ChevronRight/>}
             </button>
+            {creating && <div className="folderDraft" style={{paddingLeft:24 + depth*14}}>
+              <FolderIcon/>
+              <input aria-label="Ordnername" autoFocus defaultValue="Neuer Ordner" onFocus={e => e.currentTarget.select()}
+                onBlur={() => setPrompt(undefined)}
+                onKeyDown={e => {
+                  if (e.nativeEvent.isComposing) return
+                  if (e.key === 'Escape') setPrompt(undefined)
+                  const name = e.currentTarget.value.trim()
+                  if (e.key === 'Enter' && name) apply('create',f,name)
+                }}/>
+            </div>}
           </LibraryItem>
         })}
         <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
@@ -476,9 +532,14 @@ export default function App({ store }: { store: Store }) {
           <div className="menu" role="group" aria-label="Listenoptionen">
             <h3>Sortieren nach</h3>
             {(['modified', 'title'] as const).map(s =>
-              <button key={s} onClick={() => {setSort(s); setMenu(false)}}>
+              <button key={s} aria-pressed={sort === s} onClick={() => {
+                localStorage.setItem('sortNotes',s)
+                setSort(s); setMenu(false)
+              }}>
                 {sort === s && <Check />} {s === 'modified' ? 'Bearbeitungsdatum' : 'Titel'}
               </button>)}
+            <hr />
+            <DateGrouping options={groupOptions} folderId={groupFolder} close={() => setMenu(false)}/>
             <hr />
             <button onClick={() => {
               localStorage.setItem('sortCompleted', automatic ? 'manual' : 'auto')
@@ -499,16 +560,20 @@ export default function App({ store }: { store: Store }) {
         {!visible.length && !visibleFolders.length &&
           <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}</div>}
         {visible.map((note, i) => {
-          const group = (n: Note) => n.pinned && !trash ? 'Angeheftet' : sort === 'modified' ? dateGroup(n.modified) : ''
-          const label = group(note)
+          const label = section(note)
           return <div key={note.id}>
-            {label && (!i || group(visible[i-1]) !== label) && <h2>{label}</h2>}
+            {label && (!i || section(visible[i-1]) !== label) && <h2>{label}</h2>}
             <LibraryItem item={note} show={setContext}>
-              <button className="row" data-item={note.id} aria-current={note.id === selected} onClick={() => {
+              <button className="row" data-item={note.id} aria-current={note.id === selected}
+                draggable={!mobile && !trash} onDragStart={e => {
+                  dragging.current = note.id
+                  e.dataTransfer.effectAllowed = 'move'
+                  e.dataTransfer.setData('application/x-dementia-note','move')
+                }} onDragEnd={() => {dragging.current = undefined; setDropTarget(undefined)}} onClick={() => {
                 setSelected(note.id); navigate('editor')
               }}>
                 <strong>{note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
-                <span><time>{(label === 'Heute' ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
+                <span><time>{(dateGroup(note.modified) === 'Heute' ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
                 {(query || trash) && <small><FolderIcon/>{tree.byId.get(note.folder)?.name}</small>}
               </button>
             </LibraryItem>
@@ -541,13 +606,13 @@ export default function App({ store }: { store: Store }) {
         {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
         <div ref={host} className="paper" inert={trash}/>
       </div>
-      {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current}/>}
+      {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current} mobile={mobile}/>}
       {mobile && !trash && (formatPanel || <footer>{toolsBar}<span className="spacer" />{newAction}</footer>)}
     </section>
-    {context && <ContextMenu context={context} close={() => setContext(undefined)}
+    {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}
-    {prompt && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}
+    {prompt && !inlineParent && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}
       apply={value => apply(prompt.task,prompt.item,value)}/>}
     {problem ? <aside role="alert">{problem}
       <button onClick={() => void writer.flush()}>Erneut versuchen</button></aside>

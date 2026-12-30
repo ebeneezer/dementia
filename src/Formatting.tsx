@@ -158,7 +158,7 @@ export function insertTable(editor: Editor) {
 
 type Position = {x:number; y:number; top:number; left:number; width:number; height:number}
 
-export function TableHandles({editor}: {editor: Editor}) {
+export function TableHandles({editor, mobile}: {editor: Editor; mobile:boolean}) {
   const [pos, setPos] = useState<Position>()
   const [menu, setMenu] = useState<Axis>()
   const controls = useRef<HTMLDivElement>(null)
@@ -215,13 +215,17 @@ export function TableHandles({editor}: {editor: Editor}) {
   const row = menu === 'row'
   const index = row ? top : left
   const size = row ? map.height : map.width
-  const select = (axis: Axis) => {
+  const select = (axis: Axis, direct: boolean) => {
     if (axis === menu) return setMenu(undefined)
-    const {doc,tr} = editor.state
+    const {doc,tr,selection:previous} = editor.state
     const cell = doc.resolve(tableStart + map.positionAt(top,left,table))
     const selection = axis === 'row' ? CellSelection.rowSelection(cell) : CellSelection.colSelection(cell)
     editor.view.dispatch(tr.setSelection(selection))
-    setMenu(axis)
+    if (mobile || direct || matchMedia('(pointer:coarse)').matches || selection.eq(previous)) setMenu(axis)
+    else {
+      setMenu(undefined)
+      editor.view.focus()
+    }
   }
   const apply = (command: () => boolean, target: number) => {
     setMenu(undefined)
@@ -233,9 +237,9 @@ export function TableHandles({editor}: {editor: Editor}) {
   }
   return <div ref={controls} className="tableTools" onMouseDown={e => e.preventDefault()}>
     <button className="handle rowHandle" aria-label="Zeilenoptionen" style={{top:pos.y,left:pos.left}}
-      onClick={() => select('row')}><EllipsisVertical/></button>
+      aria-expanded={menu === 'row'} onClick={e => select('row',!e.detail)}><EllipsisVertical/></button>
     <button className="handle colHandle" aria-label="Spaltenoptionen" style={{top:pos.top,left:pos.x}}
-      onClick={() => select('column')}><Ellipsis/></button>
+      aria-expanded={menu === 'column'} onClick={e => select('column',!e.detail)}><Ellipsis/></button>
     {menu && <div className="menu gridMenu" role="group" aria-label={row ? 'Zeile' : 'Spalte'}
       style={{top:Math.max(4, Math.min((row ? pos.y : pos.top)+12, pos.height-224)),
         left:Math.max(6,Math.min(row ? pos.left+10 : pos.x-96,pos.width-225)),maxHeight:pos.height-8}}>

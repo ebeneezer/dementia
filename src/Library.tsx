@@ -1,5 +1,5 @@
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
-import {Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Trash2} from 'lucide-react'
+import {Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Trash2} from 'lucide-react'
 import {titleOf, type Folder, type Note, type hierarchy} from './model'
 
 export type Item = Folder | Note
@@ -42,8 +42,48 @@ export function LibraryItem({item, show, children}: {item: Item; show:(value: Co
   </div>
 }
 
-export function ContextMenu({context, close, run, purge, inTrash}: {
+export type Grouping = {default:boolean; folders:Record<string,boolean>}
+type GroupOptions = {value:Grouping; disabled:boolean; save:(next:Grouping)=>void}
+
+export function DateGrouping({options,folderId,close,contextMenu=false}: {
+  options:GroupOptions; folderId?:string; close:()=>void; contextMenu?:boolean
+}) {
+  const [expanded,setExpanded] = useState(false)
+  const {value,disabled,save} = options
+  const setting = folderId ? value.folders[folderId] : undefined
+  const role = contextMenu ? 'menuitem' : undefined
+  const choose = (option?:boolean) => {
+    if (!folderId) return
+    const folders = {...value.folders}
+    if (option === undefined) delete folders[folderId]
+    else folders[folderId] = option
+    save({...value,folders})
+    close()
+  }
+  return <>
+    <button role={role} aria-expanded={expanded} disabled={disabled}
+      onClick={() => setExpanded(!expanded)}>Nach Datum gruppieren<ChevronRight className="disclosure"/></button>
+    {expanded && <div className="groupOptions" role="group" aria-label="Datumsgruppen">
+      {folderId && <>
+        <h3>Dieser Ordner</h3>
+        {([undefined,true,false] as const).map(option =>
+          <button key={String(option)} role={role} aria-pressed={option === setting} onClick={() => choose(option)}>
+            {option === setting && <Check/>}
+            {option === undefined ? 'Standard (' + (value.default ? 'Ein' : 'Aus') + ')' : option ? 'Ein' : 'Aus'}
+          </button>)}
+      </>}
+      <h3>Voreinstellung</h3>
+      <button role={role} aria-pressed={value.default} onClick={() => {
+        save({...value,default:!value.default})
+        close()
+      }}>{value.default && <Check/>}Alle Ordner gruppieren</button>
+    </div>}
+  </>
+}
+
+export function ContextMenu({context, close, run, purge, inTrash, grouping}: {
   context:Context; close:()=>void; run:(task:Task)=>void; purge:boolean; inTrash:boolean
+  grouping:GroupOptions
 }) {
   const {item,x,y} = context
   const ref = useRef<HTMLDivElement>(null)
@@ -60,9 +100,11 @@ export function ContextMenu({context, close, run, purge, inTrash}: {
       menu.style.top = Math.max(top+8,Math.min(y,top+height-menu.offsetHeight-8))+'px'
     }
     fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(menu)
     menu.querySelector('button')?.focus({preventScroll:true})
     window.visualViewport?.addEventListener('resize',fit)
-    return () => window.visualViewport?.removeEventListener('resize',fit)
+    return () => { observer.disconnect(); window.visualViewport?.removeEventListener('resize',fit) }
   }, [x,y])
   const option = (task:Task,label:string,icon:ReactNode) =>
     <button role="menuitem" className={task === 'delete' || task === 'purge' ? 'danger' : ''}
@@ -74,7 +116,7 @@ export function ContextMenu({context, close, run, purge, inTrash}: {
       onClickCapture={e => { if (!tapped.current && e.detail) e.stopPropagation() }}
       onKeyDown={e => {
       if (!['ArrowDown','ArrowUp'].includes(e.key)) return
-      const items = Array.from(e.currentTarget.querySelectorAll('button'))
+      const items = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
       items[(items.indexOf(e.target as HTMLButtonElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus()
       e.preventDefault()
     }}>
@@ -86,6 +128,7 @@ export function ContextMenu({context, close, run, purge, inTrash}: {
         {option('rename','Umbenennen …',<Pencil/>)}
         {item.kind === 'directory' ? option('create','Neuer Unterordner …',<FolderPlus/>) : option('copy','Duplizieren',<Copy/>)}
         {option('move','Verschieben …',<FolderInput/>)}
+        {item.kind === 'directory' && <DateGrouping options={grouping} folderId={item.id} close={close} contextMenu/>}
         <hr/>
         {option('delete','In den Papierkorb',<Trash2/>)}
       </>}

@@ -116,6 +116,13 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
 .menu button { position: relative; justify-content: start; width: 100%; border-radius: 6px; padding: 5px 16px 5px 26px; white-space: nowrap }
 .menu svg { position: absolute; left: 5px; width: 16px }
 .menu hr { height: 1px; border: 0; background: var(--line); margin: 5px }
+.notes header .menu { max-height:calc(100dvh - 65px); overflow:auto; max-width:calc(100vw - 24px) }
+.menu button[aria-expanded] { padding-right:32px }
+.menu button svg.disclosure { left:auto; right:7px }
+.menu [aria-expanded=true] svg.disclosure { transform:rotate(90deg) }
+.menu button:disabled, .menu button:disabled:hover { background:none; color:inherit }
+.groupOptions { margin-block:3px; padding:4px; background:var(--sidebar); border-radius:8px }
+.groupOptions h3 { margin-top:5px }
 .page { flex: 1; display: flex; flex-direction: column; overflow: auto; scroll-padding-block: 12px 72px }
 .page time { font-size: 12px; text-align: center; color: var(--muted); padding: 4px 0 15px }
 .paper { flex: 1; display: flex; flex-direction: column }
@@ -232,6 +239,12 @@ aside { z-index: 7; position: fixed; bottom: 65px; left: 50%; transform: transla
 .more svg { width: 17px }
 .trash { margin-top: 12px }
 .libraryItem .folder { padding-right: 11px }
+.libraryItem:has(.folderDraft) :is(.branch,.more) { top:16px }
+.libraryItem .folder[data-drop] { background:var(--blue); color:white }
+.folder[data-drop] :is(svg,small) { color:inherit }
+.folderDraft { display:flex; align-items:center; gap:5px; height:32px; padding-right:8px }
+.folderDraft svg { color:var(--accent); width:17px }
+.folderDraft input { flex:1; min-width:0; border-radius:4px; background:var(--canvas); padding:2px 4px; outline:2px solid var(--blue) }
 .row strong svg { vertical-align: middle; width: 13px; height: 13px; color: var(--accent); margin-right: 5px; fill: currentColor }
 .trash svg { color: var(--secondary) }
 .libraryMenu { position: fixed; left: auto; right: auto; min-width: 210px; overflow-y: auto; z-index: 10 }
