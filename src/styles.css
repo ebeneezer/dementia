@@ -400,3 +400,27 @@ dialog p { overflow-wrap: anywhere }
   .folderRows h3 { margin-inline:4px; font-size:11px }
   .folderRows :is(.folder,.trash) { font-size:13px; padding-inline:6px; gap:6px }
 }
+
+.syncButton { display:flex; align-items:center; justify-content:start; text-align:left; gap:9px; color:var(--secondary);
+  border-top:1px solid var(--line); font-size:13px; padding:13px 18px; min-height:46px; width:100% }
+.syncButton svg, .syncDialog h2 svg { color:var(--accent) }
+.syncButton:hover { background:var(--hover) }
+.syncDialog { width:min(402px,94vw); max-height:calc(var(--visible-height, 100dvh) - 24px); overflow:auto; overscroll-behavior:contain }
+.syncDialog h2, .syncDialog .check, .syncDialog summary { display:flex; align-items:center; gap:8px }
+.syncDialog fieldset { margin:0; border:0; padding:0; min-width:0 }
+.syncDialog label { display:block; font-size:13px; margin:10px 0 }
+.syncDialog input { margin-top:3px; font-size:15px; padding:8px }
+.syncDialog input[type=checkbox] { width:auto; margin:0 }
+.syncDialog .transfer { font:13px monospace; background:var(--sidebar); user-select:all }
+.syncDialog p { color:var(--secondary); margin:7px 0; line-height:1.45 }
+.syncDialog h3 { margin:16px 0 5px }
+.syncDialog .device { margin:0; padding:6px 0; align-items:center; overflow-wrap:anywhere; justify-content:start }
+.syncDialog .device button { margin-left:auto; padding:5px }
+.syncDialog .wide { width:100%; min-height:36px; margin-top:9px }
+.syncDialog article { border-block:1px solid var(--line); padding-block:12px; margin-block:10px }
+.syncDialog article div { gap:6px; flex-wrap:wrap; justify-content:start; margin-top:8px }
+.syncDialog details { margin:14px 0 }
+.syncDialog summary { cursor:pointer; color:var(--accent) }
+.syncDialog pre { background:var(--sidebar); white-space:pre-wrap; overflow-wrap:anywhere; padding:8px; user-select:text }
+.syncDialog [role=alert] { color:#d04734; margin-top:12px }
+.syncDialog button { min-height:33px; padding-inline:12px }

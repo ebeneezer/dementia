@@ -287,3 +287,47 @@ export function createEditor(element: HTMLElement, note: Note, update: (blocks: 
     onUpdate({editor}) { update(readBlocks(editor.state.doc)) },
   })
 }
+
+// Apply only the changed slice. A checklist can move an entire paragraph,
+// so anchor both ends of a text selection to its persistent paragraph ID.
+export function receiveBlocks(editor: Editor, blocks: Block[], page: HTMLElement) {
+  const {state,view} = editor
+  const next = state.schema.nodeFromJSON(asDocument(blocks))
+  const start = state.doc.content.findDiffStart(next.content)
+  if (start === null) return
+  const end = state.doc.content.findDiffEnd(next.content)!
+  const overlap = Math.max(0,start - Math.min(end.a,end.b))
+  const tr = state.tr.replace(start,end.a+overlap,next.slice(start,end.b+overlap))
+    .setMeta('preventUpdate',true).setMeta('addToHistory',false)
+  const {selection} = state
+  if (selection instanceof TextSelection) {
+    const locate = (pos:number) => {
+      const prior = state.doc.resolve(pos)
+      let found: number | undefined
+      tr.doc.descendants((node, at) => {
+        if (node.type.name !== 'paragraph' || node.attrs.id !== prior.parent.attrs.id) return
+        const before = prior.parent.textContent
+        const after = node.textContent
+        let prefix = 0, suffix = 0
+        while (prefix < Math.min(before.length,after.length) && before[prefix] === after[prefix]) prefix++
+        while (suffix < Math.min(before.length,after.length)-prefix &&
+          before.at(-suffix-1) === after.at(-suffix-1)) suffix++
+        const offset = prior.parentOffset
+        const mapped = offset <= prefix ? offset : offset >= before.length-suffix
+          ? offset + after.length-before.length : Math.min(offset,after.length-suffix)
+        found = at+1+mapped
+      })
+      return found
+    }
+    const anchor = locate(selection.anchor), head = locate(selection.head)
+    if (anchor !== undefined && head !== undefined) tr.setSelection(TextSelection.create(tr.doc,anchor,head))
+    if (state.storedMarks) tr.setStoredMarks(state.storedMarks)
+  }
+  const top = page.getBoundingClientRect().top
+  const offset = page.scrollTop
+  const visible = Array.from(view.dom.children).find(el => el.getBoundingClientRect().bottom > top)
+  const y = visible?.getBoundingClientRect().top
+  view.dispatch(tr)
+  if (visible?.isConnected && y !== undefined) page.scrollTop += visible.getBoundingClientRect().top - y
+  else page.scrollTop = offset
+}

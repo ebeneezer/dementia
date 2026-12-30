@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { Sync } from './sync'
+import { SyncDialog } from './SyncDialog'
 import type { Editor } from '@tiptap/core'
 import {
-  Check, ChevronLeft, ChevronRight, CircleEllipsis, Folder as FolderIcon,
+  Cloud, Check, ChevronLeft, ChevronRight, CircleEllipsis, Folder as FolderIcon,
   FolderPlus, ListMinus, ListChecks, PanelLeft, Pin, Trash2, RotateCcw, Table2, Redo2, Search, SquarePen, Undo2, X,
 } from 'lucide-react'
-import { createEditor, toggleList, tools } from './editor'
+import { createEditor, receiveBlocks, toggleList, tools } from './editor'
 import { duplicate, hierarchy, isEmpty, matches, newFolder, newNote, paragraph, previewOf, titleOf, type Folder, type Note } from './model'
 import { Writer, type Store } from './storage'
 import { OfflineNotice } from './OfflineNotice'
@@ -52,6 +55,9 @@ const pinnedFirst = (sort: Sort) => (a: Note, b: Note) =>
 
 export default function App({ store }: { store: Store }) {
   const [writer] = useState(() => new Writer(store))
+  const [sync] = useState(() => new Sync(writer))
+  const [showSync,setShowSync] = useState(false)
+  useSyncExternalStore(sync.subscribe, sync.snapshot)
   const [problem, setProblem] = useState('')
   const [folders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
     .sort((a, b) => a.modified - b.modified))
@@ -116,6 +122,37 @@ export default function App({ store }: { store: Store }) {
   const current = notes.find(n => n.id === selected && inTrash(n) === trash)
   const latest = useRef(current)
   latest.current = current
+  useEffect(() => { void sync.start() },[sync])
+
+  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current
+  writer.onReceive = entry => {
+    if (entry.kind === 'document' && latest.current?.id === entry.id && editor.current && scroll.current) {
+      latest.current = entry
+      receiveBlocks(editor.current,entry.blocks,scroll.current)
+    }
+    flushSync(() => {
+      if (entry.kind === 'directory') {
+        setFolders(old => [...old.filter(e => e.id !== entry.id),entry].sort((a,b) => a.modified-b.modified))
+      } else if (entry.kind === 'document') {
+        setNotes(old => [...old.filter(e => e.id !== entry.id),entry])
+        if (!selected && !mobile && !trash && !query && entry.folder === folder.id && !entry.trashed) setSelected(entry.id)
+      } else {
+        setNotes(old => old.filter(e => e.id !== entry.id))
+        setFolders(old => old.filter(e => e.id !== entry.id))
+        if (entry.id === folder.id && !trash && !query) {
+          const fallback = tree.live.find(({folder:f}) => !tree.within(f.id,entry.id))?.folder
+          if (fallback) {
+            setFolderId(fallback.id)
+            setSelected(notes.filter(n => n.folder === fallback.id && !n.trashed).sort(pinnedFirst(sort))[0]?.id)
+          }
+        }
+      }
+      if (selected === entry.id && (entry.kind !== 'document' || inTrash(entry) !== trash)) {
+        setSelected(undefined)
+        if (mobile && pane === 'editor') navigate('list')
+      }
+    })
+  }
   const closeFormat = useCallback((focus:boolean) => {
     setFormat(false)
     if (focus && editor.current) {
@@ -397,7 +434,7 @@ export default function App({ store }: { store: Store }) {
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (prompt || e.defaultPrevented || e.isComposing) return
+      if (showSync || prompt || e.defaultPrevented || e.isComposing) return
       if (e.key === 'Escape') {
         if (context) setContext(undefined)
         else if (menu) setMenu(false)
@@ -464,7 +501,7 @@ export default function App({ store }: { store: Store }) {
       </header>
       {mobile && <h1>Ordner</h1>}
       <div className="folderRows">
-        <h3>Auf diesem Gerät</h3>
+        <h3>{sync.connection ? 'Dementia Cloud' : 'Auf diesem Gerät'}</h3>
         {tree.live.map(({folder:f,depth}) => {
           if ([...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
           const creating = inlineParent?.id === f.id
@@ -516,6 +553,9 @@ export default function App({ store }: { store: Store }) {
           <Trash2/><span>Papierkorb</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
         </button>
       </div>
+      <button className="syncButton" aria-label="Abgleich" onClick={() => setShowSync(true)}>
+        <Cloud/>{sync.status}
+      </button>
     </section>
     <section className="notes" aria-label="Notizenliste" inert={mobile && pane !== 'list'} aria-hidden={mobile && pane !== 'list'}>
       <header>
@@ -609,6 +649,7 @@ export default function App({ store }: { store: Store }) {
       {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current} mobile={mobile}/>}
       {mobile && !trash && (formatPanel || <footer>{toolsBar}<span className="spacer" />{newAction}</footer>)}
     </section>
+    {showSync && <SyncDialog sync={sync} close={() => setShowSync(false)}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}

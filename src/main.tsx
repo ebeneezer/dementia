@@ -8,10 +8,12 @@ async function start() {
   try {
     const store = await openStore()
     root.render(<App store={store} />)
-  } catch {
+  } catch (error) {
     root.render(<main className="startup" role="alert">
       <strong>Die lokalen Notizen lassen sich nicht öffnen.</strong>
-      <p>Prüfen Sie den Zugriff auf Speicher und Schlüssel. Löschen Sie keine App-Daten.</p>
+      <p>{String(error).includes('profile-in-use')
+        ? 'Der Abgleich ist in einem anderen Tab geöffnet. Schließen Sie diesen zuerst.'
+        : 'Prüfen Sie den Zugriff auf Speicher und Schlüssel. Löschen Sie keine App-Daten.'}</p>
       <button onClick={() => location.reload()}>Erneut versuchen</button>
     </main>)
   }

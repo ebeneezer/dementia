@@ -20,7 +20,7 @@ impl Store {
             .open(dir.join("lock"))
             .map_err(|_| "storage")?;
         lock.try_lock().map_err(|_| "in-use")?;
-        let empty = records(dir)?.is_empty();
+        let empty = records(dir)?.is_empty() && !dir.join("account.sync").exists();
         Ok(Self {
             dir: dir.into(),
             vault: key(empty)?,
@@ -59,8 +59,36 @@ impl Store {
         Ok((tmp, path))
     }
 
+    fn state_path(&self, slot: &str) -> Result<PathBuf> {
+        if slot != "account" && slot.parse::<uuid::Uuid>().is_err() {
+            return Err("invalid-slot");
+        }
+        Ok(self.dir.join(format!("{slot}.sync")))
+    }
+
+    pub fn read_state(&self, slot: &str) -> Result<Option<String>> {
+        match fs::read(self.state_path(slot)?) {
+            Ok(raw) => self.vault.open_state(slot, &raw).map(Some),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(_) => Err("storage"),
+        }
+    }
+
+    pub fn write_state(&self, slot: &str, json: &str) -> Result<()> {
+        let path = self.state_path(slot)?;
+        let bytes = self.vault.seal_state(slot, json)?;
+        let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
+        tmp.write_all(&bytes).map_err(|_| "storage")?;
+        tmp.as_file().sync_all().map_err(|_| "storage")?;
+        self.commit(tmp, path)
+    }
+
     pub fn save(&self, next: &Record) -> Result<()> {
         let (tmp, path) = self.stage(next)?;
+        self.commit(tmp, path)
+    }
+
+    fn commit(&self, tmp: NamedTempFile, path: PathBuf) -> Result<()> {
         tmp.persist(path).map_err(|_| "storage")?;
         File::open(&self.dir)
             .and_then(|d| d.sync_all())

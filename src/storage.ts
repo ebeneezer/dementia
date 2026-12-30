@@ -2,6 +2,11 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { hierarchy, newFolder, upgrade, type Stored, type Entry } from './model'
 
 export interface Store {
+  readState(slot: string): Promise<string | null>
+  writeState(slot: string, json: string): Promise<void>
+  merge(base: Entry, local: Entry, remote: Entry): Promise<Entry | null>
+  logout?(): Promise<void>
+  alone?(): Promise<void>
   entries: Entry[]
   orderedTransactions?: boolean
   save: (entry: Entry) => Promise<void>
@@ -17,7 +22,13 @@ export async function openStore(): Promise<Store> {
 
 async function initialize(): Promise<Store> {
   const store: Store = isTauri()
-    ? { entries: (await invoke<Stored[]>('load_records')).map(upgrade), save: record => invoke('save_record', { record }) }
+    ? {
+      entries: (await invoke<Stored[]>('load_records')).map(upgrade),
+      save: record => invoke('save_record', { record }),
+      readState: slot => invoke('read_state', {slot}),
+      writeState: (slot, json) => invoke('write_state', {slot,json}),
+      merge: (base,local,remote) => invoke('merge_records', {base,local,remote}),
+    }
     : await (await import('./browser')).openBrowserStore()
 
   if (!store.entries.some(e => e.kind === 'directory' && !e.parent && !e.trashed)) {
@@ -41,11 +52,40 @@ export class Writer {
   error = ''
   onChange = () => {}
 
-  constructor(private store: Store) {
-    for (const item of store.entries) this.revisions.set(item.id, item.revision)
+  private receiving = new Set<string>()
+  readonly saved = new Map<string, Entry>()
+  onCommit = () => {}
+  canReceive = () => true
+  onReceive = (_entry: Entry) => {}
+
+  constructor(readonly store: Store) {
+    for (const item of store.entries) {
+      this.revisions.set(item.id, item.revision)
+      this.saved.set(item.id, item)
+    }
   }
 
-  get dirty() { return this.pending.size > 0 }
+  get dirty() { return this.pending.size > 0 || this.receiving.size > 0 }
+
+  // Reserve the next local revision. If the user types during the disk write,
+  // queue that edit, leave the editor intact and reconcile against the old base.
+  async receive(previous: Entry | undefined, incoming: Entry): Promise<Entry | undefined> {
+    const {id} = incoming
+    if (this.dirty || this.saved.get(id) !== previous || !this.canReceive()) return
+    const next = {...incoming, revision:(this.revisions.get(id) ?? 0) + 1}
+    this.receiving.add(id)
+    try {
+      await this.store.save(next)
+      this.revisions.set(id, next.revision)
+      this.saved.set(id,next)
+      if (this.pending.has(id)) return
+      this.onReceive(next)
+      return next
+    } finally {
+      this.receiving.delete(id)
+      this.flush()
+    }
+  }
 
   write(entry: Entry) {
     this.pending.set(entry.id, entry)
@@ -54,6 +94,7 @@ export class Writer {
 
   flush() {
     for (const entry of this.pending.values()) {
+      if (this.receiving.has(entry.id)) continue
       if (entry.kind === 'document' && this.pending.has(entry.folder)) continue
       if (entry.kind === 'directory' && entry.parent && this.pending.has(entry.parent)) continue
       const active = this.active.get(entry.id)
@@ -68,7 +109,10 @@ export class Writer {
     const revision = (this.revisions.get(id) ?? 0) + 1
     this.revisions.set(id, revision)
     try {
-      await this.store.save({ ...entry, revision })
+      const durable = { ...entry, revision }
+      await this.store.save(durable)
+      this.saved.set(id,durable)
+      this.onCommit()
     } catch (error) {
       if (this.active.get(id) !== entry) return
       this.active.delete(id)

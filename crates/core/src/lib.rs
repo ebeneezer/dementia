@@ -12,6 +12,7 @@ use zeroize::Zeroizing;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod disk;
 pub mod document;
+pub mod merge;
 
 pub type Result<T> = std::result::Result<T, &'static str>;
 
@@ -102,36 +103,46 @@ impl Vault {
     pub fn seal(&self, record: &Record) -> Result<Vec<u8>> {
         record.validate()?;
         let data = Zeroizing::new(serde_json::to_vec(record).map_err(|_| "invalid-record")?);
+        self.encrypt(record.id.as_bytes(), &data)
+    }
+
+    fn encrypt(&self, aad: &[u8], data: &[u8]) -> Result<Vec<u8>> {
         let mut nonce = [0; 12];
         getrandom::getrandom(&mut nonce).map_err(|_| "random")?;
         let encrypted = self
             .cipher()
-            .encrypt(
-                Nonce::from_slice(&nonce),
-                Payload {
-                    msg: &data,
-                    aad: record.id.as_bytes(),
-                },
-            )
+            .encrypt(Nonce::from_slice(&nonce), Payload { msg: data, aad })
             .map_err(|_| "encryption")?;
         let mut bytes = nonce.to_vec();
         bytes.extend(encrypted);
         Ok(bytes)
     }
 
-    pub fn open(&self, id: Uuid, bytes: &[u8]) -> Result<Record> {
+    fn decrypt(&self, aad: &[u8], bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         let (nonce, msg) = bytes.split_at_checked(12).ok_or("truncated")?;
         let data = Zeroizing::new(
             self.cipher()
-                .decrypt(
-                    Nonce::from_slice(nonce),
-                    Payload {
-                        msg,
-                        aad: id.as_bytes(),
-                    },
-                )
+                .decrypt(Nonce::from_slice(nonce), Payload { msg, aad })
                 .map_err(|_| "decryption")?,
         );
+        Ok(data)
+    }
+
+    // Domain separation from the 16-byte UUID used by regular records.
+    pub fn seal_state(&self, slot: &str, json: &str) -> Result<Vec<u8>> {
+        self.encrypt(
+            format!("dementia/sync/v1/{slot}").as_bytes(),
+            json.as_bytes(),
+        )
+    }
+
+    pub fn open_state(&self, slot: &str, bytes: &[u8]) -> Result<String> {
+        let data = self.decrypt(format!("dementia/sync/v1/{slot}").as_bytes(), bytes)?;
+        String::from_utf8(data.to_vec()).map_err(|_| "invalid-state")
+    }
+
+    pub fn open(&self, id: Uuid, bytes: &[u8]) -> Result<Record> {
+        let data = self.decrypt(id.as_bytes(), bytes)?;
         let record: Record = serde_json::from_slice(&data).map_err(|_| "invalid-record")?;
         record.validate()?;
         if record.id != id {
@@ -149,6 +160,20 @@ impl Vault {
         Self::from_key(key).map_err(JsError::new)
     }
 
+    #[wasm_bindgen(js_name = sealState)]
+    pub fn seal_state_json(&self, slot: &str, json: &str) -> std::result::Result<Vec<u8>, JsError> {
+        self.seal_state(slot, json).map_err(JsError::new)
+    }
+
+    #[wasm_bindgen(js_name = openState)]
+    pub fn open_state_json(
+        &self,
+        slot: &str,
+        bytes: &[u8],
+    ) -> std::result::Result<String, JsError> {
+        self.open_state(slot, bytes).map_err(JsError::new)
+    }
+
     #[wasm_bindgen(js_name = seal)]
     pub fn seal_json(&self, json: &str) -> std::result::Result<Vec<u8>, JsError> {
         let record = serde_json::from_str(json)?;
@@ -162,4 +187,13 @@ impl Vault {
             .map_err(JsError::new)?;
         Ok(serde_json::to_string(&record)?)
     }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(js_name = mergeRecords)]
+pub fn merge_records(json: &str) -> std::result::Result<String, JsError> {
+    let [base, local, remote]: [Record; 3] = serde_json::from_str(json)?;
+    Ok(serde_json::to_string(&merge::merge(
+        &base, &local, &remote,
+    ))?)
 }

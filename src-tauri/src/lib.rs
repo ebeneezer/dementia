@@ -65,12 +65,57 @@ fn save_record(state: State<'_, Local>, record: Record) -> Result<()> {
         .save(&record)
 }
 
+#[tauri::command(async)]
+fn read_state(state: State<'_, Local>, slot: String) -> Result<Option<String>> {
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .read_state(&slot)
+}
+
+#[tauri::command(async)]
+fn write_state(state: State<'_, Local>, slot: String, json: String) -> Result<()> {
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .write_state(&slot, &json)
+}
+
+#[tauri::command(async)]
+fn merge_records(base: Record, local: Record, remote: Record) -> Option<Record> {
+    dementia_core::merge::merge(&base, &local, &remote)
+}
+
+#[tauri::command(async)]
+fn seal_remote(key: Vec<u8>, record: Record) -> Result<tauri::ipc::Response> {
+    let vault = Vault::from_key(&Zeroizing::new(key))?;
+    vault.seal(&record).map(tauri::ipc::Response::new)
+}
+
+#[tauri::command(async)]
+fn open_remote(key: Vec<u8>, id: String, bytes: Vec<u8>) -> Result<Record> {
+    let vault = Vault::from_key(&Zeroizing::new(key))?;
+    vault.open(id.parse().map_err(|_| "invalid-id")?, &bytes)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_secure_storage::init())
         .manage(Local::default())
-        .invoke_handler(tauri::generate_handler![load_records, save_record])
+        .invoke_handler(tauri::generate_handler![
+            load_records,
+            save_record,
+            read_state,
+            write_state,
+            merge_records,
+            seal_remote,
+            open_remote
+        ])
         .run(tauri::generate_context!())
         .expect("Dementia konnte nicht gestartet werden");
 }

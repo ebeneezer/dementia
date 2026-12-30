@@ -1,0 +1,204 @@
+import { duplicate, hierarchy, upgrade, type Entry } from './model'
+import { type RemoteRecord, type RgwStore } from './rgw'
+import { Writer } from './storage'
+
+interface Receipt {
+  base: Entry
+  etag: string
+  revision: number | null
+}
+interface Checkpoint {
+  account: string
+  confirmed?: Receipt
+  applying?: { target: Entry; receipt: Receipt }
+}
+export interface Conflict {
+  local: Entry
+  remote: Entry
+  etag: string
+}
+function parentOf(entry: Entry) {
+  if (entry.kind === 'directory') return entry.parent
+  if (entry.kind === 'document') return entry.folder
+  return null
+}
+
+function parentsFirst(pending: Map<string, Entry>) {
+  const visited = new Set<string>()
+  const batch: Entry[] = []
+  function visit(entry: Entry) {
+    if (visited.has(entry.id)) return
+    visited.add(entry.id)
+    const parent = parentOf(entry)
+    const folder = parent && pending.get(parent)
+    if (folder) visit(folder)
+    batch.push(entry)
+  }
+  pending.forEach(visit)
+  // Tombstones follow child moves. A parent purge may have to wait for
+  // a child tombstone from the same non-transactional listing.
+  return batch.sort((a,b) => Number(a.kind === 'deleted') - Number(b.kind === 'deleted'))
+}
+
+function canonical(entry: Entry) {
+  return JSON.stringify({...entry,revision:0,modified:0}, (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(k => [k,value[k]])) : value)
+}
+function equal(a: Entry, b: Entry) {
+  return canonical(a) === canonical(b)
+}
+
+// One writer per profile. Receipts and the common ancestor are encrypted
+// under the device's local key, independently of gateway credentials.
+export class Replica {
+  private receipts = new Map<string,Receipt>()
+  readonly conflicts = new Map<string,Conflict>()
+  readonly blocked = new Set<string>()
+  constructor(readonly writer: Writer, private account: string, private placeholder?: string) {}
+
+  async load() {
+    for (const [id,entry] of this.writer.saved) {
+      const json = await this.writer.store.readState(id)
+      if (!json) continue
+      const {account,confirmed,applying}: Checkpoint = JSON.parse(json)
+      if (account !== this.account) continue
+      // A restart between the record replacement and its receipt must not
+      // apply a three-way merge twice or acknowledge an unwritten revision.
+      const receipt = applying && equal(entry,applying.target) ? applying.receipt : confirmed
+      if (receipt) this.receipts.set(id,receipt)
+    }
+  }
+
+  private skip(entry: Entry) {
+    return entry.id === this.placeholder && !this.receipts.has(entry.id) && (entry.kind === 'deleted' ||
+      (entry.kind === 'directory' && entry.revision === 1 &&
+        !Array.from(this.writer.saved.values()).some(child => parentOf(child) === entry.id)))
+  }
+
+  get pending() {
+    return new Map(Array.from(this.writer.saved).filter(([id,e]) =>
+      this.receipts.get(id)?.revision !== e.revision && !this.skip(e)))
+  }
+
+  private async confirm(id:string, confirmed:Receipt) {
+    await this.writer.store.writeState(id, JSON.stringify({account:this.account,confirmed}))
+    this.receipts.set(id,confirmed)
+    this.conflicts.delete(id)
+  }
+
+  private valid(next: Entry) {
+    const records = this.writer.saved
+    const parent = parentOf(next)
+    if (parent && records.get(parent)?.kind !== 'directory') return false
+    const current = records.get(next.id)
+    if (current && current.kind !== 'deleted' && next.kind !== 'deleted' && current.kind !== next.kind) return false
+    if (next.kind === 'document') return true
+    const all = [...records.values()].filter(e => e.id !== next.id)
+    if (next.kind === 'deleted' && all.some(e => parentOf(e) === next.id)) return false
+    try {
+      return hierarchy([...all,next].filter(e => e.kind === 'directory')).live.length > 0
+    } catch { return false }
+  }
+
+  private async apply(local: Entry | undefined, target: Entry, base: Entry, etag: string) {
+    const {id} = base
+    if (!this.valid(target)) { this.blocked.add(id); return }
+    const clean = equal(target,base)
+    if (local && equal(local,target)) {
+      await this.confirm(id,{base,etag,revision:clean ? local.revision : null})
+      return
+    }
+    const receipt = {base,etag,revision:clean ? (local?.revision ?? 0) + 1 : null}
+    const journal: Checkpoint = {
+      account:this.account,confirmed:this.receipts.get(id),applying:{target,receipt},
+    }
+    await this.writer.store.writeState(id,JSON.stringify(journal))
+    const saved = await this.writer.receive(local,target)
+    if (!saved) { this.blocked.add(id); return }
+    receipt.revision = clean ? saved.revision : null
+    await this.confirm(id,receipt)
+  }
+
+  private async reconcile({entry,etag}: RemoteRecord) {
+    const remote = upgrade(entry)
+    const {id} = remote
+    const local = this.writer.saved.get(id)
+    const receipt = this.receipts.get(id)
+    if (!local || local.revision === receipt?.revision || equal(local,remote)) {
+      await this.apply(local,remote,remote,etag)
+      return
+    }
+    const combined = receipt && await this.writer.store.merge(receipt.base,local,remote)
+    if (!combined) {
+      this.conflicts.set(id,{local,remote,etag})
+      return
+    }
+    await this.apply(local,combined,remote,etag)
+  }
+
+  // Explicit choices are tied to both versions shown. A later remote edit
+  // must still pass If-Match, even when choosing the local version.
+  async resolve(conflict: Conflict, choice: 'local' | 'remote' | 'both') {
+    const {local,remote,etag} = conflict
+    if (this.writer.saved.get(local.id) !== local || this.conflicts.get(local.id)?.etag !== etag ||
+        this.writer.dirty) throw new Error('conflict-changed')
+    if (choice === 'both') {
+      if (local.kind !== 'document' || remote.kind !== 'document' || !this.valid(remote)) throw new Error('conflict-changed')
+      // The independent copy must be durable before accepting the other version.
+      const copy = {...duplicate(local),pinned:local.pinned,trashed:local.trashed}
+      if (!await this.writer.receive(undefined,copy)) throw new Error('conflict-changed')
+    }
+    await this.apply(local,choice === 'local' ? local : remote,remote,etag)
+    if (this.conflicts.has(local.id)) throw new Error('conflict-changed')
+  }
+
+  async round(remote: RgwStore, index?: Map<string,string>, candidates = this.pending) {
+    this.blocked.clear()
+    if (index) {
+      const downloads = new Map<string,Entry>()
+      for (const [id,etag] of index) {
+        if (this.receipts.get(id)?.etag === etag) {
+          this.conflicts.delete(id)
+          continue
+        }
+        const conflict = this.conflicts.get(id)
+        if (conflict?.etag === etag && conflict.local === this.writer.saved.get(id)) continue
+        const result = await remote.read(id)
+        downloads.set(id,upgrade(result.entry))
+        index.set(id,result.etag)
+      }
+      for (const item of parentsFirst(downloads)) {
+        await this.reconcile({entry:item,etag:index.get(item.id)!})
+      }
+      // A missing object is never a tombstone. Do not silently repopulate
+      // a lost bucket from an incomplete device.
+      for (const id of this.receipts.keys()) {
+        if (!index.has(id)) this.blocked.add(id)
+      }
+      if (this.placeholder) {
+        const first = this.writer.saved.get(this.placeholder)
+        if (first?.kind === 'directory' && this.skip(first) &&
+            Array.from(this.writer.saved.values()).some(e => e.id!==first.id && e.kind==='directory' && !e.parent && !e.trashed)) {
+          await this.writer.receive(first,{id:first.id,version:2,kind:'deleted',revision:1,modified:Date.now()})
+        }
+      }
+    }
+    const pending = this.pending
+    for (const entry of parentsFirst(pending)) {
+      const {id} = entry
+      if (candidates.get(id) !== entry || this.writer.saved.get(id) !== entry || this.conflicts.has(id) || this.blocked.has(id)) continue
+      const parent = parentOf(entry)
+      if (parent && (pending.has(parent) || this.blocked.has(parent) || this.conflicts.has(parent))) continue
+      if (entry.kind === 'deleted' && [...this.receipts.values()].some(r => parentOf(r.base) === id)) continue
+      const base = this.receipts.get(id)
+      const result = await remote.write(entry,base?.etag ?? null)
+      if (result.status === 'conflict') {
+        await this.reconcile(result.remote)
+        continue
+      }
+      await this.confirm(id,{base:entry,etag:result.etag,revision:entry.revision})
+      pending.delete(id)
+    }
+  }
+}

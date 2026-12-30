@@ -1,6 +1,6 @@
 import { openDB, unwrap, type DBSchema, type IDBPDatabase } from 'idb'
 import { v4 as uuid } from 'uuid'
-import init, { Vault } from './wasm/dementia_core'
+import init, { Vault, mergeRecords } from './wasm/dementia_core'
 import { upgrade, type Entry } from './model'
 
 interface KeyEnvelope {
@@ -10,6 +10,7 @@ interface KeyEnvelope {
 
 interface Records extends DBSchema {
   keys: { key: string; value: KeyEnvelope }
+  sync: { key: string; value: Uint8Array }
   records: {
     key: string
     value: { slot: string; id: string; bytes: Uint8Array }
@@ -21,7 +22,7 @@ async function browserKey(db: IDBPDatabase<Records>): Promise<Vault> {
   const subtle = crypto.subtle
   let envelope = await db.get('keys', 'local')
   if (!envelope) {
-    if (await db.count('records')) throw new Error('missing-key')
+    if (await db.count('records') || await db.count('sync')) throw new Error('missing-key')
     const wrappingKey = await subtle.generateKey({ name: 'AES-KW', length: 256 }, false, ['wrapKey', 'unwrapKey'])
     const key = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt'])
     const wrapped = await subtle.wrapKey('raw', key, wrappingKey, 'AES-KW')
@@ -42,13 +43,47 @@ async function browserKey(db: IDBPDatabase<Records>): Promise<Vault> {
 
 export async function openBrowserStore() {
   await init()
-  const db = await openDB<Records>('dementia', 1, {
-    upgrade(database) {
+  const db = await openDB<Records>('dementia', 2, {
+    upgrade(database, version) {
+      database.createObjectStore('sync')
+      if (version) return
       const records = database.createObjectStore('records', { keyPath: 'slot' })
       records.createIndex('byId', 'id', { unique: true })
       database.createObjectStore('keys')
     },
   })
+  // Local-only tabs may coexist. A synchronizing tab owns its profile for
+  // the lifetime of the page, including its decrypted data and logout.
+  const connected = !!(await db.getKey('sync','account'))
+  if (connected && !navigator.locks) throw new Error('profile-lock')
+  if (navigator.locks) {
+    await new Promise<void>((ready, reject) => {
+      void navigator.locks.request('dementia-profile', {
+        mode:connected ? 'exclusive' : 'shared', ifAvailable:true,
+      }, lock => {
+        if (!lock) return reject(new Error('profile-in-use'))
+        ready()
+        return new Promise<void>(release => {
+          window.addEventListener('pagehide', () => {
+            document.documentElement.hidden = true
+            db.close()
+            release()
+          }, {once:true})
+          window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
+        })
+      }).catch(reject)
+    })
+  }
+  async function alone() {
+    if (!navigator.locks) throw new Error('profile-lock')
+    const locks = await navigator.locks.query()
+    if (locks.held?.filter(l => l.name === 'dementia-profile').length !== 1) throw new Error('profile-in-use')
+    // A tab that closed before setup could have committed changes after our
+    // snapshot. Never activate or clear the profile from a stale library.
+    const expected = new Set(slots.values())
+    const keys = await db.getAllKeys('records')
+    if (expected.size !== keys.length || keys.some(k => !expected.has(k))) throw new Error('profile-in-use')
+  }
   const vault = await browserKey(db)
   const decode = ({id, bytes}: Records['records']['value']): Entry => upgrade(JSON.parse(vault.open(id, bytes)))
   const rows = await db.getAll('records')
@@ -59,6 +94,36 @@ export async function openBrowserStore() {
   return {
     entries,
     orderedTransactions: true,
+    alone,
+    async readState(slot: string) {
+      const bytes = await db.get('sync',slot)
+      return bytes ? vault.openState(slot,bytes) : null
+    },
+    async writeState(slot: string, json: string) {
+      const bytes = vault.sealState(slot,json)
+      const save = async () => {
+        if (slot === 'account') await alone()
+        const tx = db.transaction('sync','readwrite',{durability:'strict'})
+        await tx.store.put(bytes,slot)
+        await tx.done
+      }
+      if (slot === 'account') await navigator.locks.request('dementia-open',save)
+      else await save()
+    },
+    async merge(base: Entry, local: Entry, remote: Entry): Promise<Entry | null> {
+      return JSON.parse(mergeRecords(JSON.stringify([base,local,remote])))
+    },
+    async logout() {
+      await navigator.locks.request('dementia-open', async () => {
+        await alone()
+        const tx = db.transaction(['records','keys','sync'],'readwrite',{durability:'strict'})
+        await Promise.all([tx.objectStore('records').clear(),tx.objectStore('keys').clear(),
+          tx.objectStore('sync').clear(),tx.done])
+        vault.free()
+        try { localStorage.removeItem('dateGrouping') } catch { /* Optional display preference. */ }
+        db.close()
+      })
+    },
     save(entry: Entry) {
       const bytes = vault.seal(JSON.stringify(entry))
       const previous = queued.get(entry.id) ?? slots.get(entry.id)
