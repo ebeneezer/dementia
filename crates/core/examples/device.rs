@@ -10,6 +10,19 @@ use std::io::{self, BufRead};
 enum Command {
     LocalOnly,
     LoadRecords,
+    ReadPart {
+        id: uuid::Uuid,
+        part: u32,
+    },
+    WritePart {
+        id: uuid::Uuid,
+        part: u32,
+        data: Vec<u8>,
+    },
+    RestoreCollection {
+        empty: uuid::Uuid,
+        entries: Vec<Record>,
+    },
     SaveRecord {
         record: Record,
     },
@@ -41,6 +54,9 @@ fn run(store: &Store, command: Command) -> Result<Value> {
     Ok(match command {
         LocalOnly => json!(false),
         LoadRecords => json!(store.all()?),
+        ReadPart { id, part } => json!(store.read_part(id, part)?),
+        WritePart { id, part, data } => json!(store.write_part(id, part, &data)?),
+        RestoreCollection { empty, entries } => json!(store.restore(empty, &entries)?),
         SaveRecord { record } => json!(store.save(&record)?),
         ReadState { slot } => json!(store.read_state(&slot)?),
         WriteState { slot, json } => json!(store.write_state(&slot, &json)?),

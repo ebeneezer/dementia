@@ -46,6 +46,17 @@ pub enum TextSize {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Attachment {
+    pub id: Uuid,
+    pub name: String,
+    pub mime: String,
+    pub size: u64,
+    pub key: String,
+    pub small: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Run {
     pub text: String,
     pub marks: Vec<Mark>,
@@ -55,6 +66,8 @@ pub struct Run {
     pub font: Option<Font>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<TextSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<Attachment>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -100,7 +113,7 @@ pub enum Block {
     },
 }
 
-fn validate_paragraph(p: &Paragraph, ids: &mut HashSet<Uuid>) -> Result<()> {
+fn validate_paragraph(p: &Paragraph, ids: &mut HashSet<Uuid>, version: u32) -> Result<()> {
     if p.id.is_nil()
         || !ids.insert(p.id)
         || p.indent > 8
@@ -110,6 +123,26 @@ fn validate_paragraph(p: &Paragraph, ids: &mut HashSet<Uuid>) -> Result<()> {
         return Err("invalid-paragraph");
     }
     for run in &p.runs {
+        if let Some(file) = &run.file {
+            if version != 3
+                || file.id.is_nil()
+                || file.name.trim().is_empty()
+                || file.name.len() > 1024
+                || file.name.contains(['/', '\\', '\0'])
+                || file.mime.len() > 255
+                || !file.mime.bytes().all(|b| b.is_ascii_graphic())
+                || file.size > 1 << 40
+                || file.key.len() != 64
+                || !file.key.bytes().all(|b| b.is_ascii_hexdigit())
+                || run.text != "\u{fffc}"
+                || !run.marks.is_empty()
+                || run.font.is_some()
+                || run.size.is_some()
+                || run.color.is_some()
+            {
+                return Err("invalid-attachment");
+            }
+        }
         if run.text.is_empty()
             || run.marks.len() > 5
             || run.marks.iter().collect::<HashSet<_>>().len() != run.marks.len()
@@ -131,14 +164,14 @@ fn validate_paragraph(p: &Paragraph, ids: &mut HashSet<Uuid>) -> Result<()> {
     Ok(())
 }
 
-pub fn validate(blocks: &[Block]) -> Result<()> {
+pub fn validate(blocks: &[Block], version: u32) -> Result<()> {
     if blocks.is_empty() {
         return Err("empty-document");
     }
     let mut ids = HashSet::new();
     for block in blocks {
         match block {
-            Block::Paragraph(p) => validate_paragraph(p, &mut ids)?,
+            Block::Paragraph(p) => validate_paragraph(p, &mut ids, version)?,
             Block::Table { id, rows } => {
                 let width = rows.first().map_or(0, Vec::len);
                 if id.is_nil() || !ids.insert(*id) || width == 0 {
@@ -153,7 +186,7 @@ pub fn validate(blocks: &[Block]) -> Result<()> {
                             return Err("invalid-cell");
                         }
                         for p in cell {
-                            validate_paragraph(p, &mut ids)?;
+                            validate_paragraph(p, &mut ids, version)?;
                         }
                     }
                 }

@@ -45,6 +45,11 @@ export async function readRecords(remote: RgwStore, ids: string[], progress?: (d
 
 const root = 'dementia/v1/'
 const prefix = root + 'records/'
+const media = root + 'media/'
+function partPath(id:string,part:number) {
+  if(!isUuid(id) || !Number.isSafeInteger(part) || part<0 || part>=1048576) throw Error('invalid-part')
+  return '/'+media+id+'/'+part
+}
 const manifest = root + 'access'
 const tag = (s: string | null) => {
   if (!s || !/^"[a-f0-9]{32}(-[0-9]+)?"$/i.test(s)) throw new Error('rgw-etag')
@@ -119,7 +124,7 @@ export class Gateway {
 
   // LIST is paginated, and is not a transaction. A later GET supplies its
   // own ETag. Never interpret a missing listing entry as a deletion.
-  async *list(pageSize = 1000, includeAccess = false): AsyncGenerator<Revision> {
+  async *list(pageSize = 1000, includeAccess = false, onPart?:(key:string,size?:number)=>void): AsyncGenerator<Revision> {
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 1000) throw new Error('rgw-page')
     const query = new URLSearchParams({'list-type': '2', prefix:includeAccess ? root : prefix, 'max-keys': String(pageSize)})
     const tokens = new Set<string>()
@@ -139,6 +144,10 @@ export class Gateway {
         }
         if (includeAccess && key === manifest) {
           yield {id:'account', size, etag:tag(item.querySelector('ETag')?.textContent ?? null)}
+          continue
+        }
+        if (includeAccess && key.startsWith(media)) {
+          onPart?.(key.slice(media.length),size)
           continue
         }
         if (!key.startsWith(prefix)) continue
@@ -164,6 +173,17 @@ export class Gateway {
     else headers.set('If-Match', tag(base))
     const result = await this.request(path, {method: 'PUT', headers, body: bytes})
     return result
+  }
+
+  async createPart(id:string,part:number,bytes:Uint8Array<ArrayBuffer>) {
+    const result=await this.put(partPath(id,part),bytes,null)
+    if(result.ok) tag(result.headers.get('etag'))
+    return result.ok
+  }
+  async getPart(id:string,part:number,length:number) {
+    const result=await this.request(partPath(id,part))
+    if(result.headers.has('content-length') && Number(result.headers.get('content-length'))!==length) throw Error('invalid-part')
+    return new Uint8Array(await result.arrayBuffer())
   }
 
   async access() {

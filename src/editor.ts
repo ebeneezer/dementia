@@ -1,3 +1,5 @@
+import {t} from './language'
+import {fileNode,type FileActions} from './Attachments'
 import { Editor, Mark, Node, InputRule, isMacOS, isiOS } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Text from '@tiptap/extension-text'
@@ -79,11 +81,11 @@ function widget(pos: number, node: PMNode, fold: boolean) {
     button.type = 'button'
     if (fold) {
       button.setAttribute('aria-expanded', String(!folded))
-      button.setAttribute('aria-label', folded ? 'Abschnitt ausklappen' : 'Abschnitt einklappen')
+      button.setAttribute('aria-label', folded ? t('Abschnitt ausklappen') : t('Abschnitt einklappen'))
     } else {
       button.setAttribute('role', 'checkbox')
       button.setAttribute('aria-checked', String(checked))
-      button.setAttribute('aria-label', node.textContent || 'Eintrag')
+      button.setAttribute('aria-label', node.textContent || t('Eintrag'))
     }
     button.onmousedown = e => e.preventDefault()
     button.onclick = () => {
@@ -137,7 +139,7 @@ function decorations(doc: PMNode, query: string) {
     if (kind === 'number') marks.push(Decoration.node(pos, pos + node.nodeSize, {'data-number': String(numbers[indent])}))
     if (kind === 'task') marks.push(widget(pos, node, false))
     if (query) {
-      const text = node.textContent.toLocaleLowerCase()
+      const text = node.textBetween(0,node.content.size,'','\ufffc').toLocaleLowerCase()
       for (let i = text.indexOf(query); i !== -1; i = text.indexOf(query, i + query.length)) {
         marks.push(Decoration.inline(pos + 1 + i, pos + 1 + i + query.length, {class: 'match'}))
       }
@@ -175,7 +177,7 @@ export function toggleList(editor: Editor, kind: List) {
 }
 
 const Paragraph = Node.create({
-  name: 'paragraph', group: 'block', content: 'text*',
+  name: 'paragraph', group: 'block', content: 'inline*',
   addAttributes() {
     return {
       kind: {default: 'text', rendered: false, parseHTML: el =>
@@ -273,11 +275,11 @@ export const tools = (editor: Editor) => ({
   table: editor.isActive('table'),
 })
 
-export function createEditor(element: HTMLElement, note: Note, update: (blocks: Block[]) => void) {
+export function createEditor(element: HTMLElement, note: Note, update: (blocks: Block[]) => void, actions:FileActions) {
   return new Editor({
     element,
     extensions: [
-      Document, Paragraph, Text, UndoRedo, TrailingNode, Bold, Italic, Underline, Strike,
+      Document, Paragraph, Text, fileNode(actions), UndoRedo, TrailingNode, Bold, Italic, Underline, Strike,
       Highlight.configure({multicolor:true, HTMLAttributes: {style:'background-color:' + colors.yellow}}),
       textMark('textColor','color',textColors), textMark('textFont','font',fonts), textMark('textSize','size',sizes),
       Table.configure({renderWrapper:true, cellMinWidth:92}), TableRow,
@@ -300,7 +302,7 @@ export function createEditor(element: HTMLElement, note: Note, update: (blocks: 
         }
         return template.innerHTML
       },
-      attributes: {role:'textbox', 'aria-label':'Notiz', 'aria-multiline':'true', spellcheck:'true'},
+      attributes: {role:'textbox', 'aria-label':t('Notiz'), 'aria-multiline':'true', spellcheck:'true'},
     },
     onUpdate({editor}) { update(readBlocks(editor.state.doc)) },
   })
@@ -324,8 +326,8 @@ export function receiveBlocks(editor: Editor, blocks: Block[], page: HTMLElement
       let found: number | undefined
       tr.doc.descendants((node, at) => {
         if (node.type.name !== 'paragraph' || node.attrs.id !== prior.parent.attrs.id) return
-        const before = prior.parent.textContent
-        const after = node.textContent
+        const before = prior.parent.textBetween(0,prior.parent.content.size,'','\ufffc')
+        const after = node.textBetween(0,node.content.size,'','\ufffc')
         let prefix = 0, suffix = 0
         while (prefix < Math.min(before.length,after.length) && before[prefix] === after[prefix]) prefix++
         while (suffix < Math.min(before.length,after.length)-prefix &&

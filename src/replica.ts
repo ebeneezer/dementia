@@ -1,4 +1,5 @@
-import { duplicate, hierarchy, upgrade, type Entry } from './model'
+import type {MediaQueue} from './media'
+import { duplicate, hierarchy, publishable, upgrade, type Entry } from './model'
 import { readRecords, type RemoteRecord, type RgwStore } from './rgw'
 import { Writer } from './storage'
 
@@ -55,7 +56,7 @@ export class Replica {
   private receipts = new Map<string,Receipt>()
   readonly conflicts = new Map<string,Conflict>()
   readonly blocked = new Set<string>()
-  constructor(readonly writer: Writer, private account: string, private placeholder?: string) {}
+  constructor(readonly writer: Writer, private account: string, private placeholder?: string,readonly media?:MediaQueue) {}
 
   async load() {
     for (const [id,entry] of this.writer.saved) {
@@ -66,7 +67,7 @@ export class Replica {
       // A restart between the record replacement and its receipt must not
       // apply a three-way merge twice or acknowledge an unwritten revision.
       const receipt = applying && equal(entry,applying.target) ? applying.receipt : confirmed
-      if (receipt) this.receipts.set(id,receipt)
+      if (receipt) { this.receipts.set(id,receipt); this.media?.observe(receipt.base) }
     }
   }
 
@@ -122,6 +123,7 @@ export class Replica {
 
   private async reconcile({entry,etag}: RemoteRecord) {
     const remote = upgrade(entry)
+    this.media?.observe(remote)
     const {id} = remote
     const local = this.writer.saved.get(id)
     const receipt = this.receipts.get(id)
@@ -198,12 +200,14 @@ export class Replica {
       if (parent && (pending.has(parent) || this.blocked.has(parent) || this.conflicts.has(parent))) continue
       if (entry.kind === 'deleted' && [...this.receipts.values()].some(r => parentOf(r.base) === id)) continue
       const base = this.receipts.get(id)
-      const result = await remote.write(entry,base?.etag ?? null)
+      const send=this.media ? publishable(entry,this.media.ready) : entry
+      if(send!==entry && base && equal(send,base.base)) continue
+      const result = await remote.write(send,base?.etag ?? null)
       if (result.status === 'conflict') {
         await this.reconcile(result.remote)
         continue
       }
-      await this.confirm(id,{base:entry,etag:result.etag,revision:entry.revision})
+      await this.confirm(id,{base:send,etag:result.etag,revision:send===entry ? entry.revision : null})
       pending.delete(id)
     }
   }

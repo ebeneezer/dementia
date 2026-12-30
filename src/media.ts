@@ -1,0 +1,119 @@
+import {v4 as uuid,validate} from 'uuid'
+import {attachments,type Attachment,type Entry} from './model'
+import type {Gateway} from './rgw'
+import type {Store} from './storage'
+
+export const blockSize=1_048_576
+export const parts=(file:Attachment)=>Math.max(1,Math.ceil(file.size/blockSize))
+export function partLength(file:Attachment,index:number) {
+  return Math.min(blockSize,file.size-index*blockSize)+28
+}
+export const safeName=(s:string)=>s.replace(/[\\/\u0000-\u001f\u007f]/g,'_').trim().slice(0,240).replace(/^\.{1,2}$/,'_') || 'Datei'
+export function fileMap(entries:Iterable<Entry>) {
+  const files=new Map<string,Attachment>()
+  for(const entry of entries) for(const f of attachments(entry)) {
+    const prior=files.get(f.id)
+    if(!validate(f.id) || !/^[0-9a-f]{64}$/.test(f.key) || !Number.isSafeInteger(f.size) ||
+      f.size<0 || f.size>2**40 || (prior && (prior.key!==f.key || prior.size!==f.size))) throw Error('invalid-attachment')
+    files.set(f.id,f)
+  }
+  return files
+}
+
+function keyOf(file:Attachment) {
+  return crypto.subtle.importKey('raw',Uint8Array.from(file.key.match(/../g)!,x=>parseInt(x,16)),
+    'AES-GCM',false,['encrypt','decrypt'])
+}
+const aad=(f:Attachment,i:number)=>new TextEncoder().encode('dementia/media/1/'+f.id+'/'+f.size+'/'+i)
+export async function decryptPart(f:Attachment,i:number,bytes:Uint8Array<ArrayBuffer>) {
+  if(bytes.length!==partLength(f,i)) throw Error('invalid-part')
+  const key=await keyOf(f)
+  return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:aad(f,i)},key,bytes.subarray(12))
+}
+
+// Only the encrypted note contains the file key, metadata and display preference.
+// An insertion is committed to the editor only after the last durable chunk.
+export async function ingest(store:Store,source:File):Promise<Attachment> {
+  if(source.size>2**40) throw Error('file-size')
+  const key=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
+  const file={id:uuid(),key,name:safeName(source.name),size:source.size,small:false,
+    mime:source.type.split(';')[0].replace(/[^\x21-\x7e]/g,'').slice(0,255) || 'application/octet-stream'}
+  const secret=await keyOf(file)
+  for(let i=0;i<parts(file);i++) {
+    const raw=await source.slice(i*blockSize,(i+1)*blockSize).arrayBuffer()
+    const bytes=new Uint8Array(partLength(file,i))
+    if(raw.byteLength+28!==bytes.length) throw Error('truncated')
+    const iv=crypto.getRandomValues(bytes.subarray(0,12))
+    bytes.set(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(file,i)},secret,raw)),12)
+    await store.writePart(file.id,i,bytes)
+  }
+  return file
+}
+
+export async function original(store:Store,f:Attachment) {
+  const chunks:ArrayBuffer[]=[]
+  for(let i=0;i<parts(f);i++) {
+    const bytes=await store.readPart(f.id,i)
+    if(!bytes) throw Error('missing-part')
+    chunks.push(await decryptPart(f,i,bytes))
+  }
+  return new File(chunks,f.name,{type:f.mime})
+}
+
+// Transfers run outside the foreground text round. The note itself is the
+// durable queue. On restart compare already uploaded parts, then resume.
+export class MediaQueue {
+  private verified=new Set<string>()
+  private remote=new Set<string>()
+  private pending=new Map<string,Attachment>()
+  private running?:Promise<void>
+  private retry=new Map<string,number>()
+  private progress=new Map<string,number>()
+  private stopped=false
+  constructor(private store:Store,private gateway:Gateway,private changed:()=>void) {}
+  get busy() {return !!this.pending.size}
+  get failed() {return !!this.retry.size}
+  ready=(f:Attachment)=>this.verified.has(f.id) || this.remote.has(f.id)
+  observe(entry:Entry) {
+    for(const f of attachments(entry)) this.remote.add(f.id)
+  }
+  update(entries:Iterable<Entry>,uploaded:Set<string>) {
+    if(this.stopped) return
+    const needed=fileMap(entries)
+    for(const id of this.verified) needed.delete(id)
+    this.pending=needed
+    for(const id of this.retry.keys()) if(!needed.has(id)) this.retry.delete(id)
+    for(const id of this.progress.keys()) if(!needed.has(id)) this.progress.delete(id)
+    if(this.running) return
+    const file=Array.from(needed.values()).find(f=>(this.retry.get(f.id) ?? 0)<=Date.now())
+    if(!file) return
+    this.running=this.transfer(file,uploaded).then(()=>{
+      if(this.stopped || !this.pending.has(file.id)) return
+      this.verified.add(file.id)
+      this.pending.delete(file.id)
+      this.retry.delete(file.id)
+      this.progress.delete(file.id)
+      window.dispatchEvent(new CustomEvent('media-ready',{detail:file.id}))
+    },()=>{
+      if(this.pending.has(file.id)) this.retry.set(file.id,Date.now()+2500)
+    }).finally(()=>{this.running=undefined; if(!this.stopped) this.changed()})
+  }
+  private async transfer(file:Attachment,uploaded:Set<string>) {
+    const id=file.id
+    for(let i=this.progress.get(id) ?? 0;i<parts(file);i++) {
+      if(this.stopped || !this.pending.has(id)) return
+      this.progress.set(id,i)
+      const local=await this.store.readPart(id,i)
+      if(local) await decryptPart(file,i,local)
+      const listed=uploaded.has(id+'/'+i)
+      if(local && listed && this.remote.has(id)) continue
+      if(local && !listed && await this.gateway.createPart(id,i,local)) continue
+      const bytes=await this.gateway.getPart(id,i,partLength(file,i))
+      await decryptPart(file,i,bytes)
+      if(!local) await this.store.writePart(id,i,bytes)
+      else if(!local.every((b,j)=>bytes[j]===b)) throw Error('part-conflict')
+    }
+  }
+  async pause() {this.stopped=true;await this.running}
+  resume() {this.stopped=false}
+}

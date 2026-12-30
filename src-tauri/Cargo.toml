@@ -1,6 +1,6 @@
 [package]
 name = "dementia"
-version = "0.2.6"
+version = "0.3.0"
 edition = "2021"
 publish = false
 
@@ -18,3 +18,8 @@ dementia-core = { path = "../crates/core" }
 base64 = "0.22"
 getrandom = "0.2"
 zeroize = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+tempfile = "3"
+rfd = { version = "0.15", default-features = false }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSLocale", "NSString", "NSEnumerator"] }

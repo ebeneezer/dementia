@@ -67,6 +67,7 @@ fn runs(base: &[Run], a: &[Run], b: &[Run]) -> Option<Vec<Run>> {
         .zip(b)
         .map(|((old, left), right)| {
             Some(Run {
+                file: choose(&old.file, &left.file, &right.file)?,
                 text: text(&old.text, &left.text, &right.text)?,
                 marks: choose(&old.marks, &left.marks, &right.marks)?,
                 color: choose(&old.color, &left.color, &right.color)?,
@@ -208,7 +209,7 @@ fn blocks(base: &[Block], a: &[Block], b: &[Block]) -> Option<Vec<Block>> {
 /// None is an explicit conflict. The caller must retain both copies.
 pub fn merge(base: &Record, a: &Record, b: &Record) -> Option<Record> {
     for entry in [base, a, b] {
-        if entry.id != base.id || entry.version != 2 {
+        if entry.id != base.id || !matches!(entry.version, 2 | 3) {
             return None;
         }
         entry.validate().ok()?;
@@ -267,6 +268,11 @@ pub fn merge(base: &Record, a: &Record, b: &Record) -> Option<Record> {
         }
     };
     let merged = Record {
+        version: if matches!(content, Content::Document { .. }) {
+            a.version.max(b.version)
+        } else {
+            2
+        },
         content,
         modified: a.modified.max(b.modified),
         ..a.clone()

@@ -1,8 +1,13 @@
+import {t} from './language'
+import {base64} from './binary'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { hierarchy, newFolder, upgrade, type Stored, type Entry } from './model'
 
 export interface Store {
   localOnly?: boolean
+  readPart(id:string,part:number):Promise<Uint8Array<ArrayBuffer> | undefined>
+  writePart(id:string,part:number,bytes:Uint8Array<ArrayBuffer>):Promise<void>
+  restore(empty:string,entries:Entry[]):Promise<void>
   readState(slot: string): Promise<string | null>
   writeState(slot: string, json: string): Promise<void>
   merge(base: Entry, local: Entry, remote: Entry): Promise<Entry | null>
@@ -26,6 +31,12 @@ async function initialize(): Promise<Store> {
     ? {
       localOnly: await invoke<boolean>('local_only'),
       entries: (await invoke<Stored[]>('load_records')).map(upgrade),
+      async readPart(id,part) {
+        const bytes=new Uint8Array(await invoke<ArrayBuffer>('read_part',{id,part}))
+        return bytes.length ? bytes : undefined
+      },
+      writePart:(id,part,data)=>invoke('write_part',{id,part,data:base64(data)}),
+      restore:(empty,entries)=>invoke('restore_collection',{empty,entries}),
       save: record => invoke('save_record', { record }),
       readState: slot => invoke('read_state', {slot}),
       writeState: (slot, json) => invoke('write_state', {slot,json}),
@@ -34,7 +45,7 @@ async function initialize(): Promise<Store> {
     : await (await import('./browser')).openBrowserStore()
 
   if (!store.entries.some(e => e.kind === 'directory' && !e.parent && !e.trashed)) {
-    const folder = { ...newFolder('Notizen'), revision: 1 }
+    const folder = { ...newFolder(t('Notizen')), revision: 1 }
     await store.save(folder)
     store.entries.push(folder)
   }
@@ -120,8 +131,8 @@ export class Writer {
       this.active.delete(id)
       if (!this.store.orderedTransactions) this.revisions.set(id, revision - 1)
       this.error = String(error).includes('conflict')
-        ? 'Notiz in einem anderen Fenster geändert. Bitte kopieren Sie Ihre Änderungen vor dem Neuladen.'
-        : 'Änderungen nicht gesichert. Prüfen Sie den freien Speicherplatz.'
+        ? t('Notiz in einem anderen Fenster geändert. Bitte kopieren Sie Ihre Änderungen vor dem Neuladen.')
+        : t('Änderungen nicht gesichert. Prüfen Sie den freien Speicherplatz.')
       this.onChange()
       return
     }

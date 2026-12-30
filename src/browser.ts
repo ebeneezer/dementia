@@ -98,6 +98,34 @@ export async function openBrowserStore() {
     localOnly,
     orderedTransactions: true,
     alone,
+    // Media parts are already encrypted with a per-file key. Using the
+    // existing binary store also keeps logout atomic for all local data.
+    async readPart(id:string,part:number) {
+      const data=await db.get('sync','media/'+id+'/'+part)
+      return data?.slice()
+    },
+    async writePart(id:string,part:number,data:Uint8Array<ArrayBuffer>) {
+      const tx=db.transaction('sync','readwrite',{durability:'strict'})
+      const key='media/'+id+'/'+part
+      const prior=await tx.store.get(key)
+      if(prior && (prior.length!==data.length || !data.every((b,i)=>prior[i]===b))) throw Error('part-conflict')
+      if(!prior) await tx.store.add(data,key)
+      await tx.done
+    },
+    async restore(empty:string,entries:Entry[]) {
+      const next=entries.map(e=>({slot:uuid(),id:e.id,bytes:vault.seal(JSON.stringify(e))}))
+      await navigator.locks.request('dementia-open',async()=>{
+        await alone()
+        const tx=db.transaction(['records','sync'],'readwrite',{durability:'strict'})
+        const records=tx.objectStore('records'), sync=tx.objectStore('sync')
+        const account=await sync.get('account')
+        const keys=await records.getAllKeys()
+        if(keys.length!==1 || keys[0]!==slots.get(empty) ||
+          (account && !JSON.parse(vault.openState('account',account)).pending)) throw Error('not-empty')
+        localStorage.setItem('dementia.localOnly','1')
+        await Promise.all([records.clear(),sync.delete('account'),...next.map(row=>records.add(row)),tx.done])
+      })
+    },
     async readState(slot: string) {
       const bytes = await db.get('sync',slot)
       return bytes ? vault.openState(slot,bytes) : null

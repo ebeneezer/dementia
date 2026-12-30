@@ -1,3 +1,4 @@
+import {t} from './language'
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import type {Editor} from '@tiptap/core'
 import {CellSelection, moveTableColumn, moveTableRow, selectedRect, TableMap} from '@tiptap/pm/tables'
@@ -8,15 +9,15 @@ import {appleKeys, changeIndent, listKeys, setStyle, toggleList} from './editor'
 import {colors, fonts, sizes, textColors, type Color, type List as ListType, type Style, type TextColor} from './model'
 
 const styles: [Style | keyof typeof listKeys,string][] = [
-  ['title','Titel'], ['heading','Überschrift'], ['subheading','Unterüberschrift'],
-  ['text','Text'], ['mono','Festbreite'], ['bullet','Aufzählungsliste'],
-  ['dash','Spiegelstrichliste'], ['number','Nummerierte Liste'], ['quote','Zitat'],
+  ['title',t('Titel')], ['heading',t('Überschrift')], ['subheading',t('Unterüberschrift')],
+  ['text','Text'], ['mono',t('Festbreite')], ['bullet',t('Aufzählungsliste')],
+  ['dash',t('Spiegelstrichliste')], ['number',t('Nummerierte Liste')], ['quote',t('Zitat')],
 ]
 const lists: [ListType,string,ReactNode][] = [
-  ['bullet','Aufzählung',<List/>], ['dash','Strichliste',<ListMinus/>],
-  ['number','Nummerierung',<ListOrdered/>], ['task','Checkliste',<ListChecks/>],
+  ['bullet',t('Aufzählung'),<List/>], ['dash',t('Strichliste'),<ListMinus/>],
+  ['number',t('Nummerierung'),<ListOrdered/>], ['task',t('Checkliste'),<ListChecks/>],
 ]
-const names: Record<Color,string> = {yellow:'Gelb',green:'Grün',blue:'Blau',pink:'Rosa',purple:'Violett'}
+const names: Record<Color,string> = {yellow:t('Gelb'),green:t('Grün'),blue:t('Blau'),pink:t('Rosa'),purple:t('Violett')}
 const ink = (color?: TextColor) => color ? 'var(--text-' + color + ')' : 'var(--ink)'
 
 export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: boolean; close: (focus: boolean) => void}) {
@@ -38,7 +39,7 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
     }
     const outside = (e: PointerEvent) => {
       const el = e.target as HTMLElement
-      if (!panel.current?.contains(el) && !el.closest('[aria-label="Formatierung"]')) close(false)
+      if (!panel.current?.contains(el) && !el.closest('[aria-label="'+t('Formatierung')+'"]')) close(false)
     }
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.stopPropagation(); close(true) }
@@ -55,8 +56,8 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
       onClick={run}>{icon}</button>
   return <div ref={panel} className="formatPanel" role="group" aria-label="Format" onMouseDown={e => e.preventDefault()}>
     {mobile && <div className="panelHeading"><strong>Format</strong><span className="spacer"/>
-      {tool('Format schließen', <X/>, () => close(true))}</div>}
-    <div className="styleOptions" role="group" aria-label="Absatzstile">
+      {tool(t('Format schließen'), <X/>, () => close(true))}</div>}
+    <div className="styleOptions" role="group" aria-label={t('Absatzstile')}>
       {styles.map(([id,label]) => {
         const list = id === 'bullet' || id === 'dash' || id === 'number'
         const selected = list ? kind === id : style === id && kind === 'text'
@@ -66,30 +67,30 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
           if (!mobile) close(true)
         }}>
           {!mobile && selected && <Check/>}{label}
-          {!mobile && list && <kbd aria-hidden="true">{appleKeys ? '⇧⌘' : 'Strg+⇧+'}{listKeys[id]}</kbd>}
+          {!mobile && list && <kbd aria-hidden="true">{appleKeys ? '⇧⌘' : t('Strg+⇧+')}{listKeys[id]}</kbd>}
         </button>
       })}
     </div>
     <div className="formatRow">
-      {tool('Fett',<Bold/>,() => editor.commands.toggleBold(), editor.isActive('bold'))}
-      {tool('Kursiv',<Italic/>,() => editor.commands.toggleItalic(), editor.isActive('italic'))}
-      {tool('Unterstreichen',<Underline/>,() => editor.commands.toggleUnderline(), editor.isActive('underline'))}
-      {tool('Durchstreichen',<Strikethrough/>,() => editor.commands.toggleStrike(), editor.isActive('strike'))}
+      {tool(t('Fett'),<Bold/>,() => editor.commands.toggleBold(), editor.isActive('bold'))}
+      {tool(t('Kursiv'),<Italic/>,() => editor.commands.toggleItalic(), editor.isActive('italic'))}
+      {tool(t('Unterstreichen'),<Underline/>,() => editor.commands.toggleUnderline(), editor.isActive('underline'))}
+      {tool(t('Durchstreichen'),<Strikethrough/>,() => editor.commands.toggleStrike(), editor.isActive('strike'))}
       <span className="separator"/>
-      {tool('Schriftfarbe', <span className="inkButton" style={{borderColor:ink(foreground)}}>A</span>,
+      {tool(t('Schriftfarbe'), <span className="inkButton" style={{borderColor:ink(foreground)}}>A</span>,
         () => setPicker(picker === 'text' ? undefined : 'text'), picker === 'text')}
-      {tool('Textmarker',<Highlighter/>,() => editor.isActive('highlight') ? editor.commands.unsetHighlight()
+      {tool(t('Textmarker'),<Highlighter/>,() => editor.isActive('highlight') ? editor.commands.unsetHighlight()
         : editor.commands.setHighlight({color:colors[color]}), editor.isActive('highlight'))}
-      {tool('Markerfarbe', <span className="swatch" style={{background:selectedColor}}/>,
+      {tool(t('Markerfarbe'), <span className="swatch" style={{background:selectedColor}}/>,
         () => setPicker(picker === 'marker' ? undefined : 'marker'), picker === 'marker')}
     </div>
-    {picker === 'text' && <div className="inkPicker" role="group" aria-label="Schriftfarben">
+    {picker === 'text' && <div className="inkPicker" role="group" aria-label={t('Schriftfarben')}>
       <div className="panelHeading">
-        <strong>Schriftfarbe</strong><span className="spacer"/>
+        <strong>{t('Schriftfarbe')}</strong><span className="spacer"/>
         <button type="button" onClick={() => {
           editor.commands.unsetMark('textColor')
           setPicker(undefined)
-        }}><RotateCcw/>Automatisch</button>
+        }}><RotateCcw/>{t('Automatisch')}</button>
       </div>
       <div className="formatRow swatches">
         {(Object.keys(textColors) as TextColor[]).map(c => tool(textColors[c],
@@ -99,7 +100,7 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
           }, c === foreground))}
       </div>
     </div>}
-    {picker === 'marker' && <div className="formatRow swatches" role="group" aria-label="Markerfarben">
+    {picker === 'marker' && <div className="formatRow swatches" role="group" aria-label={t('Markerfarben')}>
       {(Object.keys(colors) as Color[]).map(c => tool(names[c],
         <span className="swatch" style={{background:colors[c]}}/>, () => {
           setColor(c); setPicker(undefined); editor.commands.setHighlight({color:colors[c]})
@@ -111,19 +112,19 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
         if (!mobile) close(true)
       }, kind === id))}
       <span className="separator"/>
-      {tool('Einzug verkleinern',<IndentDecrease/>, () => changeIndent(editor,-1), undefined, !indent)}
-      {tool('Einzug vergrößern',<IndentIncrease/>, () => changeIndent(editor,1), undefined, indent >= 8)}
-      {tool('Schrift',<Type/>, () => setPicker(picker === 'font' ? undefined : 'font'), picker === 'font')}
+      {tool(t('Einzug verkleinern'),<IndentDecrease/>, () => changeIndent(editor,-1), undefined, !indent)}
+      {tool(t('Einzug vergrößern'),<IndentIncrease/>, () => changeIndent(editor,1), undefined, indent >= 8)}
+      {tool(t('Schrift'),<Type/>, () => setPicker(picker === 'font' ? undefined : 'font'), picker === 'font')}
     </div>
     {picker === 'font' && <>
-      <div className="formatRow" role="group" aria-label="Schriftart">
-        {tool('Standardschrift','Standard',() => editor.commands.unsetMark('textFont'), !editor.isActive('textFont'))}
+      <div className="formatRow" role="group" aria-label={t('Schriftart')}>
+        {tool(t('Standardschrift'),t('Standard'),() => editor.commands.unsetMark('textFont'), !editor.isActive('textFont'))}
         {Object.entries(fonts).map(([font,label]) =>
           tool(label, <span data-text-font={font}>{label}</span>, () => editor.commands.setMark('textFont',{font}),
             editor.isActive('textFont',{font})))}
       </div>
-      <div className="formatRow" role="group" aria-label="Schriftgröße">
-        {Object.entries({small:sizes.small, normal:'Standardgröße', large:sizes.large, xlarge:sizes.xlarge}).map(([size,label]) =>
+      <div className="formatRow" role="group" aria-label={t('Schriftgröße')}>
+        {Object.entries({small:sizes.small, normal:t('Standardgröße'), large:sizes.large, xlarge:sizes.xlarge}).map(([size,label]) =>
           tool(label, <span data-text-size={size}>A</span>,
             () => size === 'normal' ? editor.commands.unsetMark('textSize') : editor.commands.setMark('textSize',{size}),
             size === 'normal' ? !editor.isActive('textSize') : editor.isActive('textSize',{size})))}
@@ -236,23 +237,23 @@ export function TableHandles({editor, mobile}: {editor: Editor; mobile:boolean})
     apply(() => fn({from:index,to:index+delta,select:false})(editor.state,editor.view.dispatch), index+delta)
   }
   return <div ref={controls} className="tableTools" onMouseDown={e => e.preventDefault()}>
-    <button className="handle rowHandle" aria-label="Zeilenoptionen" style={{top:pos.y,left:pos.left}}
+    <button className="handle rowHandle" aria-label={t('Zeilenoptionen')} style={{top:pos.y,left:pos.left}}
       aria-expanded={menu === 'row'} onClick={e => select('row',!e.detail)}><EllipsisVertical/></button>
-    <button className="handle colHandle" aria-label="Spaltenoptionen" style={{top:pos.top,left:pos.x}}
+    <button className="handle colHandle" aria-label={t('Spaltenoptionen')} style={{top:pos.top,left:pos.x}}
       aria-expanded={menu === 'column'} onClick={e => select('column',!e.detail)}><Ellipsis/></button>
-    {menu && <div className="menu gridMenu" role="group" aria-label={row ? 'Zeile' : 'Spalte'}
+    {menu && <div className="menu gridMenu" role="group" aria-label={row ? t('Zeile') : t('Spalte')}
       style={{top:Math.max(4, Math.min((row ? pos.y : pos.top)+12, pos.height-224)),
         left:Math.max(6,Math.min(row ? pos.left+10 : pos.x-96,pos.width-225)),maxHeight:pos.height-8}}>
       <button onClick={() => apply(row ? editor.commands.addRowBefore : editor.commands.addColumnBefore, index)}>
-        {row ? 'Oberhalb hinzufügen' : 'Links hinzufügen'}</button>
+        {row ? t('Oberhalb hinzufügen') : t('Links hinzufügen')}</button>
       <button onClick={() => apply(row ? editor.commands.addRowAfter : editor.commands.addColumnAfter,index+1)}>
-        {row ? 'Unterhalb hinzufügen' : 'Rechts hinzufügen'}</button>
-      <button disabled={!index} onClick={() => move(-1)}><ChevronUp/>{row ? 'Nach oben' : 'Nach links'}</button>
-      <button disabled={index === size-1} onClick={() => move(1)}><ChevronDown/>{row ? 'Nach unten' : 'Nach rechts'}</button>
+        {row ? t('Unterhalb hinzufügen') : t('Rechts hinzufügen')}</button>
+      <button disabled={!index} onClick={() => move(-1)}><ChevronUp/>{row ? t('Nach oben') : t('Nach links')}</button>
+      <button disabled={index === size-1} onClick={() => move(1)}><ChevronDown/>{row ? t('Nach unten') : t('Nach rechts')}</button>
       <hr/>
       <button className="danger" onClick={() => apply(row ? editor.commands.deleteRow : editor.commands.deleteColumn,index)}>
-        {row ? 'Zeile löschen' : 'Spalte löschen'}</button>
-      <button className="danger" onClick={() => {setMenu(undefined);editor.chain().focus().deleteTable().run()}}>Tabelle löschen</button>
+        {row ? t('Zeile löschen') : t('Spalte löschen')}</button>
+      <button className="danger" onClick={() => {setMenu(undefined);editor.chain().focus().deleteTable().run()}}>{t('Tabelle löschen')}</button>
     </div>}
   </div>
 }

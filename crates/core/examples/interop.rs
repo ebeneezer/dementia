@@ -4,7 +4,9 @@ use std::io::{self, Read, Write};
 
 fn main() {
     let vault = Vault::from_key(&[42; 32]).unwrap();
-    let data = if std::env::args().nth(1).as_deref() == Some("arbeit") {
+    let data = if std::env::args().nth(1).as_deref() == Some("media") {
+        include_str!("../tests/media.json")
+    } else if std::env::args().nth(1).as_deref() == Some("arbeit") {
         include_str!("../tests/arbeit.json")
     } else {
         include_str!("../tests/einkauf.json")

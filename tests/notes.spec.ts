@@ -192,7 +192,7 @@ test('D-01 bis D-05 · Einkauf, Rückgängig, Zwischenablage und zwei Offline-St
 test('D-04 · volles Chromium-Kontingent bewahrt den letzten Stand bis zum Wiederholen', async ({baseURL,browserName}, info) => {
   test.skip(browserName !== 'chromium', 'Das Kontingent wird über CDP gesetzt.')
   const origin = new URL(baseURL!).origin
-  const launch = () => chromium.launchPersistentContext(info.outputPath('quota-profile'), {baseURL})
+  const launch = () => chromium.launchPersistentContext(info.outputPath('quota-profile'), {baseURL,locale:'de-DE'})
   const initial = await launch()
   await initial.addInitScript(()=>localStorage.setItem('dementia.localOnly','1'))
   try {

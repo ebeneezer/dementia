@@ -4,6 +4,7 @@ import {existsSync,readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {AwsClient} from 'aws4fetch'
 import assert from 'node:assert/strict'
+import {isDeepStrictEqual} from 'node:util'
 const env=process.argv[2]
 assert(['lab','preview'].includes(env))
 const path=process.env.HOME+'/.config/dementia/issuer-'+env+'/'
@@ -36,14 +37,20 @@ for(const b of buckets) {
   const rules=[
     {Effect:'Allow',Principal,Action:['s3:ListBucket','s3:GetBucketVersioning'],Resource:arn},
     {Effect:'Allow',Principal,Action:'s3:GetObject',Resource:arn+'/dementia/v1/claim'},
-    {Effect:'Allow',Principal,Action:'s3:DeleteObject',Resource:['claim','access','records/*'].map(k=>arn+'/dementia/v1/'+k)}
+    {Effect:'Allow',Principal,Action:'s3:DeleteObject',Resource:['claim','access','records/*','media/*'].map(k=>arn+'/dementia/v1/'+k)}
   ]
-  if(policy.Statement.some(r=>r.Principal?.AWS===Principal.AWS)) {
-    assert.deepEqual(policy.Statement.filter(r=>r.Principal?.AWS===Principal.AWS),rules)
-    continue
+  const existing=policy.Statement.filter(r=>r.Principal?.AWS===Principal.AWS)
+  if(existing.length) {
+    if(isDeepStrictEqual(existing,rules)) continue
+    // Upgrade only the documented T2 grant. Preserve every other statement.
+    const previous=structuredClone(rules)
+    previous[2].Resource.pop()
+    assert.deepEqual(existing,previous)
+    existing[2].Resource=rules[2].Resource
+  } else {
+    assert(policy.Statement.length===2 && policy.Statement.every(r=>r.Principal.AWS==='arn:aws:iam:::user/'+application.uid))
+    policy.Statement.push(...rules)
   }
-  assert(policy.Statement.length===2 && policy.Statement.every(r=>r.Principal.AWS==='arn:aws:iam:::user/'+application.uid))
-  policy.Statement.push(...rules)
   const body=JSON.stringify(policy)
   const r=await client.fetch(url,{method:'PUT',body,redirect:'error',signal:AbortSignal.timeout(10000),
     headers:{'Content-MD5':createHash('md5').update(body).digest('base64'),

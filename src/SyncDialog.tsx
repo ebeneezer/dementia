@@ -1,3 +1,4 @@
+import {t,locale,german} from './language'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Cloud, KeyRound, Plus, ScanLine, Smartphone, Trash2 } from 'lucide-react'
 import { pairingQR, recovery } from './access'
@@ -6,8 +7,8 @@ import { explanation, type Sync } from './sync'
 import { plain, titleOf, type Entry } from './model'
 
 function describe(e:Entry) {
-  if (e.kind === 'deleted') return 'Endgültig gelöscht'
-  return (e.trashed ? 'Im Papierkorb · ' : '') + (e.kind === 'directory' ? e.name : titleOf(e))
+  if (e.kind === 'deleted') return t('Endgültig gelöscht')
+  return (e.trashed ? t('Im Papierkorb · ') : '') + (e.kind === 'directory' ? e.name : titleOf(e))
 }
 
 function preview(e:Entry) {
@@ -81,8 +82,8 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
       }
     })
   }
-  const cancel = <button type="button" onClick={home}>Abbrechen</button>
-  const finish = <button type="button" className="primary" onClick={close}>Fertig</button>
+  const cancel = <button type="button" onClick={home}>{t('Abbrechen')}</button>
+  const finish = <button type="button" className="primary" onClick={close}>{t('Fertig')}</button>
   function approve(value:string,label='Computer') {
     void run(async()=>{
       const qr=await pairingQR(value)
@@ -106,95 +107,95 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
     setRequest(await sync.invitationProof())
     setMode('request')
   }
-  const pairing=<div role="group" className="pairActions" aria-label="Geräte verbinden">
+  const pairing=<div role="group" className="pairActions" aria-label={t('Geräte verbinden')}>
     <button disabled={sync.enrolling || sync.revoked} onClick={()=>void run(addDevice)}>
-      <Plus/>Gerät hinzufügen
+      <Plus/>{t('Gerät hinzufügen')}
     </button>
     <button disabled={sync.enrolling} onClick={()=>setMode('scan')}>
-      <ScanLine/>Code scannen
+      <ScanLine/>{t('Code scannen')}
     </button>
   </div>
   const invite=<form onSubmit={event => {
     event.preventDefault()
     const form=event.currentTarget
-    const name=String(new FormData(form).get('name')).trim() || 'Neues Gerät'
+    const name=String(new FormData(form).get('name')).trim() || t('Neues Gerät')
     void run(async()=>{
       setInvitation(await sync.manage({add:name}))
       form.reset()
     })
   }}>
-    <label>Gerätename{mode==='manual'?' (optional)':''}<input name="name" required={!managed && !sync.reserved} maxLength={80}
-      placeholder="z. B. Android" autoComplete="off"/></label>
-    <button disabled={sync.enrolling} className="wide">{mode==='manual'?'Code erstellen':'Gerät freigeben'}</button>
+    <label>{t('Gerätename')}{mode==='manual'?' (optional)':''}<input name="name" required={!managed && !sync.reserved} maxLength={80}
+      placeholder={t('z. B. Android')} autoComplete="off"/></label>
+    <button disabled={sync.enrolling} className="wide">{mode==='manual'?t('Code erstellen'):t('Gerät freigeben')}</button>
   </form>
-  return <dialog className="syncDialog" aria-label="Abgleich" ref={ref}
+  return <dialog className="syncDialog" aria-label={t('Abgleich')} ref={ref}
     onCancel={e => { if (busy) e.preventDefault(); else close() }}>
-    <h2><Cloud/> {mode==='request'?'Gerät hinzufügen':mode==='scan'?'Code scannen':
-      mode==='manual'||mode==='pair'?'Ohne Kamera':mode==='wait'||mode==='connecting'?'Gerät verbinden':'Abgleich'}</h2>
+    <h2><Cloud/> {mode==='request'?t('Gerät hinzufügen'):mode==='scan'?t('Code scannen'):
+      mode==='manual'||mode==='pair'?t('Ohne Kamera'):mode==='wait'||mode==='connecting'?t('Gerät verbinden'):t('Abgleich')}</h2>
     <fieldset disabled={busy}>
       {mode === 'home' && (!current ? <>
-        {sync.reserved && <p>Schon Notizen auf einem anderen Gerät? Wählen Sie dort „Gerät hinzufügen“.</p>}
+        {sync.reserved && <p>{t('Schon Notizen auf einem anderen Gerät? Wählen Sie dort „Gerät hinzufügen“.')}</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}
         {pairing}
         {!sync.reserved && <details><summary>Dementia Cloud</summary>
           <button className="wide" disabled={sync.enrolling} onClick={() => void run(()=>sync.automatic())}>
-            {sync.enrolling ? sync.status : 'Dementia Cloud verbinden'}</button></details>}
-        <details><summary>Eigener S3-Speicher</summary>
-          <button className="wide" disabled={sync.enrolling} onClick={() => setMode('join')}>Gerät verbinden oder wiederherstellen</button>
-          <button className="wide" disabled={sync.enrolling} onClick={() => {setMode('create');setCode(recovery())}}>Neuen Speicher einrichten</button>
+            {sync.enrolling ? sync.status : t('Dementia Cloud verbinden')}</button></details>}
+        <details><summary>{t('Eigener S3-Speicher')}</summary>
+          <button className="wide" disabled={sync.enrolling} onClick={() => setMode('join')}>{t('Gerät verbinden oder wiederherstellen')}</button>
+          <button className="wide" disabled={sync.enrolling} onClick={() => {setMode('create');setCode(recovery())}}>{t('Neuen Speicher einrichten')}</button>
         </details>
-        <div><button onClick={close}>Schließen</button></div>
+        <div><button onClick={close}>{t('Schließen')}</button></div>
       </> : <>
         <strong role="status">{sync.status}</strong>
         {managed && pairing}
-        {managed ? <details><summary>Speicher und Aufbewahrung</summary>
-          <p>Dementia Cloud · Oldfire, Deutschland<br/>Kein festes Speicherlimit</p>
-          {sync.usage && <p>{new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} MB belegt · {sync.usage.objects} Objekte</p>}
-          <p>Nach einem Kalendermonat ohne Lesen oder Ändern wird der gesamte Cloud-Bestand gelöscht. Die lokale Kopie bleibt erhalten. Offline-Nutzung zählt erst bei erneuter Verbindung.</p>
-          {sync.devices && <p>Bewahren Sie den Wiederherstellungscode separat auf. Ohne ihn geht bei Geräteverlust der Zugriff verloren.</p>}
+        {managed ? <details><summary>{t('Speicher und Aufbewahrung')}</summary>
+          <p>{t('Dementia Cloud · Oldfire, Deutschland')}<br/>{t('Kein festes Speicherlimit')}</p>
+          {sync.usage && <p>{new Intl.NumberFormat(locale,{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} {t('MB belegt ·')} {sync.usage.objects} {t('Objekte')}</p>}
+          <p>{t('Nach einem Kalendermonat ohne Lesen oder Ändern wird der gesamte Cloud-Bestand gelöscht. Die lokale Kopie bleibt erhalten. Offline-Nutzung zählt erst bei erneuter Verbindung.')}</p>
+          {sync.devices && <p>{t('Bewahren Sie den Wiederherstellungscode separat auf. Ohne ihn geht bei Geräteverlust der Zugriff verloren.')}</p>}
         </details> : <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}
-        {managed && sync.revoked && <button className="wide" onClick={()=>setMode('rebuild')}>Lokale Kopie als neuen Bestand sichern …</button>}
-        {!!sync.replica?.blocked.size && <p>Einträge fehlen oder warten auf zugehörige Ordner. Lokale Daten bleiben erhalten.</p>}
+        {managed && sync.revoked && <button className="wide" onClick={()=>setMode('rebuild')}>{t('Lokale Kopie als neuen Bestand sichern …')}</button>}
+        {!!sync.replica?.blocked.size && <p>{t('Einträge fehlen oder warten auf zugehörige Ordner. Lokale Daten bleiben erhalten.')}</p>}
         {conflicts.map(c => <article key={c.local.id}>
-          <b>Beide Fassungen sind erhalten.</b>
-          <p>Hier · {describe(c.local)}<br/>Im Speicher · {describe(c.remote)}</p>
-          <details><summary>Beide Fassungen prüfen</summary>
-            <h3>Auf diesem Gerät</h3><pre>{preview(c.local)}</pre>
-            <h3>Im Speicher</h3><pre>{preview(c.remote)}</pre>
+          <b>{t('Beide Fassungen sind erhalten.')}</b>
+          <p>{t('Hier ·')} {describe(c.local)}<br/>{t('Im Speicher ·')} {describe(c.remote)}</p>
+          <details><summary>{t('Beide Fassungen prüfen')}</summary>
+            <h3>{t('Auf diesem Gerät')}</h3><pre>{preview(c.local)}</pre>
+            <h3>{t('Im Speicher')}</h3><pre>{preview(c.remote)}</pre>
           </details>
           {c.local.kind === 'document' && c.remote.kind === 'document' &&
-            <button className="wide primary" onClick={() => void run(() => sync.resolve(c,'both'))}>Beide als eigene Notizen behalten</button>}
-          <p>Wenn Sie eine Fassung wählen, ersetzt sie die andere auf allen Geräten.</p>
+            <button className="wide primary" onClick={() => void run(() => sync.resolve(c,'both'))}>{t('Beide als eigene Notizen behalten')}</button>}
+          <p>{t('Wenn Sie eine Fassung wählen, ersetzt sie die andere auf allen Geräten.')}</p>
           <div>
-            <button onClick={() => void run(() => sync.resolve(c,'local'))}>Lokale behalten</button>
-            <button onClick={() => void run(() => sync.resolve(c,'remote'))}>Entfernte behalten</button>
+            <button onClick={() => void run(() => sync.resolve(c,'local'))}>{t('Lokale behalten')}</button>
+            <button onClick={() => void run(() => sync.resolve(c,'remote'))}>{t('Entfernte behalten')}</button>
           </div>
         </article>)}
         {sync.devices && !sync.revoked && <>
-          {sync.devices.length>0 && <h3>Freigegebene Geräte</h3>}
+          {sync.devices.length>0 && <h3>{t('Freigegebene Geräte')}</h3>}
           {sync.devices.map(d => <div className="device" key={d.id}>
-            <Smartphone/>{d.name}<button className="danger" aria-label={'Freigabe entziehen für '+d.name}
+            <Smartphone/>{d.name}<button className="danger" aria-label={t('Freigabe entziehen für ')+d.name}
               onClick={() => {setDevice(d);setMode('remove')}}><Trash2/></button>
           </div>)}
           {!managed && invite}
           {!managed && invitation && <>
-            <Code label="Gerätecode" value={invitation}/>
-            <p>Vertraulich übertragen. Wer den Code{managed ? '' : ' und S3-Zugang'} hat, kann Ihre Notizen öffnen.</p>
+            <Code label={t('Gerätecode')} value={invitation}/>
+            <p>{t('Vertraulich übertragen. Wer den Code')}{managed ? '' : t(' und S3-Zugang')} {t('hat, kann Ihre Notizen öffnen.')}</p>
           </>}
-          <details><summary><KeyRound/> Wiederherstellung</summary>
-            <Code value={current.code} label="Wiederherstellungscode"/>
-            <p>Dieser Code gibt auch die Geräteverwaltung frei. Separat sicher aufbewahren.</p>
-            <button className="wide danger" onClick={() => {setMode('renew');setCode(recovery())}}>Alle Freigaben zurücksetzen …</button>
+          <details><summary><KeyRound/> {t('Wiederherstellung')}</summary>
+            <Code value={current.code} label={t('Wiederherstellungscode')}/>
+            <p>{t('Dieser Code gibt auch die Geräteverwaltung frei. Separat sicher aufbewahren.')}</p>
+            <button className="wide danger" onClick={() => {setMode('renew');setCode(recovery())}}>{t('Alle Freigaben zurücksetzen …')}</button>
           </details>
         </>}
-        <button className="wide" onClick={() => void run(() => sync.flush())}>Jetzt abgleichen</button>
-        {!managed && <button className="wide" onClick={() => setMode('join')}>Zugang erneuern</button>}
-        <div>{sync.writer.store.logout && <button className="danger" onClick={() => setMode('logout')}>Abmelden …</button>}{finish}</div>
+        <button className="wide" onClick={() => void run(() => sync.flush())}>{t('Jetzt abgleichen')}</button>
+        {!managed && <button className="wide" onClick={() => setMode('join')}>{t('Zugang erneuern')}</button>}
+        <div>{sync.writer.store.logout && <button className="danger" onClick={() => setMode('logout')}>{t('Abmelden …')}</button>}{finish}</div>
       </>)}
       {mode==='activate' && <>
-        <p>Ihre lokalen Notizen und Ordner einschließlich Papierkorb zuerst mit der Dementia Cloud verbinden?</p>
-        <div>{cancel}<button className="primary" onClick={()=>void run(addDevice)}>Verbinden</button></div>
+        <p>{t('Ihre lokalen Notizen und Ordner einschließlich Papierkorb zuerst mit der Dementia Cloud verbinden?')}</p>
+        <div>{cancel}<button className="primary" onClick={()=>void run(addDevice)}>{t('Verbinden')}</button></div>
       </>}
       {(mode==='scan'||mode==='request'||mode==='wait') && <>
         {mode==='scan' ? <Scanner scanned={scanned}/> :
@@ -202,50 +203,50 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
             scanned={mode==='wait'?request:undefined} approve={approve}
             received={input=>{setMode('connecting');void run(()=>join(input))}}/>}
         <div className="pairFooter">
-          {mode==='request' && <button className="textButton" onClick={()=>{setProblem('');setMode('manual')}}>Ohne Kamera</button>}
-          {mode==='scan' && <button className="textButton" onClick={()=>{setProblem('');setMode('pair')}}>Code eingeben</button>}
+          {mode==='request' && <button className="textButton" onClick={()=>{setProblem('');setMode('manual')}}>{t('Ohne Kamera')}</button>}
+          {mode==='scan' && <button className="textButton" onClick={()=>{setProblem('');setMode('pair')}}>{t('Code eingeben')}</button>}
           {cancel}
         </div>
       </>}
       {mode==='manual' && <>
-        {!invitation ? <><p>Erstellen Sie einen Gerätecode und geben Sie ihn auf dem anderen Gerät unter „Code scannen → Code eingeben“ ein.</p>
+        {!invitation ? <><p>{t('Erstellen Sie einen Gerätecode und geben Sie ihn auf dem anderen Gerät unter „Code scannen → Code eingeben“ ein.')}</p>
           {invite}</> : <>
-          <Code label="Gerätecode" value={invitation}/>
-          <p>Halten Sie diesen Code geheim. Er gilt bis zum Widerruf.</p>
+          <Code label={t('Gerätecode')} value={invitation}/>
+          <p>{t('Halten Sie diesen Code geheim. Er gilt bis zum Widerruf.')}</p>
         </>}
         <div>{invitation?finish:cancel}</div>
       </>}
       {mode==='connecting' && (busy
-        ? <p role="status">{sync.progress || 'Verbindung wird geprüft …'}</p>
+        ? <p role="status">{sync.progress || t('Verbindung wird geprüft …')}</p>
         : <div>{cancel}{code
-          ? <button onClick={()=>void run(()=>join(code))}>Erneut versuchen</button>
-          : <button onClick={()=>{setProblem('');setMode('scan')}}>Erneut scannen</button>}
+          ? <button onClick={()=>void run(()=>join(code))}>{t('Erneut versuchen')}</button>
+          : <button onClick={()=>{setProblem('');setMode('scan')}}>{t('Erneut scannen')}</button>}
         </div>)}
       {mode==='approve' && <>
         <Approval submit={()=>approve(request)}/>
         <div>{cancel}</div>
       </>}
-      {mode==='sent' && <><p>Freigabe an das andere Gerät gesendet.</p><div>{finish}</div></>}
+      {mode==='sent' && <><p>{t('Freigabe an das andere Gerät gesendet.')}</p><div>{finish}</div></>}
       {mode==='linked' && <>
-        <p role="status">{sync.problem || 'Gerät verbunden.'}</p>
+        <p role="status">{sync.problem || t('Gerät verbunden.')}</p>
         <div>{finish}</div>
       </>}
       {mode==='transfer' && <>
-        <h3>Diesem Bestand beitreten?</h3>
-        <p>Alle lokalen Notizen und Ordner einschließlich Papierkorb werden für die anderen Geräte dieses Bestands sichtbar.</p>
-        {current && <p>Ihr bisheriger Cloud-Bestand bleibt erhalten. Der Abgleich mit ihm endet auf diesem Gerät. Bewahren Sie den bisherigen Code für eine Rückkehr separat auf.</p>}
-        {current && <Code label="Bisheriger Code" value={current.code}/>}
-        <div>{cancel}<button className="primary" onClick={()=>void run(()=>join(code,true))}>Übernehmen</button></div>
+        <h3>{t('Diesem Bestand beitreten?')}</h3>
+        <p>{t('Alle lokalen Notizen und Ordner einschließlich Papierkorb werden für die anderen Geräte dieses Bestands sichtbar.')}</p>
+        {current && <p>{t('Ihr bisheriger Cloud-Bestand bleibt erhalten. Der Abgleich mit ihm endet auf diesem Gerät. Bewahren Sie den bisherigen Code für eine Rückkehr separat auf.')}</p>}
+        {current && <Code label={t('Bisheriger Code')} value={current.code}/>}
+        <div>{cancel}<button className="primary" onClick={()=>void run(()=>join(code,true))}>{t('Übernehmen')}</button></div>
       </>}
       {mode==='pair' && <form onSubmit={event=>{
         event.preventDefault()
         void run(()=>join(code.trim()))
       }}>
-        <p>Den Gerätecode finden Sie auf dem anderen Gerät unter „Gerät hinzufügen → Ohne Kamera“.</p>
-        {!current && !sync.pristine && <p>Alle lokalen Notizen und Ordner einschließlich Papierkorb werden abgeglichen.</p>}
-        <label>Geräte- oder Wiederherstellungscode<input autoFocus required value={code}
+        <p>{t('Den Gerätecode finden Sie auf dem anderen Gerät unter „Gerät hinzufügen → Ohne Kamera“.')}</p>
+        {!current && !sync.pristine && <p>{t('Alle lokalen Notizen und Ordner einschließlich Papierkorb werden abgeglichen.')}</p>}
+        <label>{t('Geräte- oder Wiederherstellungscode')}<input autoFocus required value={code}
           type="password" autoComplete="new-password" placeholder="D1.…" onChange={event=>setCode(event.target.value)}/></label>
-        <div>{cancel}<button className="primary">Verbinden</button></div>
+        <div>{cancel}<button className="primary">{t('Verbinden')}</button></div>
       </form>}
       {(mode === 'join' || mode === 'create') && <form autoComplete="off" onSubmit={event => {
         event.preventDefault()
@@ -260,47 +261,47 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
           home()
         })
       }}>
-        <p>{mode === 'create' ? 'Verwenden Sie einen leeren, privaten S3-Bucket.' : 'Verwenden Sie den S3-Zugang für dieses Gerät.'} Alle lokalen Notizen und Ordner einschließlich Papierkorb werden abgeglichen.</p>
-        <label>S3-Adresse<input required name="endpoint" type="url" defaultValue={access?.endpoint} placeholder="https://…"/></label>
+        <p>{mode === 'create' ? t('Verwenden Sie einen leeren, privaten S3-Bucket.') : t('Verwenden Sie den S3-Zugang für dieses Gerät.')} {t('Alle lokalen Notizen und Ordner einschließlich Papierkorb werden abgeglichen.')}</p>
+        <label>{t('S3-Adresse')}<input required name="endpoint" type="url" defaultValue={access?.endpoint} placeholder="https://…"/></label>
         <label>Bucket<input required name="bucket" defaultValue={access?.bucket} autoCapitalize="none"/></label>
         <label>Region<input required name="region" defaultValue={access?.region ?? 'us-east-1'} autoCapitalize="none"/></label>
-        <label>Zugangskennung<input required name="accessKeyId" autoCapitalize="none" spellCheck={false}/></label>
-        <label>Geheimer Zugangsschlüssel<input required type="password" autoComplete="new-password" name="secretAccessKey"/></label>
-        <label>Sitzungstoken (optional)<input type="password" name="sessionToken" autoComplete="new-password"/></label>
+        <label>{t('Zugangskennung')}<input required name="accessKeyId" autoCapitalize="none" spellCheck={false}/></label>
+        <label>{t('Geheimer Zugangsschlüssel')}<input required type="password" autoComplete="new-password" name="secretAccessKey"/></label>
+        <label>{t('Sitzungstoken (optional)')}<input type="password" name="sessionToken" autoComplete="new-password"/></label>
         {mode === 'create' ? <>
-          <Code label="Wiederherstellungscode" value={code}/>
-          <p>Vertraulich und getrennt vom S3-Zugang aufbewahren. Ohne diesen Code ist die Wiederherstellung nach Geräteverlust unmöglich.</p>
-          <label className="check"><input type="checkbox" required/>Code sicher verwahrt</label>
-        </> : <label>Geräte- oder Wiederherstellungscode
-          <input required={!current} type="password" name="code" autoComplete="new-password" placeholder={current ? 'Leer lassen, um den Code zu behalten' : 'D1.…'}/>
+          <Code label={t('Wiederherstellungscode')} value={code}/>
+          <p>{t('Vertraulich und getrennt vom S3-Zugang aufbewahren. Ohne diesen Code ist die Wiederherstellung nach Geräteverlust unmöglich.')}</p>
+          <label className="check"><input type="checkbox" required/>{t('Code sicher verwahrt')}</label>
+        </> : <label>{t('Geräte- oder Wiederherstellungscode')}
+          <input required={!current} type="password" name="code" autoComplete="new-password" placeholder={current ? t('Leer lassen, um den Code zu behalten') : 'D1.…'}/>
         </label>}
-        <div>{cancel}<button className="primary">{mode === 'create' ? 'Einrichten' : 'Verbinden'}</button></div>
+        <div>{cancel}<button className="primary">{mode === 'create' ? t('Einrichten') : t('Verbinden')}</button></div>
       </form>}
       {mode === 'renew' && <form onSubmit={event => {
         event.preventDefault()
         void run(async () => {await sync.renew(code); home()})
       }}>
-        <p>{!managed && 'Bei Verlust des Hauptgeräts auch dessen S3-Zugang sperren. '}Der bisherige Wiederherstellungscode und alle Gerätecodes verlieren ihre Gültigkeit. Anschließend die übrigen Geräte neu freigeben.</p>
-        <Code label="Neuer Wiederherstellungscode" value={code}/>
-        <label className="check"><input type="checkbox" required/>Neuen Code sicher verwahrt</label>
-        <div>{cancel}<button className="danger">Zurücksetzen</button></div>
+        <p>{!managed && t('Bei Verlust des Hauptgeräts auch dessen S3-Zugang sperren. ')}{t('Der bisherige Wiederherstellungscode und alle Gerätecodes verlieren ihre Gültigkeit. Anschließend die übrigen Geräte neu freigeben.')}</p>
+        <Code label={t('Neuer Wiederherstellungscode')} value={code}/>
+        <label className="check"><input type="checkbox" required/>{t('Neuen Code sicher verwahrt')}</label>
+        <div>{cancel}<button className="danger">{t('Zurücksetzen')}</button></div>
       </form>}
       {mode === 'rebuild' && <>
-        <h3>Neuen Cloud-Bestand anlegen?</h3>
-        <p>Nur die auf diesem Gerät vorhandenen Notizen und Ordner einschließlich Papierkorb werden übernommen. Andere Geräte bleiben getrennt. Sichern Sie anschließend den neuen Wiederherstellungscode.</p>
-        <p>Hat ein anderes Gerät noch Zugriff auf den bisherigen Bestand, wählen Sie stattdessen „Code scannen“.</p>
-        <div>{cancel}<button className="primary" onClick={()=>void run(()=>sync.rebuild())}>Neu anlegen</button></div>
+        <h3>{t('Neuen Cloud-Bestand anlegen?')}</h3>
+        <p>{t('Nur die auf diesem Gerät vorhandenen Notizen und Ordner einschließlich Papierkorb werden übernommen. Andere Geräte bleiben getrennt. Sichern Sie anschließend den neuen Wiederherstellungscode.')}</p>
+        <p>{t('Hat ein anderes Gerät noch Zugriff auf den bisherigen Bestand, wählen Sie stattdessen „Code scannen“.')}</p>
+        <div>{cancel}<button className="primary" onClick={()=>void run(()=>sync.rebuild())}>{t('Neu anlegen')}</button></div>
       </>}
       {mode === 'logout' && <>
-        <p>Alle abgeglichenen Notizen, Schlüssel und Zugangsdaten aus diesem Browserprofil entfernen? Für die Rückkehr benötigen Sie einen gültigen Code{!managed && ' und S3-Zugang'}.</p>
-        {sync.revoked && <p>Der frühere Zugang ist gesperrt. Prüfen Sie vor dem Abmelden, ob Ihre Notizen auf einem anderen Gerät vorhanden sind.</p>}
-        <div>{cancel}<button className="danger" onClick={() => void run(() => sync.logout())}>Abmelden</button></div>
+        <p>{t('Alle abgeglichenen Notizen, Schlüssel und Zugangsdaten aus diesem Browserprofil entfernen? Für die Rückkehr benötigen Sie einen gültigen Code')}{!managed && t(' und S3-Zugang')}.</p>
+        {sync.revoked && <p>{t('Der frühere Zugang ist gesperrt. Prüfen Sie vor dem Abmelden, ob Ihre Notizen auf einem anderen Gerät vorhanden sind.')}</p>}
+        <div>{cancel}<button className="danger" onClick={() => void run(() => sync.logout())}>{t('Abmelden')}</button></div>
       </>}
       {mode === 'remove' && <>
-        <p>„{device.name}“ von künftigen Änderungen ausschließen? Bisherige lokale Kopien bleiben lesbar.{!managed && ' Sperren Sie auch den zugehörigen S3-Zugang.'}</p>
+        <p>{german?'„':'Exclude “'}{device.name}{t('“ von künftigen Änderungen ausschließen? Bisherige lokale Kopien bleiben lesbar.')}{!managed && t(' Sperren Sie auch den zugehörigen S3-Zugang.')}</p>
         <div>{cancel}<button className="danger" onClick={() => void run(async () => {
           await sync.manage({remove:device.id}); home()
-        })}>Freigabe entziehen</button></div>
+        })}>{t('Freigabe entziehen')}</button></div>
       </>}
     </fieldset>
     {problem && <p role="alert">{problem}</p>}

@@ -4,6 +4,7 @@ import {lab} from './lab.mjs'
 import {preview} from 'vite'
 import {http} from '../server/issuer.mjs'
 import {once} from 'node:events'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 const {service,cleanup}=await lab(process.env.DEMENTIA_CLOUD_TEST)
@@ -21,8 +22,9 @@ const open=async p=>{await status(p).click()}
 const close=async p=>{await button(p,'Fertig').click()}
 const checkbox=p=>p.getByRole('checkbox',{name:'Brot'})
 const devices=[]
+let pauseUpload=false,refused=0,firstParts=0
 async function profile(browser,name) {
-  const page=await browser.newPage({serviceWorkers:'block',userAgent:name==='Android'?'Mozilla/5.0 (Linux; Android 15)':undefined})
+  const page=await browser.newPage({locale:'de-DE',serviceWorkers:'block',userAgent:name==='Android'?'Mozilla/5.0 (Linux; Android 15)':undefined})
   page.setDefaultTimeout(11000)
   await page.addInitScript(()=>Object.defineProperty(navigator,'mediaDevices',{value:{
     getUserMedia:()=>Promise.reject(new Error('no camera in test'))}}))
@@ -31,7 +33,15 @@ async function profile(browser,name) {
   // are sent directly to the real RGW over verified HTTPS.
   await page.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
     const data=route.request().postData()
-    assert(!/D1\.|Kaffee|Butter|Brot/.test(data))
+    assert(!/D1\.|Kaffee|Butter|Brot|Reisebeleg/.test(data))
+    const request=JSON.parse(data)
+    if(request.method==='PUT' && request.path?.includes('/media/')) {
+      if(request.path.endsWith('/0')) firstParts++
+      if(pauseUpload && request.path.endsWith('/1')) {
+        refused++
+        return route.fulfill({status:503,headers:{'access-control-allow-origin':'http://localhost:4173'},body:'{}'})
+      }
+    }
     const r=await fetch('http://127.0.0.1:'+api.address().port+'/v1/storage',
       {method:'POST',headers:{'content-type':'application/json'},body:data})
     if(!r.ok) console.log('Labor',name,JSON.parse(data).op,r.status)
@@ -151,6 +161,36 @@ try {
   }
   await Promise.all([a,b,c].map(connected))
   console.log('Native Offline-Änderung gegen endgültige Löschung, Konflikt nach Neustart und Wiederherstellung auf allen Profilen OK')
+  // Interrupt only the second media part. A text edit on the same note
+  // must still reach both other clients before the file is published.
+  pauseUpload=true
+  const data=Buffer.alloc(1048594,37)
+  await edit(a).locator('p').first().click()
+  await a.keyboard.press('End')
+  await button(a,'Anhängen').click()
+  const pick=a.waitForEvent('filechooser')
+  await a.getByText('Datei anhängen',{exact:true}).click()
+  await (await pick).setFiles({name:'Reisebeleg.bin',mimeType:'application/octet-stream',buffer:data})
+  await expect.poll(()=>refused,{timeout:18000}).toBeGreaterThan(0)
+  await replace(a,'Gerettete Milch mit Beleg')
+  for(const p of [b,c]) {
+    await expect(edit(p)).toContainText('Milch mit Beleg')
+    await expect(p.locator('.attachment')).toHaveCount(0)
+  }
+  await a.reload()
+  await expect(a.locator('.attachment')).toBeVisible()
+  pauseUpload=false
+  for(const p of [a,b,c]) {
+    await expect(p.locator('.attachment')).toContainText('Reisebeleg',{timeout:25000})
+    await connected(p)
+  }
+  assert.equal(firstParts,1)
+  await c.locator('.attachment').click()
+  const saved=c.waitForEvent('download')
+  await button(c,'Original sichern').click()
+  assert(readFileSync(await (await saved).path()).equals(data))
+  await button(c,'Fertig').click()
+  console.log('Oldfire, zwei verschlüsselte Teile, Textvorrang, Fortsetzen nach Neustart und bytegleiches Original OK')
   await revoke(a,c,'Web')
   await open(c)
   await button(c,'Abmelden …').click()

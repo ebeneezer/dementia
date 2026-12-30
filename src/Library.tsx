@@ -1,9 +1,10 @@
+import {german,t} from './language'
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
-import {Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Trash2} from 'lucide-react'
+import {FileText,FileDown,Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Trash2} from 'lucide-react'
 import {titleOf, type Folder, type Note, type hierarchy} from './model'
 
 export type Item = Folder | Note
-export type Task = 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
+export type Task = 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
 export type Context = {item: Item; x:number; y:number}
 export type Prompt = {item?:Item; task:Task}
 type Tree = ReturnType<typeof hierarchy>
@@ -35,7 +36,7 @@ export function LibraryItem({item, show, children}: {item: Item; show:(value: Co
     onPointerCancel={cancel} onPointerUp={cancel} onPointerLeave={cancel}
     onClickCapture={e => { if (pressed.current) {e.stopPropagation();pressed.current = false} }}>
     {children}
-    <button className="more" aria-label={'Optionen für ' + labelOf(item)} onClick={e => {
+    <button className="more" aria-label={t('Optionen für ') + labelOf(item)} onClick={e => {
       const r = e.currentTarget.getBoundingClientRect()
       show({item, x:r.right, y:r.bottom})
     }}><Ellipsis/></button>
@@ -62,21 +63,21 @@ export function DateGrouping({options,folderId,close,contextMenu=false}: {
   }
   return <>
     <button role={role} aria-expanded={expanded} disabled={disabled}
-      onClick={() => setExpanded(!expanded)}>Nach Datum gruppieren<ChevronRight className="disclosure"/></button>
-    {expanded && <div className="groupOptions" role="group" aria-label="Datumsgruppen">
+      onClick={() => setExpanded(!expanded)}>{t('Nach Datum gruppieren')}<ChevronRight className="disclosure"/></button>
+    {expanded && <div className="groupOptions" role="group" aria-label={t('Datumsgruppen')}>
       {folderId && <>
-        <h3>Dieser Ordner</h3>
+        <h3>{t('Dieser Ordner')}</h3>
         {([undefined,true,false] as const).map(option =>
           <button key={String(option)} role={role} aria-pressed={option === setting} onClick={() => choose(option)}>
             {option === setting && <Check/>}
-            {option === undefined ? 'Standard (' + (value.default ? 'Ein' : 'Aus') + ')' : option ? 'Ein' : 'Aus'}
+            {option === undefined ? t('Standard (') + (value.default ? t('Ein') : t('Aus')) + ')' : option ? t('Ein') : t('Aus')}
           </button>)}
       </>}
-      <h3>Voreinstellung</h3>
+      <h3>{t('Voreinstellung')}</h3>
       <button role={role} aria-pressed={value.default} onClick={() => {
         save({...value,default:!value.default})
         close()
-      }}>{value.default && <Check/>}Alle Ordner gruppieren</button>
+      }}>{value.default && <Check/>}{t('Alle Ordner gruppieren')}</button>
     </div>}
   </>
 }
@@ -121,16 +122,20 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping}: {
       e.preventDefault()
     }}>
       {inTrash ? <>
-        {option('restore','Wiederherstellen',<RotateCcw/>)}
-        {purge && option('purge','Endgültig löschen …',<Trash2/>)}
+        {option('restore',t('Wiederherstellen'),<RotateCcw/>)}
+        {purge && option('purge',t('Endgültig löschen …'),<Trash2/>)}
       </> : <>
-        {item.kind === 'document' && (item.pinned ? option('pin','Loslösen',<PinOff/>) : option('pin','Anheften',<Pin/>))}
-        {option('rename','Umbenennen …',<Pencil/>)}
-        {item.kind === 'directory' ? option('create','Neuer Unterordner …',<FolderPlus/>) : option('copy','Duplizieren',<Copy/>)}
-        {option('move','Verschieben …',<FolderInput/>)}
+        {item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
+        {option('rename',t('Umbenennen …'),<Pencil/>)}
+        {item.kind === 'directory' ? option('create',t('Neuer Unterordner …'),<FolderPlus/>) : option('copy',t('Duplizieren'),<Copy/>)}
+        {option('move',t('Verschieben …'),<FolderInput/>)}
+        {item.kind==='document' && <>
+          {option('markdown',t('Als Markdown exportieren'),<FileText/>)}
+          {option('pdf',t('Als PDF exportieren'),<FileDown/>)}
+        </>}
         {item.kind === 'directory' && <DateGrouping options={grouping} folderId={item.id} close={close} contextMenu/>}
         <hr/>
-        {option('delete','In den Papierkorb',<Trash2/>)}
+        {option('delete',t('In den Papierkorb'),<Trash2/>)}
       </>}
     </div>
   </>
@@ -145,9 +150,10 @@ export function LibraryDialog({prompt,tree,close,apply}:{
   const move = task === 'move'
   const remove = task === 'delete' || task === 'purge'
   const current = item?.kind === 'document' ? item.folder : item?.parent ?? ''
-  const [name, setName] = useState(move ? current : item && task !== 'create' ? labelOf(item) : 'Neuer Ordner')
-  const heading = task === 'create' ? item ? 'Neuer Unterordner' : 'Neuer Ordner' :
-    (folder ? 'Ordner' : 'Notiz') + (move ? ' verschieben' : remove ? ' löschen?' : ' umbenennen')
+  const [name, setName] = useState(move ? current : item && task !== 'create' ? labelOf(item) : t('Neuer Ordner'))
+  const heading = task === 'create' ? item ? t('Neuer Unterordner') : t('Neuer Ordner') :
+    german ? (folder ? 'Ordner' : 'Notiz') + (move ? ' verschieben' : remove ? ' löschen?' : ' umbenennen') :
+    (move ? 'Move ' : remove ? 'Delete ' : 'Rename ') + (folder ? 'Folder' : 'Note') + (remove ? '?' : '')
   useLayoutEffect(() => {
     ref.current!.showModal()
     ref.current!.querySelector('input')?.select()
@@ -158,17 +164,17 @@ export function LibraryDialog({prompt,tree,close,apply}:{
       if (move || remove || name.trim()) apply(name.trim())
     }}>
       <h2>{heading}</h2>
-      {remove ? <p>{task === 'purge' ? '„'+name+'“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.' :
-        '„'+name+'“ wird mit allen Unterordnern und Notizen in den Papierkorb verschoben.'}</p>
-        : move ? <select aria-label="Zielordner" value={name} onChange={e => setName(e.target.value)}>
-          {folder && <option value="">Auf diesem Gerät</option>}
+      {remove ? <p>{task === 'purge' ? (german?'„':'“')+name+t('“ wird endgültig gelöscht. Das lässt sich nicht rückgängig machen.') :
+        (german?'„':'“')+name+t('“ wird mit allen Unterordnern und Notizen in den Papierkorb verschoben.')}</p>
+        : move ? <select aria-label={t('Zielordner')} value={name} onChange={e => setName(e.target.value)}>
+          {folder && <option value="">{t('Auf diesem Gerät')}</option>}
           {tree.live.filter(({folder:f}) => !folder || !tree.within(f.id,item!.id)).map(({folder:f,depth}) =>
             <option key={f.id} value={f.id}>{'　'.repeat(depth)+f.name}</option>)}
-        </select> : <input aria-label={folder ? 'Ordnername' : 'Notiztitel'}
+        </select> : <input aria-label={folder ? t('Ordnername') : t('Notiztitel')}
           value={name} onChange={e => setName(e.target.value)}/>}
-      <div><button type="button" onClick={close}>Abbrechen</button>
+      <div><button type="button" onClick={close}>{t('Abbrechen')}</button>
         <button className={remove ? 'danger' : 'primary'} disabled={move ? name === current : !name.trim()}>
-          {move ? 'Verschieben' : task === 'purge' ? 'Endgültig löschen' : remove ? 'In den Papierkorb' : 'OK'}
+          {move ? t('Verschieben') : task === 'purge' ? t('Endgültig löschen') : remove ? t('In den Papierkorb') : 'OK'}
         </button>
       </div>
     </form>

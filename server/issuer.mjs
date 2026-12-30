@@ -207,7 +207,13 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     } else if (path==='/'+root+'access') {
       check(method==='GET')
     } else {
-      check(path.startsWith('/'+records) && uuid.test(path.slice(records.length+1)))
+      const media=path.startsWith('/'+root+'media/')
+      if(media) {
+        const segments=path.slice(root.length+7).split('/')
+        check(segments.length===2 && uuid.test(segments[0]) &&
+          /^(0|[1-9][0-9]{0,6})$/.test(segments[1]) && Number(segments[1])<1048576)
+        if(method==='PUT') check(req.condition==='*')
+      } else check(path.startsWith('/'+records) && uuid.test(path.slice(records.length+1)))
       if (method==='PUT') {
         check(typeof req.digest==='string' && hex.test(req.digest) && typeof req.condition==='string' &&
           (req.condition==='*' || tag.test(req.condition)))

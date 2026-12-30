@@ -80,7 +80,7 @@ with tempfile.TemporaryDirectory(dir='artifacts') as directory:
     # Already running tabs may still need lazy modules from their old build.
     for f in Path('dist/assets').iterdir():
         target = tmp/'dist/assets'/f.name
-        if not target.exists() and f.is_file() and re.fullmatch(r'[\w.-]+-[\w-]{8}\.(?:js|css|wasm)',f.name):
+        if not target.exists() and f.is_file() and re.fullmatch(r'[\w.-]+-[\w-]{8}\.(?:m?js|css|wasm)',f.name):
             shutil.copyfile(f,target)
     packages = {'Dementia-Mac.zip':mac,'Dementia.apk':apk}
     for name,src in packages.items():

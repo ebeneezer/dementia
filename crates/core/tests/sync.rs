@@ -107,3 +107,76 @@ fn native_receipts_are_encrypted_bound_to_the_slot_and_survive_restart() {
         Some("Testzugang-7712")
     );
 }
+
+#[test]
+fn attachments_require_version_three_and_survive_independent_text_edits() {
+    let v: Value = serde_json::from_str(include_str!("media.json")).unwrap();
+    let mut old = v.clone();
+    old["version"] = json!(2);
+    let vault = Vault::from_key(&[32; 32]).unwrap();
+    assert!(vault
+        .seal(&serde_json::from_value(old.clone()).unwrap())
+        .is_err());
+    old["blocks"][1]["runs"] = json!([]);
+    let mut text = old.clone();
+    text["blocks"][0]["runs"][0]["text"] = json!("Reise 2027");
+    let merged = reconcile(&old, &text, &v).unwrap();
+    assert_eq!(merged["version"], 3);
+    assert_eq!(merged["blocks"][0], text["blocks"][0]);
+    assert_eq!(merged["blocks"][1], v["blocks"][1]);
+    let mut invalid = v;
+    invalid["blocks"][1]["runs"][0]["file"]["name"] = json!("../out");
+    assert!(vault
+        .seal(&serde_json::from_value(invalid).unwrap())
+        .is_err());
+}
+
+#[test]
+fn native_restore_replaces_only_the_empty_library_and_can_resume_after_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let open = || Store::load(dir.path(), |_| Vault::from_key(&[1; 32])).unwrap();
+    let note: Record = serde_json::from_str(include_str!("media.json")).unwrap();
+    let default = json!({"id":"2d70d4c8-1969-44dd-9852-2b220b41cd97","version":2,
+        "revision":1,"modified":1,"kind":"directory","name":"Notizen","parent":null,"trashed":false});
+    let empty: Record = serde_json::from_value(default.clone()).unwrap();
+    let mut next = default;
+    next["id"] = json!("af95945c-2080-4028-b532-76ce463817b6");
+    next["name"] = json!("Übernommen");
+    let folder: Record = serde_json::from_value(next).unwrap();
+    let items = vec![folder.clone(), note.clone()];
+    let file = uuid::Uuid::from_u128(77);
+    {
+        let store = open();
+        store.save(&empty).unwrap();
+        store.write_part(file, 0, &[5; 36]).unwrap();
+        assert!(store.write_part(file, 0, &[6; 36]).is_err());
+        store.restore(empty.id, &items).unwrap();
+        assert!(store.restore(folder.id, &items).is_err());
+    }
+    let raw = std::fs::read(dir.path().join(format!("{}.note", note.id))).unwrap();
+    assert!(!String::from_utf8_lossy(&raw).contains("Äpfel.pdf"));
+    let json = serde_json::to_string(&(empty.id, &items)).unwrap();
+    let journal = Vault::from_key(&[1; 32])
+        .unwrap()
+        .seal_state("restore", &json)
+        .unwrap();
+    std::fs::write(dir.path().join("restore.pending"), journal).unwrap();
+    std::fs::remove_file(dir.path().join(format!("{}.note", note.id))).unwrap();
+    let store = open();
+    let got = store.all().unwrap();
+    assert_eq!(got.len(), 2);
+    assert!(got.contains(&folder) && got.contains(&note));
+    assert_eq!(store.read_part(file, 0).unwrap(), [5; 36]);
+    assert!(!dir.path().join("restore.pending").exists());
+    // A reloaded webview may still hold the same store. Do not mix new
+    // changes with the unfinished journal or show a partial collection.
+    let pending = Vault::from_key(&[1; 32])
+        .unwrap()
+        .seal_state("restore", &json)
+        .unwrap();
+    std::fs::write(dir.path().join("restore.pending"), pending).unwrap();
+    std::fs::remove_file(dir.path().join(format!("{}.note", note.id))).unwrap();
+    assert_eq!(store.save(&note), Err("restore-pending"));
+    assert_eq!(store.write_state("account", "{}"), Err("restore-pending"));
+    assert!(store.all().unwrap().contains(&note));
+}

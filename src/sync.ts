@@ -1,3 +1,5 @@
+import {t} from './language'
+import {MediaQueue} from './media'
 import { changeDevice, createAccount, createCodec, parse, recovery, resetOwner, unlock, type Connection, type Grant } from './access'
 import { allocate, issue, proofFor } from './cloud'
 import { Gateway, readRecords, RgwStore, type Access, type RemoteRecord } from './rgw'
@@ -7,27 +9,27 @@ import type { Writer } from './storage'
 
 export function explanation(error: unknown) {
   const reason = String(error)
-  if (reason.includes('already-joined')) return 'Dieses Gerät ist bereits das Hauptgerät dieses Bestands.'
-  if (reason.includes('qr-expired')) return 'Dieser QR-Code ist abgelaufen oder wurde schon verwendet. Bitte einen neuen anzeigen.'
-  if (reason.includes('invalid-qr')) return 'Das ist kein gültiger Dementia-QR-Code.'
-  if (reason.includes('qr-source')) return 'Bitte mit einem bereits verbundenen Gerät scannen.'
-  if (reason.includes('invalid-folder-tree')) return 'Der Zielbestand ist unvollständig. Bitte zuerst das andere Gerät abgleichen.'
-  if (reason.includes('cloud-full')) return 'Alle Plätze sind vergeben. Ihre Notizen bleiben lokal. Sie können einen Gerätecode verwenden.'
-  if (reason.includes('cloud-busy')) return 'Die Vergabe ist ausgelastet. Dementia versucht es später erneut.'
-  if (reason.includes('cloud-quota')) return 'Das Speicherkontingent ist ausgeschöpft. Lokale Änderungen bleiben erhalten.'
-  if (reason.includes('other-account')) return 'Dieses Gerät enthält bereits Daten eines anderen Bestands. Verwenden Sie ein leeres Profil.'
-  if (/no-grant|invalid-code/.test(reason)) return 'Freigabe fehlt oder Code ungültig. Prüfen Sie die Freigabe am Hauptgerät.'
-  if (/bucket-in-use|access-conflict/.test(reason)) return 'Der Speicher ist belegt oder die Freigaben wurden geändert. Bitte prüfen Sie den aktuellen Stand.'
-  if (/rgw-http-40[13]/.test(reason)) return 'Zugang abgelehnt. Bitte S3-Zugang und Gerätezeit prüfen.'
-  if (/rgw-settings|rgw-endpoint|Invalid URL/.test(reason)) return 'Bitte HTTPS-Adresse, Bucket und Zugangsdaten prüfen.'
-  if (/invalid-grant|decryption|unsupported/.test(reason)) return 'Der Stand im Speicher konnte nicht geprüft werden. Die lokale Kopie bleibt erhalten.'
-  if (reason.includes('profile-in-use')) return 'Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.'
-  if (reason.includes('profile-lock')) return 'Dieser Browser unterstützt keine sichere Sperre für den Abgleich.'
-  if (reason.includes('not-clean')) return 'Es gibt noch unbestätigte Änderungen. Bitte zuerst den Abgleich abschließen.'
-  if (reason.includes('conflict-changed')) return 'Der Stand hat sich geändert. Prüfen Sie beide Fassungen erneut.'
-  if (reason.includes('missing-account')) return 'Die Gerätefreigabe fehlt im Speicher. Die lokale Kopie bleibt erhalten.'
-  if (/storage|QuotaExceeded/.test(reason)) return 'Zu wenig lokaler Speicher. Änderungen bleiben ausstehend.'
-  return 'Abgleich unterbrochen. Dementia versucht es automatisch erneut.'
+  if (reason.includes('already-joined')) return t('Dieses Gerät ist bereits das Hauptgerät dieses Bestands.')
+  if (reason.includes('qr-expired')) return t('Dieser QR-Code ist abgelaufen oder wurde schon verwendet. Bitte einen neuen anzeigen.')
+  if (reason.includes('invalid-qr')) return t('Das ist kein gültiger Dementia-QR-Code.')
+  if (reason.includes('qr-source')) return t('Bitte mit einem bereits verbundenen Gerät scannen.')
+  if (reason.includes('invalid-folder-tree')) return t('Der Zielbestand ist unvollständig. Bitte zuerst das andere Gerät abgleichen.')
+  if (reason.includes('cloud-full')) return t('Alle Plätze sind vergeben. Ihre Notizen bleiben lokal. Sie können einen Gerätecode verwenden.')
+  if (reason.includes('cloud-busy')) return t('Die Vergabe ist ausgelastet. Dementia versucht es später erneut.')
+  if (reason.includes('cloud-quota')) return t('Das Speicherkontingent ist ausgeschöpft. Lokale Änderungen bleiben erhalten.')
+  if (reason.includes('other-account')) return t('Dieses Gerät enthält bereits Daten eines anderen Bestands. Verwenden Sie ein leeres Profil.')
+  if (/no-grant|invalid-code/.test(reason)) return t('Freigabe fehlt oder Code ungültig. Prüfen Sie die Freigabe am Hauptgerät.')
+  if (/bucket-in-use|access-conflict/.test(reason)) return t('Der Speicher ist belegt oder die Freigaben wurden geändert. Bitte prüfen Sie den aktuellen Stand.')
+  if (/rgw-http-40[13]/.test(reason)) return t('Zugang abgelehnt. Bitte S3-Zugang und Gerätezeit prüfen.')
+  if (/rgw-settings|rgw-endpoint|Invalid URL/.test(reason)) return t('Bitte HTTPS-Adresse, Bucket und Zugangsdaten prüfen.')
+  if (/invalid-grant|decryption|unsupported/.test(reason)) return t('Der Stand im Speicher konnte nicht geprüft werden. Die lokale Kopie bleibt erhalten.')
+  if (reason.includes('profile-in-use')) return t('Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.')
+  if (reason.includes('profile-lock')) return t('Dieser Browser unterstützt keine sichere Sperre für den Abgleich.')
+  if (reason.includes('not-clean')) return t('Es gibt noch unbestätigte Änderungen. Bitte zuerst den Abgleich abschließen.')
+  if (reason.includes('conflict-changed')) return t('Der Stand hat sich geändert. Prüfen Sie beide Fassungen erneut.')
+  if (reason.includes('missing-account')) return t('Die Gerätefreigabe fehlt im Speicher. Die lokale Kopie bleibt erhalten.')
+  if (/storage|QuotaExceeded/.test(reason)) return t('Zu wenig lokaler Speicher. Änderungen bleiben ausstehend.')
+  return t('Abgleich unterbrochen. Dementia versucht es automatisch erneut.')
 }
 
 export class Sync {
@@ -66,14 +68,16 @@ export class Sync {
   constructor(readonly writer: Writer) {}
 
   get status() {
-    if (this.enrolling) return 'Speicher wird verbunden …'
-    if (this.reserved && !this.problem) return 'Bereit'
-    if (!this.connection) return this.problem ? 'Abgleich prüfen' : 'Abgleich einrichten'
-    if (this.problem) return 'Abgleich unterbrochen'
-    if (this.replica?.conflicts.size) return 'Konflikt prüfen'
-    if (this.replica?.blocked.size) return 'Änderungen ausstehend'
-    if (!this.ready || this.replica?.pending.size || this.writer.dirty) return 'Wird abgeglichen …'
-    return 'Abgeglichen'
+    if (this.enrolling) return t('Speicher wird verbunden …')
+    if (this.reserved && !this.problem) return t('Bereit')
+    if (!this.connection) return this.problem ? t('Abgleich prüfen') : t('Abgleich einrichten')
+    if (this.problem) return t('Abgleich unterbrochen')
+    if (this.replica?.conflicts.size) return t('Konflikt prüfen')
+    if (this.replica?.blocked.size) return t('Änderungen ausstehend')
+    if(this.replica?.media?.failed) return t('Anhang ausstehend')
+    if(this.replica?.media?.busy) return t('Anhänge werden abgeglichen …')
+    if (!this.ready || this.replica?.pending.size || this.writer.dirty) return t('Wird abgeglichen …')
+    return t('Abgeglichen')
   }
 
   async start() {
@@ -94,7 +98,7 @@ export class Sync {
   get pristine() {
     const first=this.writer.saved.values().next().value
     return this.writer.saved.size===1 && first?.kind==='directory' && first.revision===1 &&
-      first.name==='Notizen' && !first.parent && !first.trashed
+      ['Notizen','Notes'].includes(first.name) && !first.parent && !first.trashed
   }
 
   private retry = () => { void this.automatic() }
@@ -188,7 +192,7 @@ export class Sync {
           ids.push(id)
         }
         initial=await readRecords(remote,ids,done=>{
-          this.progress='Notizen und Ordner werden geprüft … '+done+' von '+ids.length
+          this.progress=t('Notizen und Ordner werden geprüft … ')+done+t(' von ')+ids.length
           this.onChange()
         })
         const entries=Array.from(initial.values(),r=>upgrade(r.entry))
@@ -200,7 +204,7 @@ export class Sync {
           const names=new Set(tree.live.filter(e=>!e.depth).map(e=>e.folder.name))
           for(const local of this.writer.saved.values()) {
             if(local.kind!=='directory' || local.parent || local.trashed || !names.has(local.name)) continue
-            const base=local.name==='Notizen'?'Übernommen':local.name+' (übernommen)'
+            const base=['Notizen','Notes'].includes(local.name)?t('Übernommen'):local.name+t(' (übernommen)')
             let to=base
             for(let i=2;names.has(to);i++) to=base+' '+i
             names.add(to)
@@ -216,7 +220,7 @@ export class Sync {
         placeholder:this.pristine ? this.writer.saved.keys().next().value : this.connection?.placeholder,
         release:this.setupCode ? await proofFor(this.setupCode) : this.connection?.release}
       await this.writer.store.writeState('account',JSON.stringify(connection))
-      this.progress='Notizen werden auf diesem Gerät gesichert …'
+      this.progress=t('Notizen werden auf diesem Gerät gesichert …')
       await this.activate(connection,initial,{grant,etag})
       await this.flush()
       return 'joined'
@@ -230,7 +234,7 @@ export class Sync {
   }
 
   private get clean() {
-    return !this.writer.dirty && !this.replica?.pending.size && !this.replica?.conflicts.size && !this.replica?.blocked.size
+    return !this.writer.dirty && !this.replica?.media?.busy && !this.replica?.pending.size && !this.replica?.conflicts.size && !this.replica?.blocked.size
   }
 
   noteRead() {
@@ -281,7 +285,8 @@ export class Sync {
     this.codec?.close()
     this.codec = undefined
     this.ready = false
-    const replica = new Replica(this.writer,connection.account,connection.placeholder)
+    const media=new MediaQueue(this.writer.store,this.gateway,()=>{this.schedule(0);this.onChange()})
+    const replica = new Replica(this.writer,connection.account,connection.placeholder,media)
     await replica.load()
     this.replica = replica
     // The following LIST still checks for a concurrent change or revocation.
@@ -331,12 +336,17 @@ export class Sync {
     const candidates = this.replica!.pending
     const index = new Map<string,string>()
     let bytes=0
-    for await (const {id,etag,size} of this.gateway!.list(1000,true)) {
+    const uploaded=new Set<string>()
+    const addPart=(key:string,size?:number)=>{
+      uploaded.add(key)
+      bytes+=size===undefined ? NaN : Math.ceil(size/4096)*4096
+    }
+    for await (const {id,etag,size} of this.gateway!.list(1000,true,addPart)) {
       index.set(id,etag)
       bytes+=size===undefined ? NaN : Math.ceil(size/4096)*4096
     }
     if (!index.has('account')) throw new Error('missing-account')
-    if (Number.isSafeInteger(bytes)) this.usage={bytes,objects:index.size}
+    if (Number.isSafeInteger(bytes)) this.usage={bytes,objects:index.size+uploaded.size}
     if (index.get('account') !== this.grantTag) {
       const {grant,etag} = await unlock(this.gateway!,this.connection!.code,this.connection)
       await this.refresh(grant,etag)
@@ -345,6 +355,7 @@ export class Sync {
     index.delete('claim')
     await this.replica!.round(this.remote!,index,candidates,this.initial)
     this.initial=undefined
+    this.replica!.media?.update(this.writer.saved.values(),uploaded)
     const connection=this.connection!
     if(connection.release && this.gateway!.cloud && this.clean && [...index.keys()].some(id=>{
       const folder=this.writer.saved.get(id)
@@ -379,7 +390,7 @@ export class Sync {
       this.ready = true
     },error => {
       if(this.gateway?.cloud && String(error).includes('no-grant')) this.revoked=true
-      this.problem = this.revoked ? 'Die Freigabe wurde entzogen oder der Cloud-Bestand ist abgelaufen. Ihre lokale Kopie bleibt erhalten.' : explanation(error)
+      this.problem = this.revoked ? t('Die Freigabe wurde entzogen oder der Cloud-Bestand ist abgelaufen. Ihre lokale Kopie bleibt erhalten.') : explanation(error)
       this.backoff = Math.min(60000,this.backoff * 2 || 1000)
     }).finally(() => {
       this.running = undefined
@@ -394,9 +405,11 @@ export class Sync {
     this.stopped = true
     clearTimeout(this.timer)
     await this.running
+    await this.replica?.media?.pause()
   }
   private resume() {
     this.stopped = false
+    this.replica?.media?.resume()
     this.wake()
   }
   async manage(operation:{add:string}|{remove:string}) {
@@ -446,6 +459,21 @@ export class Sync {
     try { await this.replica!.resolve(conflict,choice) }
     finally { this.resume() }
   }
+  async restore(install:(store:Writer['store'],empty:string)=>Promise<void>) {
+    if(!this.pristine || this.connection || this.writer.dirty || this.enrolling) throw Error('not-empty')
+    this.cancelSetup()
+    this.enrolling=true
+    try {
+      await this.writer.store.alone?.()
+      const empty=this.writer.saved.keys().next().value!
+      await install(this.writer.store,empty)
+    } catch(error) {
+      this.enrolling=false
+      if(this.setupCode && !this.reserved) this.retrySetup=setTimeout(this.retry,2000)
+      throw error
+    }
+  }
+
   async logout() {
     await this.flush()
     await this.pause()

@@ -8,6 +8,7 @@ import {due,read,save} from './retention.mjs'
 
 const root='dementia/v1/'
 const record=/^dementia\/v1\/records\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const media=/^dementia\/v1\/media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/(0|[1-9][0-9]{0,6})$/
 const claim=root+'claim', access=root+'access'
 const check=(condition,message)=>{if(!condition) throw Error(message)}
 
@@ -82,7 +83,7 @@ export async function prune(config,bucket,client) {
         if(key===claim) owner=row.ETag
         else if(key===access) manifest=row.ETag
         else {
-          check(record.test(key),'unexpected-key')
+          check(record.test(key) || Number(media.exec(key)?.[1])<1048576,'unexpected-key')
           records.push(key)
         }
       }

@@ -72,10 +72,10 @@ impl Record {
             {
                 Ok(())
             }
-            (2, Content::Document { folder, blocks, .. })
+            (2 | 3, Content::Document { folder, blocks, .. })
                 if !folder.is_nil() && *folder != self.id =>
             {
-                document::validate(blocks)
+                document::validate(blocks, self.version)
             }
             (2, Content::Deleted) => Ok(()),
             _ => Err("unsupported"),

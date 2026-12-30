@@ -1,3 +1,4 @@
+import {t} from './language'
 import { v4 as uuid, v5 as stableId } from 'uuid'
 
 export type Style = 'title' | 'heading' | 'subheading' | 'text' | 'mono' | 'quote'
@@ -7,13 +8,17 @@ export const colors = {
 }
 export type Color = keyof typeof colors
 export const textColors = {
-  red: 'Rot', orange: 'Orange', green: 'Grün', blue: 'Blau', purple: 'Violett', pink: 'Rosa', gray: 'Grau',
+  red: t('Rot'), orange: 'Orange', green: t('Grün'), blue: t('Blau'), purple: t('Violett'), pink: t('Rosa'), gray: t('Grau'),
 }
 export type TextColor = keyof typeof textColors
 export const fonts = {serif:'Serif', mono:'Mono'}
-export const sizes = {small:'Klein', large:'Groß', xlarge:'Sehr groß'}
+export const sizes = {small:t('Klein'), large:t('Groß'), xlarge:t('Sehr groß')}
 export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | Color
+export type Attachment = {
+  id:string; name:string; mime:string; size:number; key:string; small:boolean
+}
 export type Run = {
+  file?: Attachment
   text: string; marks: Mark[]; color?: TextColor; font?: keyof typeof fonts; size?: keyof typeof sizes
 }
 export type Paragraph = {
@@ -27,7 +32,7 @@ interface Metadata {
   modified: number
 }
 type Header = Metadata & {version: 2; trashed: boolean}
-export type Note = Header & { kind: 'document'; folder: string; blocks: Block[]; pinned: boolean }
+export type Note = Omit<Header,'version'> & { version:2|3; kind: 'document'; folder: string; blocks: Block[]; pinned: boolean }
 export type Folder = Header & { kind: 'directory'; name: string; parent: string | null }
 export type Entry = Note | Folder | (Metadata & {kind: 'deleted'; version: 2})
 export type Stored = Entry | (Metadata & {version: 1} & (
@@ -54,7 +59,7 @@ export function newNote(folder: string): Note {
 
 // Convert in memory only. Reopening an untouched v1 note produces the same block IDs.
 export function upgrade(record: Stored): Entry {
-  if (record.version === 2) return record
+  if (record.version !== 1) return record
   const {id, modified, revision} = record
   const base = {id, modified, revision, version: 2 as const, trashed: false}
   if (record.kind === 'folder') return {...base, kind: 'directory', name: record.name, parent: null}
@@ -65,12 +70,12 @@ export function upgrade(record: Stored): Entry {
     }))}
 }
 
-export const plain = (p: Paragraph) => p.runs.map(r => r.text).join('')
+export const plain = (p: Paragraph) => p.runs.map(r => r.file?.name ?? r.text).join('')
 const blockText = (b: Block) => b.kind === 'paragraph' ? plain(b) : b.rows.flat(2).map(plain).join(' ')
 export const matches = (n: Note, query: string) => n.blocks.some(b => blockText(b).toLocaleLowerCase().includes(query))
-export const titleOf = (n: Note) => n.blocks[0].kind === 'table' ? 'Tabelle' : plain(n.blocks[0]).trim() || 'Neue Notiz'
+export const titleOf = (n: Note) => n.blocks[0].kind === 'table' ? t('Tabelle') : plain(n.blocks[0]).trim() || t('Neue Notiz')
 export const previewOf = (n: Note) => n.blocks.slice(n.blocks[0].kind === 'table' ? 0 : 1)
-  .map(blockText).find(s => s.trim())?.trim() ?? 'Kein zusätzlicher Text'
+  .map(blockText).find(s => s.trim())?.trim() ?? t('Kein zusätzlicher Text')
 export const isEmpty = (n: Note) => n.blocks.length === 1 && n.blocks[0].kind === 'paragraph'
   && !plain(n.blocks[0]) && n.blocks[0].list === 'text'
 
@@ -78,7 +83,7 @@ export function duplicate(note: Note): Note {
   const copy = (p: Paragraph) => ({...p, id: uuid()})
   const blocks = note.blocks.map((b): Block => b.kind === 'paragraph'
     ? {...b, id: uuid()} : {...b, id: uuid(), rows: b.rows.map(r => r.map(c => c.map(copy)))})
-  return {...newNote(note.folder), blocks}
+  return {...newNote(note.folder), version:note.version, blocks}
 }
 
 // Folder deletion is a single write. Descendants follow their parent into and out of the trash.
@@ -110,4 +115,23 @@ export function hierarchy(folders: Folder[]) {
     return false
   }
   return { byId, children, hidden, within, live: ordered.filter(({folder}) => !hidden.has(folder.id)) }
+}
+
+export function paragraphs(note:Note) {
+  return note.blocks.flatMap(b=>b.kind==='paragraph' ? [b] : b.rows.flat(2))
+}
+
+export function attachments(entry:Entry) {
+  if(entry.kind!=='document' || entry.version!==3) return []
+  return paragraphs(entry).flatMap(p=>p.runs.flatMap(r=>r.file ? [r.file] : []))
+}
+
+// Pending files stay in the local document. Publish independently edited text
+// at the same paragraph IDs, without promising an incomplete object to peers.
+export function publishable(entry:Entry, ready:(file:Attachment)=>boolean):Entry {
+  if(entry.kind!=='document' || !attachments(entry).some(file=>!ready(file))) return entry
+  const projected=structuredClone(entry)
+  for(const p of paragraphs(projected)) p.runs=p.runs.filter(r=>!r.file || ready(r.file))
+  if (!attachments(projected).length) projected.version=2
+  return projected
 }

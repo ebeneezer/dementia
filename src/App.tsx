@@ -1,3 +1,10 @@
+import {AndroidShare} from './AndroidShare'
+import {t,locale} from './language'
+import {Backup} from './Backup'
+import {saveFile} from './files'
+import {pdf,markdown} from './export'
+import {Attach,insertFiles,FileDialog,Thumbnail,type FileActions,type SelectedFile} from './Attachments'
+import {attachments} from './model'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Sync } from './sync'
@@ -15,22 +22,22 @@ import { FormatPanel, insertTable, TableHandles } from './Formatting'
 import { ContextMenu, DateGrouping, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
 
 const narrow = matchMedia('(max-width: 720px)')
-const dateTime = new Intl.DateTimeFormat('de-DE', { dateStyle: 'long', timeStyle: 'short' })
-const clock = new Intl.DateTimeFormat('de-DE', { timeStyle: 'short' })
-const shortDate = new Intl.DateTimeFormat('de-DE', { dateStyle: 'short' })
+const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' })
+const clock = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
+const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: 'short' })
 function countLabel(notes: number, folders: number) {
-  const label = notes === 1 ? '1 Notiz' : notes + ' Notizen'
+  const label = notes === 1 ? t('1 Notiz') : notes + t(' Notizen')
   if (!folders) return label
-  return folders + ' Ordner' + (notes ? ' · ' + label : '')
+  return folders + t(' Ordner') + (notes ? ' · ' + label : '')
 }
 
 function dateGroup(time: number) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  if (time >= +today) return 'Heute'
-  if (time >= today.setDate(today.getDate() - 1)) return 'Gestern'
-  if (time >= today.setDate(today.getDate() - 6)) return 'Vorherige 7 Tage'
-  return 'Älter'
+  if (time >= +today) return t('Heute')
+  if (time >= today.setDate(today.getDate() - 1)) return t('Gestern')
+  if (time >= today.setDate(today.getDate() - 6)) return t('Vorherige 7 Tage')
+  return t('Älter')
 }
 
 type ActionProps = {
@@ -49,7 +56,7 @@ function Action({ label, children, ...props }: ActionProps) {
 type Pane = 'folders' | 'list' | 'editor'
 type Sort = 'modified' | 'title'
 const byDate = (a: Note, b: Note) => b.modified - a.modified
-const byTitle = (a: Note, b: Note) => titleOf(a).localeCompare(titleOf(b), 'de')
+const byTitle = (a: Note, b: Note) => titleOf(a).localeCompare(titleOf(b), locale)
 const pinnedFirst = (sort: Sort) => (a: Note, b: Note) =>
   Number(b.pinned) - Number(a.pinned) || (sort === 'title' ? byTitle : byDate)(a,b)
 
@@ -58,6 +65,11 @@ export default function App({ store }: { store: Store }) {
   const [sync] = useState(() => new Sync(writer))
   const [showSync,setShowSync] = useState(false)
   useSyncExternalStore(sync.subscribe, sync.snapshot)
+  const [backup,setBackup]=useState<'save'|'restore'>()
+  const [file,setFile]=useState<SelectedFile>()
+  const [fileError,setFileError]=useState('')
+  const inserting=useRef(0)
+  const actions:FileActions={store,open:setFile,error:setFileError,busy:delta=>{inserting.current+=delta}}
   const [problem, setProblem] = useState('')
   const [folders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
     .sort((a, b) => a.modified - b.modified))
@@ -116,8 +128,8 @@ export default function App({ store }: { store: Store }) {
     (term ? matches(n,term) : trash || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query), [notes,folder,query,sort,tree,trash])
   const pinned = !trash && visible[0]?.pinned
-  const section = (n: Note) => n.pinned && !trash ? 'Angeheftet'
-    : grouped ? dateGroup(n.modified) : pinned ? 'Notizen' : ''
+  const section = (n: Note) => n.pinned && !trash ? t('Angeheftet')
+    : grouped ? dateGroup(n.modified) : pinned ? t('Notizen') : ''
   const summary = countLabel(visible.length, visibleFolders.length)
   const current = notes.find(n => n.id === selected && inTrash(n) === trash)
   const latest = useRef(current)
@@ -141,7 +153,7 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current
+  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current && !file && !inserting.current
   writer.onReceive = entry => {
     if (entry.kind === 'document' && latest.current?.id === entry.id && editor.current && scroll.current) {
       latest.current = entry
@@ -209,7 +221,7 @@ export default function App({ store }: { store: Store }) {
   useEffect(() => {
     writer.onChange = () => setProblem(writer.error)
     const guard = (e: BeforeUnloadEvent) => {
-      if (writer.dirty) { e.preventDefault(); e.returnValue = true }
+      if (writer.dirty || inserting.current) { e.preventDefault(); e.returnValue = true }
     }
     const resize = () => setMobile(narrow.matches)
     const back = (event: PopStateEvent) => {
@@ -237,10 +249,11 @@ export default function App({ store }: { store: Store }) {
       if (trash || latest.current?.id !== current.id) return
       if (draft.current === current.id) draft.current = undefined
       const updated: Note = { ...latest.current, blocks, modified: Date.now() }
+      if(updated.version===2 && attachments({...updated,version:3}).length) updated.version=3
       latest.current = updated
       writer.write(updated)
       setNotes(old => old.map(note => note.id === updated.id ? updated : note))
-    })
+    },actions)
     editor.current = instance
     const page = scroll.current!
     // A keyboard resize doesn't produce an editor transaction. Reveal the
@@ -355,7 +368,7 @@ export default function App({ store }: { store: Store }) {
         next.trashed = true
         if (tree.within(folder.id, item.id)) {
           const remaining = tree.live.find(({folder:f}) => !tree.within(f.id,item.id))?.folder
-          const fallback = remaining ?? newFolder('Notizen')
+          const fallback = remaining ?? newFolder(t('Notizen'))
           if (!remaining) write(fallback)
           chooseFolder(fallback, 'folders')
         }
@@ -376,14 +389,14 @@ export default function App({ store }: { store: Store }) {
       if (selected === note.id && editor.current) {
         const {state,view} = editor.current
         const title = state.doc.firstChild!
-        if (title.type.name === 'paragraph') {
+        if (title.type.name === 'paragraph' && first.kind==='paragraph' && !first.runs.some(r=>r.file)) {
           view.dispatch(state.tr.insertText(value,1,1+title.content.size))
         } else {
           view.dispatch(state.tr.insert(0,state.schema.nodes.paragraph.create({style:'title'},state.schema.text(value))))
         }
         return
       }
-      next.blocks = first.kind === 'paragraph'
+      next.blocks = first.kind === 'paragraph' && !first.runs.some(r=>r.file)
         ? [{...first,runs:[{...(first.runs[0] ?? {marks:[]}),text:value}]},...note.blocks.slice(1)]
         : [paragraph(value,'title'),...note.blocks]
     }
@@ -412,6 +425,13 @@ export default function App({ store }: { store: Store }) {
   function run(task: Task, item?:Item) {
     setMenu(false)
     setContext(undefined)
+    if((task==='markdown' || task==='pdf') && item?.kind==='document') {
+      const note=latest.current?.id===item.id ? latest.current : item
+      void (task==='markdown'?markdown:pdf)(store,note)
+        .then(data=>saveFile(data,titleOf(note).slice(0,170)+(task==='pdf'?'.pdf':'.md')))
+        .catch(()=>setFileError(t('Export fehlgeschlagen. Bitte die lokalen Originale und den Speicherplatz prüfen.')))
+      return
+    }
     if (!mobile && task === 'create' && item) {
       setCollapsed(prev => {const set = new Set(prev); set.delete(item.id); return set})
     }
@@ -451,7 +471,7 @@ export default function App({ store }: { store: Store }) {
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (showSync || prompt || e.defaultPrevented || e.isComposing) return
+      if (showSync || prompt || file || document.querySelector('dialog[open]') || e.defaultPrevented || e.isComposing) return
       if (e.key === 'Escape') {
         if (context) setContext(undefined)
         else if (menu) setMenu(false)
@@ -481,50 +501,51 @@ export default function App({ store }: { store: Store }) {
     return () => window.removeEventListener('keydown', keys)
   })
 
-  const newAction = <Action label="Neue Notiz" onClick={compose}><SquarePen /></Action>
-  const folderAction = <Action label="Neuer Ordner" onClick={() => run('create')}><FolderPlus /></Action>
+  const newAction = <Action label={t('Neue Notiz')} onClick={compose}><SquarePen /></Action>
+  const folderAction = <Action label={t('Neuer Ordner')} onClick={() => run('create')}><FolderPlus /></Action>
   const historyTools = <>
-    <Action label="Rückgängig" disabled={!toolbar?.undo || trash} onClick={() => editor.current?.chain().focus().undo().run()}><Undo2 /></Action>
-    <Action label="Wiederholen" disabled={!toolbar?.redo || trash} onClick={() => editor.current?.chain().focus().redo().run()}><Redo2 /></Action>
+    <Action label={t('Rückgängig')} disabled={!toolbar?.undo || trash} onClick={() => editor.current?.chain().focus().undo().run()}><Undo2 /></Action>
+    <Action label={t('Wiederholen')} disabled={!toolbar?.redo || trash} onClick={() => editor.current?.chain().focus().redo().run()}><Redo2 /></Action>
   </>
   const toolsBar = <>
-    <Action label="Formatierung" disabled={!current || trash} pressed={format}
+    <Action label={t('Formatierung')} disabled={!current || trash} pressed={format}
       onClick={() => format ? closeFormat(true) : setFormat(true)}><b className="aa">Aa</b></Action>
-    <Action label="Checkliste" disabled={!current || trash} pressed={toolbar?.kind === 'task'}
+    <Action label={t('Checkliste')} disabled={!current || trash} pressed={toolbar?.kind === 'task'}
       onClick={() => {const ed = editor.current!;toggleList(ed,'task');ed.view.focus()}}><ListChecks /></Action>
-    <Action label="Strichliste" disabled={!current || trash} pressed={toolbar?.kind === 'dash'}
+    <Action label={t('Strichliste')} disabled={!current || trash} pressed={toolbar?.kind === 'dash'}
       onClick={() => {const ed = editor.current!;toggleList(ed,'dash');ed.view.focus()}}><ListMinus /></Action>
-    <Action label="Tabelle einfügen" disabled={!current || trash || toolbar?.table}
+    <Attach editor={()=>editor.current} actions={actions} disabled={!current || trash}/>
+    <Action label={t('Tabelle einfügen')} disabled={!current || trash || toolbar?.table}
       onClick={() => insertTable(editor.current!)}><Table2 /></Action>
   </>
   const formatPanel = format && editor.current && !trash &&
     <FormatPanel editor={editor.current} mobile={mobile} close={closeFormat}/>
-  const moreAction = current && <Action label="Notizoptionen" onClick={() => {
-    const anchor = host.current!.closest('.editor')!.querySelector('[aria-label="Notizoptionen"]')!.getBoundingClientRect()
+  const moreAction = current && <Action label={t('Notizoptionen')} onClick={() => {
+    const anchor = host.current!.closest('.editor')!.querySelector('[aria-label="'+t('Notizoptionen')+'"]')!.getBoundingClientRect()
     setContext({item:current,x:anchor.left,y:anchor.bottom})
   }}><CircleEllipsis/></Action>
   const searchBox = <label className="search"><Search />
-    <input ref={searchField} placeholder="Suchen" type="search" aria-label="Notizen durchsuchen"
+    <input ref={searchField} placeholder={t('Suchen')} type="search" aria-label={t('Notizen durchsuchen')}
       value={search} onChange={e => filter(e.target.value)} />
-    {search && <button aria-label="Suche löschen" onClick={() => filter('')}><X /></button>}
+    {search && <button aria-label={t('Suche löschen')} onClick={() => filter('')}><X /></button>}
   </label>
 
   return <main className={'workspace ' + (sidebar ? '' : 'collapsed')} data-pane={pane}>
-    <section className="folders" aria-label="Ordner" inert={mobile && pane !== 'folders'} aria-hidden={mobile && pane !== 'folders'}>
+    <section className="folders" aria-label={t('Ordner')} inert={mobile && pane !== 'folders'} aria-hidden={mobile && pane !== 'folders'}>
       <header>
-        {!mobile && <Action label="Seitenleiste ausblenden" onClick={() => setSidebar(false)}><PanelLeft /></Action>}
+        {!mobile && <Action label={t('Seitenleiste ausblenden')} onClick={() => setSidebar(false)}><PanelLeft /></Action>}
         <span className="spacer" />
         {folderAction}
       </header>
-      {mobile && <h1>Ordner</h1>}
+      {mobile && <h1>{t('Ordner')}</h1>}
       <div className="folderRows">
-        <h3>{sync.connection ? 'Dementia Cloud' : 'Auf diesem Gerät'}</h3>
+        <h3>{sync.connection ? 'Dementia Cloud' : t('Auf diesem Gerät')}</h3>
         {tree.live.map(({folder:f,depth}) => {
           if ([...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
           const creating = inlineParent?.id === f.id
           const parent = creating || tree.children.get(f.id)?.some(c => !c.trashed)
           return <LibraryItem key={f.id} item={f} show={setContext}>
-            {parent && <button className="branch" style={{left:depth*14}} aria-label={collapsed.has(f.id) ? 'Unterordner anzeigen' : 'Unterordner ausblenden'}
+            {parent && <button className="branch" style={{left:depth*14}} aria-label={collapsed.has(f.id) ? t('Unterordner anzeigen') : t('Unterordner ausblenden')}
               aria-expanded={!collapsed.has(f.id)} onClick={() => {
                 const next = new Set(collapsed)
                 if (next.has(f.id)) next.delete(f.id); else next.add(f.id)
@@ -555,7 +576,7 @@ export default function App({ store }: { store: Store }) {
             </button>
             {creating && <div className="folderDraft" style={{paddingLeft:24 + depth*14}}>
               <FolderIcon/>
-              <input aria-label="Ordnername" autoFocus defaultValue="Neuer Ordner" onFocus={e => e.currentTarget.select()}
+              <input aria-label={t('Ordnername')} autoFocus defaultValue={t('Neuer Ordner')} onFocus={e => e.currentTarget.select()}
                 onBlur={() => setPrompt(undefined)}
                 onKeyDown={e => {
                   if (e.nativeEvent.isComposing) return
@@ -567,33 +588,33 @@ export default function App({ store }: { store: Store }) {
           </LibraryItem>
         })}
         <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
-          <Trash2/><span>Papierkorb</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
+          <Trash2/><span>{t('Papierkorb')}</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
         </button>
       </div>
-      <button className="syncButton" aria-label="Abgleich" onClick={() => setShowSync(true)}>
+      <button className="syncButton" aria-label={t('Abgleich')} onClick={() => setShowSync(true)}>
         <Cloud/>{sync.status}
       </button>
     </section>
-    <section className="notes" aria-label="Notizenliste" inert={mobile && pane !== 'list'} aria-hidden={mobile && pane !== 'list'}>
+    <section className="notes" aria-label={t('Notizenliste')} inert={mobile && pane !== 'list'} aria-hidden={mobile && pane !== 'list'}>
       <header>
-        {mobile ? <button className="back" onClick={() => navigate('folders')}><ChevronLeft />Ordner</button>
+        {mobile ? <button className="back" onClick={() => navigate('folders')}><ChevronLeft />{t('Ordner')}</button>
           : <>
-            {!sidebar && <Action label="Seitenleiste einblenden" onClick={() => setSidebar(true)}><PanelLeft /></Action>}
-            <div className="listTitle"><strong>{query ? 'Suchergebnisse' : trash ? 'Papierkorb' : folder.name}</strong>
+            {!sidebar && <Action label={t('Seitenleiste einblenden')} onClick={() => setSidebar(true)}><PanelLeft /></Action>}
+            <div className="listTitle"><strong>{query ? t('Suchergebnisse') : trash ? t('Papierkorb') : folder.name}</strong>
               <small>{summary}</small></div>
           </>}
         <span className="spacer" />
-        <Action label="Listenoptionen" onClick={() => setMenu(!menu)}><CircleEllipsis /></Action>
+        <Action label={t('Listenoptionen')} onClick={() => setMenu(!menu)}><CircleEllipsis /></Action>
         {menu && <>
           <div className="scrim" onClick={() => setMenu(false)} />
-          <div className="menu" role="group" aria-label="Listenoptionen">
-            <h3>Sortieren nach</h3>
+          <div className="menu" role="group" aria-label={t('Listenoptionen')}>
+            <h3>{t('Sortieren nach')}</h3>
             {(['modified', 'title'] as const).map(s =>
               <button key={s} aria-pressed={sort === s} onClick={() => {
                 localStorage.setItem('sortNotes',s)
                 setSort(s); setMenu(false)
               }}>
-                {sort === s && <Check />} {s === 'modified' ? 'Bearbeitungsdatum' : 'Titel'}
+                {sort === s && <Check />} {s === 'modified' ? t('Bearbeitungsdatum') : t('Titel')}
               </button>)}
             <hr />
             <DateGrouping options={groupOptions} folderId={groupFolder} close={() => setMenu(false)}/>
@@ -601,26 +622,30 @@ export default function App({ store }: { store: Store }) {
             <button onClick={() => {
               localStorage.setItem('sortCompleted', automatic ? 'manual' : 'auto')
               setAutomatic(!automatic); setMenu(false)
-            }}>{automatic && <Check />} Erledigtes nach unten</button>
+            }}>{automatic && <Check />} {t('Erledigtes nach unten')}</button>
+            <hr/>
+            <button onClick={()=>{setMenu(false);setBackup('save')}}>{t('Sicherung erstellen …')}</button>
+            <button onClick={()=>{setMenu(false);setBackup('restore')}}>{t('Sicherung wiederherstellen …')}</button>
           </div>
         </>}
       </header>
-      {mobile && <><h1>{query ? 'Suchergebnisse' : trash ? 'Papierkorb' : folder.name}</h1>{searchBox}</>}
+      {mobile && <><h1>{query ? t('Suchergebnisse') : trash ? t('Papierkorb') : folder.name}</h1>{searchBox}</>}
       <div className="rows" ref={list}>
-        {visibleFolders.length > 0 && <h2>Ordner</h2>}
+        {visibleFolders.length > 0 && <h2>{t('Ordner')}</h2>}
         {visibleFolders.map(f =>
           <LibraryItem key={f.id} item={f} show={setContext}>
-            <button className="folder" onClick={() => run('restore',f)} title="Ordner wiederherstellen">
+            <button className="folder" onClick={() => run('restore',f)} title={t('Ordner wiederherstellen')}>
               <FolderIcon/><span>{f.name}</span><RotateCcw/>
             </button>
           </LibraryItem>)}
         {!visible.length && !visibleFolders.length &&
-          <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}
+          <div className="empty">{query ? t('Keine Treffer') : trash ? t('Papierkorb ist leer') : t('Keine Notizen')}
             {!query && !trash && !sync.connection && !store.localOnly && sync.pristine &&
-              <button disabled={sync.enrolling} onClick={()=>setShowSync(true)}>Gerät verbinden</button>}
+              <button disabled={sync.enrolling} onClick={()=>setShowSync(true)}>{t('Gerät verbinden')}</button>}
           </div>}
         {visible.map((note, i) => {
           const label = section(note)
+          const firstFile=attachments(note)[0]
           return <div key={note.id}>
             {label && (!i || section(visible[i-1]) !== label) && <h2>{label}</h2>}
             <LibraryItem item={note} show={setContext}>
@@ -632,8 +657,9 @@ export default function App({ store }: { store: Store }) {
                 }} onDragEnd={() => {dragging.current = undefined; setDropTarget(undefined)}} onClick={() => {
                 setSelected(note.id); navigate('editor')
               }}>
+                {firstFile && <Thumbnail key={firstFile.id} file={firstFile} store={store}/>}
                 <strong>{note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
-                <span><time>{(dateGroup(note.modified) === 'Heute' ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
+                <span><time>{(dateGroup(note.modified) === t('Heute') ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
                 {(query || trash) && <small><FolderIcon/>{tree.byId.get(note.folder)?.name}</small>}
               </button>
             </LibraryItem>
@@ -650,18 +676,18 @@ export default function App({ store }: { store: Store }) {
       <header>
         {mobile ? <>
           <button className="back" onClick={() => { editor.current?.commands.blur(); navigate('list') }}>
-            <ChevronLeft />{query ? 'Suche' : 'Notizen'}</button>
+            <ChevronLeft />{query ? t('Suche') : t('Notizen')}</button>
           <span className="spacer" />
           {!trash && historyTools}{moreAction}
-          {!trash && <button className="done" onClick={() => {setFormat(false);editor.current?.commands.blur()}}>Fertig</button>}
+          {!trash && <button className="done" onClick={() => {setFormat(false);editor.current?.commands.blur()}}>{t('Fertig')}</button>}
         </> : <>
           {!trash && <>{newAction}<span className="separator"/>{toolsBar}<span className="separator"/>{historyTools}</>}
           {moreAction}<span className="spacer"/>{searchBox}
         </>}
       </header>
       {!mobile && formatPanel}
-      {trash && current && <div className="restoreBar">Im Papierkorb
-        <button onClick={() => run('restore',current)}><RotateCcw/>Wiederherstellen</button></div>}
+      {trash && current && <div className="restoreBar">{t('Im Papierkorb')}
+        <button onClick={() => run('restore',current)}><RotateCcw/>{t('Wiederherstellen')}</button></div>}
       <div className="page" ref={scroll}>
         {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
         <div ref={host} className="paper" inert={trash}/>
@@ -669,6 +695,13 @@ export default function App({ store }: { store: Store }) {
       {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current} mobile={mobile}/>}
       {mobile && !trash && (formatPanel || <footer>{toolsBar}<span className="spacer" />{newAction}</footer>)}
     </section>
+    <AndroidShare current={!!current && !trash && (!mobile || pane==='editor')} attach={(files,newNote)=>{
+      if(newNote) flushSync(()=>compose())
+      if(editor.current) void insertFiles(editor.current,actions,files)
+    }}/>
+    {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
+    {file && <FileDialog selected={file} store={store} close={()=>{setFile(undefined);editor.current?.view.focus()}}/>}
+    {fileError && <aside role="alert">{fileError}<button onClick={()=>setFileError('')}>OK</button></aside>}
     {showSync && <SyncDialog sync={sync} close={() => setShowSync(false)}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
@@ -676,7 +709,7 @@ export default function App({ store }: { store: Store }) {
     {prompt && !inlineParent && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}
       apply={value => apply(prompt.task,prompt.item,value)}/>}
     {problem ? <aside role="alert">{problem}
-      <button onClick={() => void writer.flush()}>Erneut versuchen</button></aside>
+      <button onClick={() => void writer.flush()}>{t('Erneut versuchen')}</button></aside>
       : import.meta.env.PROD && <OfflineNotice />}
   </main>
 }

@@ -7,6 +7,7 @@ function paragraphJSON(p: Paragraph): JSONContent {
   return {
     type: 'paragraph', attrs: {id, kind: list, style, checked, folded, indent},
     content: p.runs.map(run => {
+      if(run.file) return {type:'attachment',attrs:{file:run.file}}
       const marks: JSONContent['marks'] = run.marks.map(m => Object.hasOwn(colors, m)
         ? {type: 'highlight', attrs: {color: colors[m as Color]}} : {type: m})
       if (run.color) marks.push({type: 'textColor', attrs: {color: run.color}})
@@ -29,6 +30,10 @@ function readParagraph(node: Node): Paragraph {
   const {id, style, kind, checked, folded, indent} = node.attrs
   const runs: Run[] = []
   node.forEach(child => {
+    if(child.type.name==='attachment') {
+      runs.push({text:'\ufffc',marks:[],file:child.attrs.file})
+      return
+    }
     const run: Run = {text: child.text!, marks: []}
     for (const mark of child.marks) {
       if (mark.type.name === 'textColor') run.color = mark.attrs.color

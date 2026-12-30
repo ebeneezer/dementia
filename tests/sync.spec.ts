@@ -11,7 +11,7 @@ interface ObjectVersion { bytes: Buffer; etag: string }
 // bucket per test, without administrative access to an actual deployment.
 function bucket() {
   const objects = new Map<string,ObjectVersion>()
-  const state = {unavailable:false,empty:false,lostReply:false,failures:0,conditional:0}
+  const state = {unavailable:false,empty:false,lostReply:false,failures:0,conditional:0,stallMedia:false,stalled:0}
   const server = createServer(async (req,res) => {
     res.setHeader('Access-Control-Allow-Origin','*')
     res.setHeader('Access-Control-Allow-Headers',req.headers['access-control-request-headers'] ?? '*')
@@ -22,6 +22,10 @@ function bucket() {
     if (state.unavailable) { state.failures++; return res.writeHead(503).end() }
     const url = new URL(req.url!,'http://127.0.0.1')
     const key = url.pathname.substring('/dementia-test-local/'.length)
+    if(state.stallMedia && key.includes('/media/') && key.endsWith('/1')) {
+      state.stalled++
+      return res.writeHead(503).end()
+    }
     const previous = objects.get(key)
     if (url.searchParams.get('list-type') === '2') {
       const prefix = url.searchParams.get('prefix')!
@@ -114,7 +118,7 @@ async function replaceLine(p:Page, i:number, text:string) {
 
 test('D-06/07/09 · drei Profile, Auswahl, Freigabe, Schlüsselwechsel, Abmeldung und Wiederherstellung',async ({page:a,browser,s3}) => {
   test.setTimeout(60000)
-  const b = await browser.newPage(), c = await browser.newPage()
+  const b = await browser.newPage({locale:'de-DE'}), c = await browser.newPage({locale:'de-DE'})
   const errors:string[] = []
   for (const p of [a,b,c]) p.on('pageerror', e => errors.push(e.message))
   try {
@@ -198,7 +202,7 @@ test('D-06/07/09 · drei Profile, Auswahl, Freigabe, Schlüsselwechsel, Abmeldun
 
 test('D-08 · Neustart offline, getrennte Änderungen, Ausfall und verlorene Antwort',async ({page:a,browser,s3}) => {
   test.setTimeout(60000)
-  const b = await browser.newPage()
+  const b = await browser.newPage({locale:'de-DE'})
   try {
     await configure(a,s3.endpoint)
     const code = await authorize(a,'Zweitgerät')
@@ -245,7 +249,7 @@ test('D-08 · Neustart offline, getrennte Änderungen, Ausfall und verlorene Ant
 })
 
 test('D-08 · endgültiges Löschen gegen Offline-Änderung bleibt nach Neustart auflösbar',async ({page:a,browser,s3}) => {
-  const b = await browser.newPage()
+  const b = await browser.newPage({locale:'de-DE'})
   try {
     await configure(a,s3.endpoint)
     const code = await authorize(a,'Test')
@@ -287,7 +291,7 @@ if (process.env.DEMENTIA_RGW_SYNC_TEST) {
     test.setTimeout(60000)
     const access:GatewayAccess = JSON.parse(readFileSync(process.env.DEMENTIA_RGW_SYNC_TEST!,'utf8'))
     expect(access.bucket).toMatch(/^dementia-test-/)
-    const b = await browser.newPage(), c = await browser.newPage()
+    const b = await browser.newPage({locale:'de-DE'}), c = await browser.newPage({locale:'de-DE'})
     try {
       await configure(a,access.endpoint,undefined,access)
       const mac = await authorize(a,'Mac')
@@ -322,7 +326,7 @@ if (process.env.DEMENTIA_RGW_SYNC_TEST) {
 }
 
 test('D-08 · widersprüchliche Änderungen als zwei vollständige Notizen sichern',async ({page:a,browser,s3}) => {
-  const b = await browser.newPage()
+  const b = await browser.newPage({locale:'de-DE'})
   try {
     await configure(a,s3.endpoint)
     const code = await authorize(a,'Test')
@@ -351,7 +355,7 @@ test('D-08 · widersprüchliche Änderungen als zwei vollständige Notizen siche
 })
 
 test('D-06 · nach Verlust des Hauptgeräts alle alten Codes sperren',async ({page:a,browser,s3}) => {
-  const b = await browser.newPage()
+  const b = await browser.newPage({locale:'de-DE'})
   try {
     const old = await configure(a,s3.endpoint)
     await close(a)
@@ -450,7 +454,7 @@ test('D-07 · im schmalen Fenster einrichten, Meldung bei falschem Code, kein Up
 })
 
 test('D-07 · Empfang verändert weder Leseposition noch lokale Rückgängig-Schritte',async ({page:a,browser,s3}) => {
-  const b = await browser.newPage()
+  const b = await browser.newPage({locale:'de-DE'})
   try {
     await configure(a,s3.endpoint)
     const code = await authorize(a,'Test')
@@ -483,7 +487,7 @@ test('D-07 · Empfang verändert weder Leseposition noch lokale Rückgängig-Sch
 })
 
 test('D-07 · laufende Texteingabe bei einer Änderung in einer anderen Zeile',async ({page:a,browser,s3})=>{
-  const b=await browser.newPage()
+  const b=await browser.newPage({locale:'de-DE'})
   try {
     await configure(a,s3.endpoint)
     const code=await authorize(a,'Test')
@@ -512,4 +516,49 @@ test('D-07 · laufende Texteingabe bei einer Änderung in einer anderen Zeile',a
     await b.keyboard.insertText('!')
     await expect(editor(a).locator('p').nth(1)).toHaveText('Kaffee ohne Koffein!')
   } finally {await b.close()}
+})
+
+test('D-12 · Text hat Vorrang, Übertragung nach Neustart fortsetzen',async({browser,s3})=>{
+  const a=await browser.newPage({locale:'de-DE'}), b=await browser.newPage({locale:'de-DE'})
+  const code=await configure(a,s3.endpoint)
+  await close(a)
+  await shopping(a)
+  await connected(a)
+  await configure(b,s3.endpoint,code)
+  await connected(b)
+  await close(b)
+  const path='/dementia/v1/media/'
+  const part=(n:number)=>Array.from(s3.objects.keys()).filter(k=>k.includes('media/') && k.endsWith('/'+n))
+  s3.state.stallMedia=true
+  const data=Buffer.alloc(1_048_594,37)
+  await button(a,'Anhängen').click()
+  const pick=a.waitForEvent('filechooser')
+  await a.getByText('Datei anhängen',{exact:true}).click()
+  await (await pick).setFiles({name:'Binärdatei.bin',mimeType:'application/octet-stream',buffer:data})
+  await expect(a.locator('.attachment')).toBeVisible()
+  await expect.poll(()=>part(0).length).toBe(1)
+  await a.keyboard.insertText('weitergeschrieben')
+  await expect(editor(b)).toContainText('weitergeschrieben')
+  await expect(b.locator('.attachment')).toHaveCount(0)
+  const before=s3.objects.get(part(0)[0])!.etag
+  await expect.poll(()=>s3.state.stalled).toBeGreaterThan(0)
+  expect(part(1)).toHaveLength(0)
+  await a.reload()
+  await expect(a.locator('.attachment')).toBeVisible()
+  s3.state.stallMedia=false
+  await connected(a)
+  await expect(b.locator('.attachment')).toContainText('Binärdatei.bin')
+  await connected(b)
+  expect(s3.objects.get(part(0)[0])!.etag).toBe(before)
+  expect(part(1)).toHaveLength(1)
+  for(const [key,value] of s3.objects) {
+    expect(value.bytes.includes('Binärdatei.bin')).toBe(false)
+    if(('/'+key).includes(path)) expect(value.bytes.includes(data.subarray(0,64))).toBe(false)
+  }
+  await b.locator('.attachment').click()
+  const saved=b.waitForEvent('download')
+  await button(b,'Original sichern').click()
+  expect(readFileSync(await (await saved).path()).equals(data)).toBe(true)
+  await a.close()
+  await b.close()
 })

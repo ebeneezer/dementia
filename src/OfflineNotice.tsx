@@ -1,3 +1,4 @@
+import {t} from './language'
 import { useEffect, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
 import { X } from 'lucide-react'
@@ -5,7 +6,7 @@ import { X } from 'lucide-react'
 async function prepareOffline(watch: (registration: ServiceWorkerRegistration) => void) {
   if (isTauri()) return
   if (!('serviceWorker' in navigator)) {
-    return 'Öffnen Sie die Seite in einem Browser mit aktivierten Service Workern.'
+    return t('Öffnen Sie die Seite in einem Browser mit aktivierten Service Workern.')
   }
   let container: ServiceWorkerContainer | undefined
   try {
@@ -18,20 +19,20 @@ async function prepareOffline(watch: (registration: ServiceWorkerRegistration) =
       await new Promise<void>(resolve => worker.addEventListener('statechange', () => resolve(), { once: true }))
     }
     if ((!worker || worker.state === 'redundant') && !registration.active && !registration.waiting) {
-      return 'Die App-Dateien konnten nicht gespeichert werden. Prüfen Sie Verbindung und freien Speicher.'
+      return t('Die App-Dateien konnten nicht gespeichert werden. Prüfen Sie Verbindung und freien Speicher.')
     }
     watch(registration)
   } catch (error) {
     if (container?.controller) return
     if (/certificate|zertifikat|\bSSL\b|\bTLS\b/i.test(String(error))) {
-      return 'Der Browser hat das HTTPS-Zertifikat abgelehnt. Öffnen Sie die Seite mit einem vertrauenswürdigen Zertifikat.'
+      return t('Der Browser hat das HTTPS-Zertifikat abgelehnt. Öffnen Sie die Seite mit einem vertrauenswürdigen Zertifikat.')
     }
     if (error instanceof DOMException && error.name === 'SecurityError') {
-      return 'Der Browser blockiert den Offline-Start. Prüfen Sie das HTTPS-Zertifikat und die Website-Einstellungen.'
+      return t('Der Browser blockiert den Offline-Start. Prüfen Sie das HTTPS-Zertifikat und die Website-Einstellungen.')
     }
     return navigator.onLine
-      ? 'Prüfen Sie die Website-Einstellungen oder öffnen Sie die Seite in einem anderen Browser.'
-      : 'Laden Sie die Seite erneut, sobald die Verbindung wiederhergestellt ist.'
+      ? t('Prüfen Sie die Website-Einstellungen oder öffnen Sie die Seite in einem anderen Browser.')
+      : t('Laden Sie die Seite erneut, sobald die Verbindung wiederhergestellt ist.')
   }
 }
 
@@ -71,12 +72,12 @@ export function OfflineNotice() {
   }, [])
 
   if (update) return <aside role="status">
-    <div><strong>Update bereit.</strong> Schließen Sie alle Dementia-Tabs und öffnen Sie die Web-App erneut.</div>
-    <button aria-label="Hinweis schließen" onClick={()=>setUpdate(false)}><X/></button>
+    <div><strong>{t('Update bereit.')}</strong> {t('Schließen Sie alle Dementia-Tabs und öffnen Sie die Web-App erneut.')}</div>
+    <button aria-label={t('Hinweis schließen')} onClick={()=>setUpdate(false)}><X/></button>
   </aside>
   if (!message) return null
   return <aside id="offline-error" role="alert">
-    <div><strong>Offline-Start nicht verfügbar.</strong> {message}</div>
-    <button aria-label="Hinweis schließen" onClick={() => setMessage(undefined)}><X /></button>
+    <div><strong>{t('Offline-Start nicht verfügbar.')}</strong> {message}</div>
+    <button aria-label={t('Hinweis schließen')} onClick={() => setMessage(undefined)}><X /></button>
   </aside>
 }

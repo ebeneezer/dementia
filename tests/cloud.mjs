@@ -19,7 +19,7 @@ const connected=p=>expect(status(p)).toHaveText('Abgeglichen',{timeout:14000})
 const issued=new Set()
 let lost=true, calls=0, releases=0, denyRead=false, lostRelease=true
 async function page(phone=false) {
-  const p=await browser.newPage({serviceWorkers:'block',userAgent:phone?'Mozilla/5.0 (Linux; Android 15)':undefined})
+  const p=await browser.newPage({locale:'de-DE',serviceWorkers:'block',userAgent:phone?'Mozilla/5.0 (Linux; Android 15)':undefined})
   p.setDefaultTimeout(12000)
   await p.addInitScript(()=>{
     // Neither headless test runner has a camera. Only scan() below

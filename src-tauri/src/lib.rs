@@ -91,6 +91,65 @@ fn write_state(state: State<'_, Local>, slot: String, json: String) -> Result<()
 }
 
 #[tauri::command(async)]
+fn read_part(state: State<'_, Local>, id: String, part: u32) -> Result<tauri::ipc::Response> {
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .read_part(id.parse().map_err(|_| "invalid-id")?, part)
+        .map(tauri::ipc::Response::new)
+}
+
+#[tauri::command(async)]
+fn write_part(state: State<'_, Local>, id: String, part: u32, data: String) -> Result<()> {
+    let bytes = STANDARD.decode(data).map_err(|_| "invalid-part")?;
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .write_part(id.parse().map_err(|_| "invalid-id")?, part, &bytes)
+}
+
+#[tauri::command(async)]
+fn restore_collection(state: State<'_, Local>, empty: String, entries: Vec<Record>) -> Result<()> {
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .restore(empty.parse().map_err(|_| "invalid-id")?, &entries)
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn languages() -> Vec<String> {
+    objc2_foundation::NSLocale::preferredLanguages()
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
+}
+
+#[cfg(target_os = "macos")]
+#[tauri::command(async)]
+fn save_export(name: String, data: String) -> Result<()> {
+    if name.contains(['/', '\\', '\0']) {
+        return Err("invalid-name");
+    }
+    if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
+        use std::io::Write;
+        let bytes = STANDARD.decode(data).map_err(|_| "invalid-export")?;
+        let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("storage")?)
+            .map_err(|_| "storage")?;
+        file.write_all(&bytes).map_err(|_| "storage")?;
+        file.as_file().sync_all().map_err(|_| "storage")?;
+        file.persist(path).map_err(|_| "storage")?;
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
 fn merge_records(base: Record, local: Record, remote: Record) -> Option<Record> {
     dementia_core::merge::merge(&base, &local, &remote)
 }
@@ -118,6 +177,13 @@ pub fn run() {
             save_record,
             read_state,
             write_state,
+            read_part,
+            write_part,
+            restore_collection,
+            #[cfg(target_os = "macos")]
+            save_export,
+            #[cfg(target_os = "macos")]
+            languages,
             merge_records,
             seal_remote,
             open_remote

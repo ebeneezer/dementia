@@ -10,11 +10,11 @@ const version=dir=>Number(dir.match(/Build-(\d+)\/web$/)[1])
 assert(version(current)>version(previous))
 const cache=readFileSync(current+'/sw.js','utf8').match(/const cacheName = '([^']+)'/)[1]
 let root=previous
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.wasm':'application/wasm',
+const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm',
   '.png':'image/png','.webmanifest':'application/manifest+json'}
 const server=createServer((req,res)=>{
   const path=req.url==='/'?'/index.html':req.url
-  if(/^\/(assets\/)?[\w-]+\.[a-z]+$/.test(path) && types[extname(path)]) {
+  if(/^\/(assets\/)?[\w.-]+\.[a-z]+$/.test(path) && types[extname(path)]) {
     try {
       const file=readFileSync(root+path)
       res.writeHead(200,{'Content-Type':types[extname(path)],'Cache-Control':'no-cache'})
@@ -27,7 +27,7 @@ await once(server,'listening')
 const url='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch()
 try {
-  const context=await browser.newContext()
+  const context=await browser.newContext({locale:'de-DE'})
   await context.addInitScript(()=>localStorage.setItem('dementia.localOnly','1'))
   const check=async(p,dir)=>expect(p.locator('.buildNumber')).toHaveText('Build '+version(dir))
   const marker='Offline beim Versionswechsel'

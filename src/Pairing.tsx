@@ -1,3 +1,4 @@
+import {t} from './language'
 import {useEffect, useRef, useState} from 'react'
 import {displayQR, pairingQR} from './access'
 import {explanation} from './sync'
@@ -11,7 +12,7 @@ interface DisplayProps {
 
 export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
   const canvas=useRef<HTMLCanvasElement>(null)
-  const [message,setMessage]=useState(scanned?'Verbindung wird vorbereitet …':'QR-Code wird vorbereitet …')
+  const [message,setMessage]=useState(scanned?t('Verbindung wird vorbereitet …'):t('QR-Code wird vorbereitet …'))
   const [attempt,setAttempt]=useState(0)
   const [failed,setFailed]=useState(false)
   const [waiting,setWaiting]=useState<{value:string;name:string}>()
@@ -41,7 +42,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
         if(closed) return
         if(!state.pending) throw new Error('qr-expired')
         if(state.scanned) {
-          setWaiting({value:ticket!.value,name:state.device || 'Neues Gerät'})
+          setWaiting({value:ticket!.value,name:state.device || t('Neues Gerät')})
           return
         }
       } else {
@@ -57,7 +58,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
     }
     async function show() {
       setFailed(false)
-      setMessage(scanned?'Warte auf Freigabe am anderen Gerät …':'QR-Code wird vorbereitet …')
+      setMessage(scanned?t('Warte auf Freigabe am anderen Gerät …'):t('QR-Code wird vorbereitet …'))
       if(!owner && !scanned) throw new Error('qr-source')
       ticket=scanned ? await (await pairingQR(scanned)).scan() : await displayQR(owner!)
       if(closed) return stop()
@@ -81,18 +82,18 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
   },[owner,scanned,attempt])
   if(waiting) return <Approval name={waiting.name} submit={()=>approve(waiting.value,waiting.name)}/>
   return <>
-    {!scanned && !failed && <p>Wählen Sie auf dem anderen Gerät „Code scannen“.</p>}
-    <canvas className="pairing" hidden={!!message} aria-label="QR-Code" ref={canvas}/>
-    <p role="status">{message || 'Einmal gültig für drei Minuten. Nur auf Ihren eigenen Geräten verwenden.'}</p>
-    {failed && !scanned && <button className="wide" onClick={()=>setAttempt(n=>n+1)}>Neuen QR-Code anzeigen</button>}
+    {!scanned && !failed && <p>{t('Wählen Sie auf dem anderen Gerät „Code scannen“.')}</p>}
+    <canvas className="pairing" hidden={!!message} aria-label={t('QR-Code')} ref={canvas}/>
+    <p role="status">{message || t('Einmal gültig für drei Minuten. Nur auf Ihren eigenen Geräten verwenden.')}</p>
+    {failed && !scanned && <button className="wide" onClick={()=>setAttempt(n=>n+1)}>{t('Neuen QR-Code anzeigen')}</button>}
   </>
 }
 
 export function Approval({name,submit}:{name?:string;submit:()=>void}) {
   return <>
-    <h3>{name || 'Neues Gerät'} verbinden?</h3>
-    <p>Das andere Gerät kann alle Notizen lesen, ändern und weitere Geräte verbinden. Erlauben Sie das nur auf einem eigenen Gerät.</p>
-    <button className="wide primary" onClick={submit}>Zugriff erlauben</button>
+    <h3>{name || t('Neues Gerät')} verbinden?</h3>
+    <p>{t('Das andere Gerät kann alle Notizen lesen, ändern und weitere Geräte verbinden. Erlauben Sie das nur auf einem eigenen Gerät.')}</p>
+    <button className="wide primary" onClick={submit}>{t('Zugriff erlauben')}</button>
   </>
 }
 
@@ -113,7 +114,7 @@ export function Scanner({scanned}:{scanned:(text:string)=>void}) {
       player.srcObject=null
     }
     function failed() {
-      if(!closed) setMessage('Kamera nicht verfügbar. Erlauben Sie den Kamerazugriff oder verwenden Sie den Gerätecode.')
+      if(!closed) setMessage(t('Kamera nicht verfügbar. Erlauben Sie den Kamerazugriff oder verwenden Sie den Gerätecode.'))
       stop()
     }
     async function start() {
@@ -145,7 +146,7 @@ export function Scanner({scanned}:{scanned:(text:string)=>void}) {
     return stop
   },[])
   return <>
-    <p>{message || 'Wählen Sie auf dem anderen Gerät „Gerät hinzufügen“ und scannen Sie dessen QR-Code.'}</p>
+    <p>{message || t('Wählen Sie auf dem anderen Gerät „Gerät hinzufügen“ und scannen Sie dessen QR-Code.')}</p>
     <video className="pairing" ref={video} hidden={!!message} playsInline muted autoPlay/>
   </>
 }

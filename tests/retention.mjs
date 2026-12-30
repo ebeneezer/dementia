@@ -120,3 +120,18 @@ test('invalid activity, changed IDs, new objects and foreign keys stop deletion'
   assert.deepEqual(deleted,[])
   assert.equal(read(config.activityPath)[bucket],end)
 })
+
+test('retirement checks media paths before deleting records and file blocks',async t=>{
+  const {config,bucket,api,advance,files,client,deleted}=await fixture(t)
+  const key='dementia/v1/media/'+randomUUID()+'/'
+  const item={time:start,etag:'"'+secret().slice(0,32)+'"'}
+  files.set(key+'0',item)
+  files.set(key+'unexpected',item)
+  advance(end)
+  await api.maintain()
+  await assert.rejects(prune(config,bucket,client),/unexpected-key/)
+  assert.equal(deleted.length,0)
+  files.delete(key+'unexpected')
+  await prune(config,bucket,client)
+  assert.equal(files.size,0)
+})

@@ -249,3 +249,16 @@ test('a reserved owner can show a QR without claiming storage or delivering gran
   await execute({...offer,action:'cancel'})
   assert.equal(files.size,0)
 })
+test('media paths are scoped and immutable',async t=>{
+  const {execute}=await fixture(t)
+  const proof=random()
+  const {bucket}=await execute({op:'claim',proof})
+  const base='/dementia/v1/media/'+randomUUID()+'/'
+  const req={op:'sign',method:'PUT',bucket,proof,condition:'*',path:base+'0',digest:random()}
+  await execute(req)
+  await execute({...req,method:'GET'})
+  await assert.rejects(execute({...req,condition:'"'+random().slice(0,32)+'"'}))
+  for(const suffix of ['-1','abc','0/x','1?x','../records','000','1048576']) {
+    await assert.rejects(execute({...req,path:base+suffix}))
+  }
+})

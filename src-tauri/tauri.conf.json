@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Dementia",
-  "version": "0.2.6",
+  "version": "0.3.0",
   "identifier": "io.github.ebeneezer.dementia",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -11,10 +11,10 @@
   },
   "app": {
     "windows": [
-      { "title": "Dementia", "width": 1180, "height": 780, "minWidth": 375, "minHeight": 460 }
+      { "title": "Dementia", "width": 1180, "height": 780, "minWidth": 375, "minHeight": 460, "dragDropEnabled": false }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost https:; img-src 'self' data: blob:; worker-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
     }
   },
   "bundle": {

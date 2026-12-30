@@ -20,15 +20,21 @@ impl Store {
             .open(dir.join("lock"))
             .map_err(|_| "storage")?;
         lock.try_lock().map_err(|_| "in-use")?;
-        let empty = records(dir)?.is_empty() && !dir.join("account.sync").exists();
-        Ok(Self {
+        let empty = records(dir)?.is_empty()
+            && !dir.join("account.sync").exists()
+            && !dir.join("restore.pending").exists();
+        let store = Self {
             dir: dir.into(),
             vault: key(empty)?,
             _lock: lock,
-        })
+        };
+        store.finish_restore()?;
+        Ok(store)
     }
 
     pub fn all(&self) -> Result<Vec<Record>> {
+        // A webview reload can reuse the open Store after an interrupted import.
+        self.finish_restore()?;
         records(&self.dir)?
             .into_iter()
             .map(|path| {
@@ -75,6 +81,9 @@ impl Store {
     }
 
     pub fn write_state(&self, slot: &str, json: &str) -> Result<()> {
+        if self.dir.join("restore.pending").exists() {
+            return Err("restore-pending");
+        }
         let path = self.state_path(slot)?;
         let bytes = self.vault.seal_state(slot, json)?;
         let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
@@ -84,8 +93,110 @@ impl Store {
     }
 
     pub fn save(&self, next: &Record) -> Result<()> {
+        if self.dir.join("restore.pending").exists() {
+            return Err("restore-pending");
+        }
         let (tmp, path) = self.stage(next)?;
         self.commit(tmp, path)
+    }
+
+    fn part_path(&self, id: uuid::Uuid, part: u32) -> PathBuf {
+        self.dir.join(format!("{id}.{part}.media"))
+    }
+
+    // Ciphertext is authenticated by the client with the file-specific key.
+    pub fn read_part(&self, id: uuid::Uuid, part: u32) -> Result<Vec<u8>> {
+        match fs::read(self.part_path(id, part)) {
+            Ok(data) => Ok(data),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            Err(_) => Err("storage"),
+        }
+    }
+
+    pub fn write_part(&self, id: uuid::Uuid, part: u32, data: &[u8]) -> Result<()> {
+        if !(28..=1_048_604).contains(&data.len()) {
+            return Err("invalid-part");
+        }
+        let path = self.part_path(id, part);
+        if path.exists() {
+            return if self.read_part(id, part)? == data {
+                Ok(())
+            } else {
+                Err("part-conflict")
+            };
+        }
+        let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
+        tmp.write_all(data).map_err(|_| "storage")?;
+        tmp.as_file().sync_all().map_err(|_| "storage")?;
+        self.commit(tmp, path)
+    }
+
+    // One encrypted journal is the commit point. A restart completes a
+    // partially installed collection before the editor can see any of it.
+    pub fn restore(&self, empty: uuid::Uuid, entries: &[Record]) -> Result<()> {
+        let current = self.all()?;
+        if current.len() != 1
+            || current[0].id != empty
+            || current[0].revision != 1
+            || !matches!(
+                current[0].content,
+                super::Content::Directory {
+                    parent: None,
+                    trashed: false,
+                    ..
+                }
+            )
+            || entries.is_empty()
+            || self.dir.join("restore.pending").exists()
+        {
+            return Err("not-empty");
+        }
+        if let Some(json) = self.read_state("account")? {
+            let value: serde_json::Value =
+                serde_json::from_str(&json).map_err(|_| "invalid-state")?;
+            if value.get("access").is_some() || !value["pending"].is_string() {
+                return Err("not-empty");
+            }
+        }
+        for r in entries {
+            r.validate()?;
+        }
+        let json = serde_json::to_string(&(empty, entries)).map_err(|_| "invalid-record")?;
+        let bytes = self.vault.seal_state("restore", &json)?;
+        let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
+        tmp.write_all(&bytes).map_err(|_| "storage")?;
+        tmp.as_file().sync_all().map_err(|_| "storage")?;
+        self.commit(tmp, self.dir.join("restore.pending"))?;
+        self.finish_restore()
+    }
+
+    fn finish_restore(&self) -> Result<()> {
+        let journal = self.dir.join("restore.pending");
+        let bytes = match fs::read(&journal) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+            r => r.map_err(|_| "storage")?,
+        };
+        let json = self.vault.open_state("restore", &bytes)?;
+        let (empty, entries): (uuid::Uuid, Vec<Record>) =
+            serde_json::from_str(&json).map_err(|_| "invalid-record")?;
+        for r in &entries {
+            let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
+            tmp.write_all(&self.vault.seal(r)?).map_err(|_| "storage")?;
+            tmp.as_file().sync_all().map_err(|_| "storage")?;
+            self.commit(tmp, self.dir.join(format!("{}.note", r.id)))?;
+        }
+        let original = self.dir.join(format!("{empty}.note"));
+        if !entries.iter().any(|e| e.id == empty) && original.exists() {
+            fs::remove_file(original).map_err(|_| "storage")?;
+        }
+        let account = self.state_path("account")?;
+        if account.exists() {
+            fs::remove_file(account).map_err(|_| "storage")?;
+        }
+        let dir = File::open(&self.dir).map_err(|_| "storage")?;
+        dir.sync_all().map_err(|_| "storage")?;
+        fs::remove_file(journal).map_err(|_| "storage")?;
+        dir.sync_all().map_err(|_| "storage")
     }
 
     fn commit(&self, tmp: NamedTempFile, path: PathBuf) -> Result<()> {
