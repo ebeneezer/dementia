@@ -36,6 +36,8 @@ export function t(source:keyof typeof english):string {
 }
 
 const english = {
+  "Erst verfügbar, wenn der Status „Abgeglichen“ lautet.": "Available only when the status is “Synced”.",
+  "Der Abgleich hat sich geändert. Bitte nach dem Abgleich erneut sichern.": "Sync status changed. Please try again once sync is complete.",
   "Geteilte Dateien": "Shared Files",
   "Die geteilten Dateien konnten nicht gelesen werden.": "Could not read the shared files.",
   "In geöffnete Notiz": "Add to Open Note",

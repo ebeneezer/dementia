@@ -12,9 +12,10 @@ export function Backup({restore,sync,close}:{restore:boolean;sync:Sync;close:()=
   const heading=restore?t('Sicherung wiederherstellen'):t('Sicherung erstellen')
   const {writer}=sync
   const blocked=restore && (!!sync.connection || !sync.pristine)
+  const waiting=!restore && !sync.canBackup
   useLayoutEffect(()=>{dialog.current!.showModal()},[])
   async function submit(form:HTMLFormElement) {
-    if(blocked || busy) return
+    if(blocked || busy || (!restore && !sync.canBackup)) return
     setBusy(true)
     setProblem('')
     try {
@@ -31,11 +32,17 @@ export function Backup({restore,sync,close}:{restore:boolean;sync:Sync;close:()=
         return
       }
       if(password!==fields.get('repeat')) {setProblem(t('Die Passwörter stimmen nicht überein.'));return}
-      const data=await archive(writer.store,[...writer.saved.values()],password)
+      await sync.flush()
+      if(!sync.canBackup) throw Error('sync-required')
+      const snapshot=[...writer.saved.values()]
+      const data=await archive(writer.store,snapshot,password)
+      if(!sync.canBackup || snapshot.length!==writer.saved.size ||
+        snapshot.some(entry=>writer.saved.get(entry.id)!==entry)) throw Error('sync-required')
       await saveFile(data,'Dementia-'+new Date().toISOString().slice(0,10)+'.dementia')
       close()
     } catch(e) {
-      setProblem(String(e).includes('busy')?t('Bitte zuerst die lokalen Änderungen sichern und Konflikte lösen.') :
+      setProblem(String(e).includes('sync-required')?t('Der Abgleich hat sich geändert. Bitte nach dem Abgleich erneut sichern.') :
+        String(e).includes('busy')?t('Bitte zuerst die lokalen Änderungen sichern und Konflikte lösen.') :
         restore ? t('Wiederherstellung fehlgeschlagen. Prüfen Sie Datei, Passwort und freien Speicherplatz.') :
         t('Sicherung fehlgeschlagen. Prüfen Sie, ob alle Originale lokal verfügbar sind und genügend Speicherplatz frei ist.'))
     } finally {setBusy(false)}
@@ -52,10 +59,11 @@ export function Backup({restore,sync,close}:{restore:boolean;sync:Sync;close:()=
           {!restore && <label>{t('Passwort wiederholen')}<input type="password" autoComplete="new-password" name="repeat" required minLength={12}/></label>}
           {!restore && <small>{t('Mindestens 12 Zeichen')}</small>}
         </>}
-      {problem && <p role="alert">{problem}</p>}
+      {waiting?<p role="status">{t('Erst verfügbar, wenn der Status „Abgeglichen“ lautet.')}</p>:
+        problem && <p role="alert">{problem}</p>}
       <div>
         <button type="button" disabled={busy} onClick={close}>{t('Abbrechen')}</button>
-        {!blocked && <button className="primary" disabled={busy}>{busy?t('Bitte warten …'):verified?t('Wiederherstellen'):restore?t('Prüfen'):t('Sichern')}</button>}
+        {!blocked && <button className="primary" disabled={busy || waiting}>{busy?t('Bitte warten …'):verified?t('Wiederherstellen'):restore?t('Prüfen'):t('Sichern')}</button>}
       </div>
     </form>
   </dialog>

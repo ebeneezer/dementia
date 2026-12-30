@@ -2,10 +2,11 @@
 // save dialog is replaced with an in-memory sink. No cloud account is used.
 import {native} from './native.mjs'
 import {chromium,expect} from '@playwright/test'
-import {preview} from 'vite'
+import {preview,runnerImport} from 'vite'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
+const {module:{startBucket,configure,connected}}=await runnerImport('./tests/s3.ts',{configFile:false})
 const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TEST_DIST||'dist'},
   preview:{host:'localhost',port:4193,strictPort:true}})
 const browser=await chromium.launch()
@@ -13,6 +14,7 @@ const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const secret='Archiv-Prüfung 3000'
 const original=readFileSync('public/192x192.png')
 let device,output
+const buckets=[]
 async function profile(installed=false) {
   const page=await browser.newPage({locale:'de-DE'})
   page.setDefaultTimeout(9000)
@@ -23,6 +25,11 @@ async function profile(installed=false) {
   return page
 }
 async function backup(p,installed) {
+  const s3=await startBucket()
+  buckets.push(s3)
+  await configure(p,s3.endpoint)
+  await button(p,'Fertig').click()
+  await connected(p)
   await button(p,'Listenoptionen').click()
   await button(p,'Sicherung erstellen …').click()
   await p.getByLabel('Passwort',{exact:true}).fill(secret)
@@ -84,5 +91,6 @@ try {
 } finally {
   await browser.close()
   await device?.exit
+  for(const s3 of buckets) {s3.server.close();s3.server.closeAllConnections()}
   await app.close()
 }

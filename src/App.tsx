@@ -68,8 +68,7 @@ export default function App({ store }: { store: Store }) {
   const [backup,setBackup]=useState<'save'|'restore'>()
   const [file,setFile]=useState<SelectedFile>()
   const [fileError,setFileError]=useState('')
-  const inserting=useRef(0)
-  const actions:FileActions={store,open:setFile,error:setFileError,busy:delta=>{inserting.current+=delta}}
+  const actions:FileActions={store,open:setFile,error:setFileError,busy:delta=>sync.fileActivity(delta)}
   const [problem, setProblem] = useState('')
   const [folders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
     .sort((a, b) => a.modified - b.modified))
@@ -153,7 +152,7 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current && !file && !inserting.current
+  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current && !file && !sync.insertingFiles
   writer.onReceive = entry => {
     if (entry.kind === 'document' && latest.current?.id === entry.id && editor.current && scroll.current) {
       latest.current = entry
@@ -221,7 +220,7 @@ export default function App({ store }: { store: Store }) {
   useEffect(() => {
     writer.onChange = () => setProblem(writer.error)
     const guard = (e: BeforeUnloadEvent) => {
-      if (writer.dirty || inserting.current) { e.preventDefault(); e.returnValue = true }
+      if (writer.dirty || sync.insertingFiles) { e.preventDefault(); e.returnValue = true }
     }
     const resize = () => setMobile(narrow.matches)
     const back = (event: PopStateEvent) => {
@@ -624,7 +623,8 @@ export default function App({ store }: { store: Store }) {
               setAutomatic(!automatic); setMenu(false)
             }}>{automatic && <Check />} {t('Erledigtes nach unten')}</button>
             <hr/>
-            <button onClick={()=>{setMenu(false);setBackup('save')}}>{t('Sicherung erstellen …')}</button>
+            <button disabled={!sync.canBackup} title={sync.canBackup?undefined:t('Erst verfügbar, wenn der Status „Abgeglichen“ lautet.')}
+              onClick={()=>{setMenu(false);setBackup('save')}}>{t('Sicherung erstellen …')}</button>
             <button onClick={()=>{setMenu(false);setBackup('restore')}}>{t('Sicherung wiederherstellen …')}</button>
           </div>
         </>}

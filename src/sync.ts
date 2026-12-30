@@ -64,20 +64,34 @@ export class Sync {
   private setupCode?: string
   private lastRead = 0
   private initial?: Map<string,RemoteRecord>
+  private inserting=0
 
   constructor(readonly writer: Writer) {}
+
+  get insertingFiles() {return this.inserting>0}
+
+  fileActivity(delta:number) {
+    this.inserting+=delta
+    this.onChange()
+  }
+
+  // The status indicator and both backup controls must agree, in every language.
+  get canBackup() {
+    return !!this.connection && !!this.replica && this.ready && navigator.onLine &&
+      !this.enrolling && !this.reserved && !this.problem && !this.revoked &&
+      !this.inserting && this.clean
+  }
 
   get status() {
     if (this.enrolling) return t('Speicher wird verbunden …')
     if (this.reserved && !this.problem) return t('Bereit')
     if (!this.connection) return this.problem ? t('Abgleich prüfen') : t('Abgleich einrichten')
-    if (this.problem) return t('Abgleich unterbrochen')
+    if (this.problem || !navigator.onLine) return t('Abgleich unterbrochen')
     if (this.replica?.conflicts.size) return t('Konflikt prüfen')
     if (this.replica?.blocked.size) return t('Änderungen ausstehend')
     if(this.replica?.media?.failed) return t('Anhang ausstehend')
     if(this.replica?.media?.busy) return t('Anhänge werden abgeglichen …')
-    if (!this.ready || this.replica?.pending.size || this.writer.dirty) return t('Wird abgeglichen …')
-    return t('Abgeglichen')
+    return this.canBackup ? t('Abgeglichen') : t('Wird abgeglichen …')
   }
 
   async start() {
@@ -298,6 +312,7 @@ export class Sync {
       this.onChange()
     }
     window.addEventListener('online',this.wake)
+    window.addEventListener('offline',this.offline)
     document.addEventListener('visibilitychange',this.wake)
     this.resume()
     this.onChange()
@@ -378,6 +393,10 @@ export class Sync {
   }
 
   private wake = () => this.schedule(0)
+  private offline = () => {
+    this.ready=false
+    this.onChange()
+  }
   async flush() {
     if (this.stopped || !this.replica) return
     if (this.running) { this.again = true; return this.running }
@@ -387,7 +406,7 @@ export class Sync {
       this.problem = ''
       this.revoked=false
       this.backoff = 0
-      this.ready = true
+      this.ready = navigator.onLine
     },error => {
       if(this.gateway?.cloud && String(error).includes('no-grant')) this.revoked=true
       this.problem = this.revoked ? t('Die Freigabe wurde entzogen oder der Cloud-Bestand ist abgelaufen. Ihre lokale Kopie bleibt erhalten.') : explanation(error)
