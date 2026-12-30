@@ -103,22 +103,27 @@ function widget(pos: number, node: PMNode, fold: boolean) {
     stopEvent: () => true, ignoreSelection: true})
 }
 
+function outlineLevel(node: PMNode) {
+  const {style} = node.attrs
+  return style === 'title' ? 1 : style === 'heading' ? 2 : style === 'subheading' ? 3 : Infinity
+}
+
 function decorations(doc: PMNode, query: string) {
   const marks: Decoration[] = []
   // Numbering is derived from the surrounding list and never stored in the text.
   const numbers: number[] = []
   let hiddenBelow = 0
-  doc.descendants((node, pos, parent) => {
-    const top = parent === doc
-    const {style, folded, kind, indent} = node.attrs
-    const level = style === 'title' ? 1 : style === 'heading' ? 2 : style === 'subheading' ? 3 : 0
-    if (top) {
-      if (level && level <= hiddenBelow) hiddenBelow = 0
+  doc.descendants((node, pos, parent, index) => {
+    const {folded, kind, indent} = node.attrs
+    if (parent === doc) {
+      const level = outlineLevel(node)
+      if (level <= hiddenBelow) hiddenBelow = 0
       if (hiddenBelow && !query) {
         marks.push(Decoration.node(pos, pos + node.nodeSize, {class: 'folded'}))
         return false
       }
-      if (level > 1) {
+      const next = level === 2 || level === 3 ? doc.maybeChild(index + 1) : null
+      if (next && outlineLevel(next) > level) {
         marks.push(widget(pos, node, true))
         if (folded) hiddenBelow = level
       }
@@ -244,6 +249,19 @@ const Paragraph = Node.create({
       key,
       state: {init: () => '', apply: (tr, previous) => tr.getMeta('search') ?? previous},
       props: {decorations: state => decorations(state.doc, key.getState(state) ?? '')},
+      // Reveal a paragraph split off a folded heading before the DOM selection
+      // lands in a hidden block. This also covers soft keyboards without keydown.
+      appendTransaction(transactions, before, after) {
+        const from = before.selection.$from
+        if (from.depth !== 1 || !from.parent.attrs.folded || !transactions.some(tr => tr.docChanged) ||
+            transactions.some(tr => tr.getMeta('preventUpdate'))) return
+        const cursor = after.selection.$from
+        if (cursor.depth !== 1 || cursor.index(0) !== from.index(0) + 1) return
+        const heading = after.doc.child(from.index(0))
+        if (heading.attrs.folded && heading.attrs.id === from.parent.attrs.id) {
+          return after.tr.setNodeAttribute(cursor.before() - heading.nodeSize, 'folded', false)
+        }
+      },
     })]
   },
 })
