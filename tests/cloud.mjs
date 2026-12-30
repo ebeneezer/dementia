@@ -1,17 +1,12 @@
 // Dedicated, empty lab buckets only. Real direct RGW traffic, with a private
 // instance of the production issuer. The browser never reaches public signup.
-import {readFileSync} from 'node:fs'
+import {lab} from './lab.mjs'
 import {chromium,webkit,expect} from '@playwright/test'
-import {storage,http} from '../server/issuer.mjs'
+import {http} from '../server/issuer.mjs'
 import {preview} from 'vite'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
-const path=process.env.DEMENTIA_CLOUD_TEST
-assert(path?.endsWith('/issuer-lab/issuer.json'))
-const config=JSON.parse(readFileSync(path,'utf8'))
-assert.equal(config.buckets.length,2)
-const service=storage({...config,activityPath:undefined})
-await service.load()
+const {service,cleanup}=await lab(process.env.DEMENTIA_CLOUD_TEST)
 const api=http(service).listen(0,'127.0.0.1')
 await once(api,'listening')
 const target='http://127.0.0.1:'+api.address().port+'/v1/storage'
@@ -141,6 +136,33 @@ async function freshPair() {
   await mac.keyboard.insertText('Erste gemeinsame Notiz')
   await expect(android.locator('.row')).toContainText('Erste gemeinsame Notiz')
   console.log('Zwei leere Geräte per QR verbunden, ohne Eingabe, mit einer Freigabe und einer zurückgegebenen Reservierung.')
+}
+
+async function timedPair() {
+  lost=lostRelease=false
+  const a=await page()
+  await expect(status(a)).toHaveText('Bereit')
+  for(let i=1;i<=16;i++) {
+    await button(a,'Neue Notiz').click()
+    await a.keyboard.insertText('Einkaufszettel '+i)
+    await expect(a.locator('.row')).toHaveCount(i)
+  }
+  await connected(a)
+  const b=await page(true)
+  await expect(status(b)).toHaveText('Bereit')
+  await status(a).click()
+  await status(b).click()
+  await button(a,'Gerät hinzufügen').click()
+  await scan(b,a)
+  await expect(button(a,'Zugriff erlauben')).toBeVisible()
+  const start=Date.now()
+  await button(a,'Zugriff erlauben').click()
+  await connected(b)
+  const elapsed=Date.now()-start
+  await button(b,'Fertig').click()
+  await expect(b.locator('.row')).toHaveCount(16)
+  for(let i=1;i<=16;i++) await expect(b.locator('.row').getByText('Einkaufszettel '+i,{exact:true})).toHaveCount(1)
+  console.log('16 Notizen, ein Ordner, von Freigabe bis Abgeglichen:',elapsed,'ms')
 }
 
 async function existingPair() {
@@ -302,11 +324,13 @@ async function existingPair() {
 }
 
 try {
-  if(process.env.DEMENTIA_PAIR_FRESH) await freshPair()
+  if(process.env.DEMENTIA_PAIR_TIMING) await timedPair()
+  else if(process.env.DEMENTIA_PAIR_FRESH) await freshPair()
   else await existingPair()
 } finally {
   await browser.close()
   api.close()
   api.closeAllConnections()
   await app.close()
+  await cleanup()
 }

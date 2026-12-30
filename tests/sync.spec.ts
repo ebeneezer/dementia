@@ -481,3 +481,35 @@ test('D-07 · Empfang verändert weder Leseposition noch lokale Rückgängig-Sch
     await expect(editor(a)).not.toContainText('Ende lokal')
   } finally {await b.close()}
 })
+
+test('D-07 · laufende Texteingabe bei einer Änderung in einer anderen Zeile',async ({page:a,browser,s3})=>{
+  const b=await browser.newPage()
+  try {
+    await configure(a,s3.endpoint)
+    const code=await authorize(a,'Test')
+    await close(a)
+    await shopping(a)
+    await connected(a)
+    await configure(b,s3.endpoint,code)
+    await connected(b)
+    await close(b)
+    await editor(b).locator('p').nth(1).click()
+    await b.keyboard.press('End')
+    // Keep an active composition while the other profile commits a check.
+    await editor(b).dispatchEvent('compositionstart',{data:''})
+    await a.getByRole('checkbox',{name:'Brot'}).click()
+    await connected(a)
+    await expect(status(b)).toHaveText('Änderungen ausstehend')
+    await expect(b.getByRole('checkbox',{name:'Brot'})).not.toBeChecked()
+    await editor(b).dispatchEvent('compositionend',{data:''})
+    await b.keyboard.type(' ohne Koffein',{delay:80})
+    await expect(editor(b)).toBeFocused()
+    for(const p of [a,b]) {
+      await expect(p.getByRole('checkbox',{name:'Brot'})).toBeChecked()
+      await expect(editor(p).locator('p').nth(1)).toHaveText('Kaffee ohne Koffein')
+      await connected(p)
+    }
+    await b.keyboard.insertText('!')
+    await expect(editor(a).locator('p').nth(1)).toHaveText('Kaffee ohne Koffein!')
+  } finally {await b.close()}
+})

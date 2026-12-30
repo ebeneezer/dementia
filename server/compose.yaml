@@ -1,0 +1,56 @@
+services:
+  issuer:
+    container_name: dementia-issuer
+    image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    user: "1000:1000"
+    command: ["node", "/app/start.mjs", "/run/issuer.json"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 1
+    volumes:
+      - ./app:/app:ro
+      - ./issuer.json:/run/issuer.json:ro
+      - ./state:/state
+    networks:
+      signer:
+        ipv4_address: 172.31.253.3
+    extra_hosts:
+      - dementia.mraus.de:172.31.253.2
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+  prune:
+    container_name: dementia-prune
+    image: node@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f
+    user: "1000:1000"
+    command: ["node", "/app/prune.mjs", "/run/prune.json"]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 192m
+    cpus: 1
+    volumes:
+      - ./app:/app:ro
+      - ./prune.json:/run/prune.json:ro
+      - ./state:/state:ro
+      - ./state/receipts:/receipts
+    networks:
+      signer:
+        ipv4_address: 172.31.253.4
+    extra_hosts:
+      - dementia.mraus.de:172.31.253.2
+    logging:
+      options:
+        max-size: "2m"
+        max-file: "2"
+networks:
+  signer:
+    external: true
+    name: zoraxy-dementia

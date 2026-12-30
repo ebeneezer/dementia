@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
+import { readFileSync, existsSync } from 'node:fs'
 import { AwsClient } from 'aws4fetch'
 import { afterMonth } from './inactivity.mjs'
+import { retention, save } from './retention.mjs'
 
 const endpoint = 'https://dementia.mraus.de'
 const root = 'dementia/v1/'
@@ -34,20 +35,17 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     const next={...reservations}
     if(owner) next[bucket]={owner,last:Date.now()}
     else delete next[bucket]
-    if(file) {
-      writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600,flush:true})
-      renameSync(file+'.tmp',file)
-    }
+    if(file) save(file,next)
     reservations=next
   }
   const tickets=new Map()
   const activity = activityPath && existsSync(activityPath) ? JSON.parse(readFileSync(activityPath,'utf8')) : {}
+  const leases=activityPath && retention(activityPath,accounts,activity)
   function touch(bucket) {
     const now = Date.now()
     if (!activityPath || now - (activity[bucket] ?? 0) < 60000) return
     const next = {...activity,[bucket]:now}
-    writeFileSync(activityPath+'.tmp',JSON.stringify(next),{mode:0o600,flush:true})
-    renameSync(activityPath+'.tmp',activityPath)
+    save(activityPath,next)
     activity[bucket] = now
   }
   async function object(bucket,key,body,base) {
@@ -80,6 +78,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   }
   async function load() {
     const entries = await Promise.all(buckets.map(async bucket=>{
+      if(leases?.blocked(bucket)) return [bucket,null]
       const claim=await object(bucket,'claim')
       const manifest=await object(bucket,'access')
       check(!manifest || claim,503)
@@ -95,11 +94,20 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     }
   }
   function find(verifier) {
-    return [...accounts].find(([,a])=>a && Object.values(a.grants).includes(verifier))
+    return [...accounts].find(([b,a])=>a && !leases?.blocked(b) && Object.values(a.grants).includes(verifier))
   }
   // Serialize changes in this single instance. S3 preconditions guard even
   // a restart or a lost response. Invalidate the cache on uncertain writes.
   let pending=Promise.resolve()
+  function maintain() {
+    const next=pending.then(async()=>{
+      if(!leases) return
+      if(!accounts.size) await load()
+      return leases.review(async bucket=>!await object(bucket,'claim') && !await object(bucket,'access'))
+    })
+    pending=next.catch(()=>{})
+    return next
+  }
   async function update(req,verifier,onNew) {
     if (!accounts.size) await load()
     const pair=find(verifier)
@@ -116,8 +124,8 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
         const last=reservations[b]?.last
         if(!accounts.get(b) && Number.isSafeInteger(last) && afterMonth(last)<=Date.now()) reserve(b,null)
       }
-      const held=buckets.find(b=>reservations[b]?.owner===verifier)
-      const bucket=held || buckets.find(b=>!accounts.get(b) && !reservations[b])
+      const held=buckets.find(b=>!leases?.blocked(b) && reservations[b]?.owner===verifier)
+      const bucket=held || buckets.find(b=>!leases?.blocked(b) && !accounts.get(b) && !reservations[b])
       check(bucket,409)
       if(!held) onNew()
       if(req.op==='reserve') {
@@ -151,6 +159,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
       const grants=validate(data)
       const body=JSON.stringify(data)
       check(body.length<=262144,413)
+      touch(bucket)
       const {etag}=await object(bucket,'access',body,existing.etag)
       accounts.set(bucket,{initial:account.initial,grants,etag})
       return {etag}
@@ -162,6 +171,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
       const match=find(v)
       check(!match || match[0]===bucket,409)
     }
+    touch(bucket)
     const {etag}=await object(bucket,'access',JSON.stringify(req.data),req.base)
     accounts.set(bucket,{initial:account.initial,grants,etag})
     return {etag}
@@ -268,7 +278,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     }
     return {}
   }
-  return {load,execute}
+  return {load,execute,maintain}
 }
 
 export function http(service) {

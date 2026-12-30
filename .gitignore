@@ -11,3 +11,9 @@ src-tauri/gen/schemas/
 .kotlin/
 artifacts/
 .codex-attachments/
+*.p12
+*.p8
+*.pfx
+*.key
+*.keychain-db
+*.certSigningRequest

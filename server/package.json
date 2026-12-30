@@ -1,0 +1,9 @@
+{
+  "name": "dementia-maintenance",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "aws4fetch": "1.0.20",
+    "saxes": "6.0.0"
+  }
+}

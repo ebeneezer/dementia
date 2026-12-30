@@ -27,7 +27,7 @@ Wer Apple Notizen kennt, soll in Dementia **ohne Einweisung eine Einkaufsliste s
 
 Jeder Client arbeitet mit seinem eigenen lokalen Bestand. Gerätefreigabe und Abgleich folgen in Tranche 2. Die erste Tranche umfasst Titel, Fließtext, einfache Listen und Checklisten. Formatierung und Tabellen folgen in Tranche 1.5, Anhänge in Tranche 3.
 
-Der [Prüfstand von Build 1012](referenzen/Tranche-1-Pruefstand.md) dokumentiert die lokale Fassung einschließlich Tranche 1.5 und die offenen Gerätevergleiche. Jede Tranche erhält einen eigenen Chat. Tranche 2 beginnt erst im nächsten Chat.
+Der [Prüfstand von Build 1012](referenzen/Tranche-1-Pruefstand.md) dokumentiert die lokale Fassung einschließlich Tranche 1.5 und die offenen Gerätevergleiche. Jede Tranche erhält einen eigenen Chat.
 
 **Vorgeschlagene Reihenfolge**
 
@@ -132,6 +132,8 @@ Eine 2×2-Tabelle füllen, Zeilen und Spalten über die Griffe ergänzen, versch
 Einen Unterordner anlegen, umbenennen und verschieben. Die Notiz anheften, duplizieren und die Kopie in den Unterordner legen. Den Ordner über den Papierkorb wiederherstellen und offline erneut öffnen. Die Kopie muss unabhängig vom Original bleiben. Geräteübergreifende Wiederherstellung und frühere Fassungen bleiben offen.
 
 ### Tranche 2 – Dieselbe Notiz auf allen drei Clients
+
+**Technisch umgesetzt, Geräteabnahme teilweise offen.** Der Dreifachabgleich wurde im Praxistest bestätigt. Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den Stand von Build 2006 mit Oldfire, zwei nativen Rust-Speichern und einem Webprofil. Auf den Zielgeräten fehlen noch die protokollierte Zeitmessung, die gezielten Abbruch- und Konfliktfälle sowie der Bedienvergleich. D-06 bis D-09 bleiben bis zur vollständigen Abnahme in Doing.
 
 Für die Abnahme von D-06 bis D-09 die Einkaufsliste auf Android beginnen, in der macOS-App ergänzen und im Browser einen Eintrag abhaken. Das Häkchen muss auf Android und dem Mac ohne manuelles Aktualisieren erscheinen. Der Abgleich ist von Anfang an Ende-zu-Ende-verschlüsselt.
 

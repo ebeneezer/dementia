@@ -1,0 +1,127 @@
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {pathToFileURL} from 'node:url'
+import {setTimeout as delay} from 'node:timers/promises'
+import {AwsClient} from 'aws4fetch'
+import {SaxesParser} from 'saxes'
+import {due,read,save} from './retention.mjs'
+
+const root='dementia/v1/'
+const record=/^dementia\/v1\/records\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
+const claim=root+'claim', access=root+'access'
+const check=(condition,message)=>{if(!condition) throw Error(message)}
+
+function page(xml,bucket) {
+  const parser=new SaxesParser()
+  const stack=[],items=[]
+  let token,more,name,count,text='',entry
+  parser.on('doctype',()=>{throw Error('doctype')})
+  parser.on('opentag',tag=>{
+    stack.push(tag.name)
+    check(stack[0]==='ListBucketResult','list')
+    if(tag.name==='Contents') entry={}
+    text=''
+  })
+  parser.on('text',part=>{text+=part})
+  parser.on('closetag',()=>{
+    const field=stack.pop()
+    if(stack.length===1) {
+      if(field==='Contents') items.push(entry)
+      if(field==='IsTruncated') more=text
+      if(field==='NextContinuationToken') token=text
+      if(field==='Name') name=text
+      if(field==='KeyCount') count=text
+    }
+    if(stack.at(-1)==='Contents' && ['Key','ETag','LastModified'].includes(field)) entry[field]=text
+  })
+  parser.write(xml).close()
+  check(name===bucket && ['true','false'].includes(more) && (count===undefined || count===String(items.length)),'page')
+  check(more==='false' || !!token,'continuation')
+  return {items,next:more==='true'?token:undefined}
+}
+
+// A job belongs to one generation of one private bucket. Never delete
+// unknown keys. Check the complete inventory before removing any record.
+export async function prune(config,bucket,client) {
+  const {activityPath,receiptDir,buckets}=config
+  check(/^dementia-auto-[a-f0-9]{24}$/.test(bucket) && buckets.includes(bucket),'bucket')
+  const jobs=activityPath+'.retiring'
+  const job=read(jobs)[bucket]
+  check(/^[0-9a-f-]{36}$/.test(job?.id) && /^[a-f0-9]{64}$/.test(job.initial),'job')
+  const receipt=join(receiptDir,job.id+'.json')
+  const prior=existsSync(receipt)?read(receipt):null
+  check(!prior || prior.id===job.id && prior.bucket===bucket,'receipt')
+  if(prior?.done) return
+  const verify=()=>{
+    check(JSON.stringify(read(jobs)[bucket])===JSON.stringify(job),'job-changed')
+    check(read(activityPath)[bucket]===job.last && due(job.last,Date.now()),'activity')
+  }
+  const url='https://dementia.mraus.de/'+bucket
+  async function request(path,method='GET') {
+    const response=await client.fetch(url+path,{method,signal:AbortSignal.timeout(20000),redirect:'error'})
+    check(response.ok && (method!=='DELETE' || response.status===204),'rgw-'+response.status)
+    return response
+  }
+  async function inventory() {
+    const records=[]
+    const tokens=new Set()
+    let owner,manifest,next
+    do {
+      const q=new URLSearchParams({'list-type':'2','max-keys':'1000'})
+      if(next) q.set('continuation-token',next)
+      const res=await request('?'+q)
+      const now=Date.parse(res.headers.get('date'))
+      check(due(job.last,now),'gateway-clock')
+      const result=page(await res.text(),bucket)
+      next=result.next
+      check(!tokens.has(next),'repeated-page')
+      tokens.add(next)
+      for(const row of result.items) {
+        const key=row.Key
+        check(due(Date.parse(row.LastModified),now),'newer-object')
+        if(key===claim) owner=row.ETag
+        else if(key===access) manifest=row.ETag
+        else {
+          check(record.test(key),'unexpected-key')
+          records.push(key)
+        }
+      }
+    } while(next)
+    return {records,owner,manifest}
+  }
+  verify()
+  const versioning=await (await request('?versioning')).text()
+  check(/<VersioningConfiguration(?:\s+xmlns="[^"]+")?\s*(?:\/>|>\s*<\/VersioningConfiguration>)\s*$/.test(versioning),'versioning')
+  const {records,owner,manifest}=await inventory()
+  if(owner) {
+    const src=await request('/'+claim)
+    check((await src.json()).owner===job.initial && src.headers.get('etag')===owner,'claim')
+  } else check(prior && !records.length && !manifest,'missing-claim')
+  check((manifest??null)===job.etag || prior && !manifest && !records.length,'manifest')
+  verify()
+  if(!prior) save(receipt,{id:job.id,bucket,done:false})
+  async function remove(key) {
+    verify()
+    await request('/'+key,'DELETE')
+  }
+  for(const key of records) await remove(key)
+  if(manifest) await remove(access)
+  if(owner) await remove(claim)
+  const result=await inventory()
+  check(!result.records.length && !result.manifest && !result.owner,'not-empty')
+  verify()
+  save(receipt,{id:job.id,bucket,done:true})
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const config=read(process.argv[2])
+  const client=new AwsClient({...config,service:'s3',region:'us-east-1',retries:0})
+  const file=config.activityPath+'.retiring'
+  do {
+    if(existsSync(file)) for(const bucket of Object.keys(read(file))) {
+      try {await prune(config,bucket,client)}
+      catch(error) {console.error('Bereinigung gestoppt',config.buckets.indexOf(bucket),String(error.message).slice(0,40))}
+    }
+    await delay(60000)
+  } while(true)
+}

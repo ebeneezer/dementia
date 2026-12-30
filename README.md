@@ -1,8 +1,48 @@
 # Dementia
 
-Eine lokale Notiz-App für Web, macOS und Android. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel. Der [Prüfstand](referenzen/Tranche-1-Pruefstand.md) trennt automatisierte Tests von der ausstehenden Abnahme am Gerät.
+Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel. Der [Prüfstand](referenzen/Tranche-1-Pruefstand.md) trennt automatisierte Tests von der ausstehenden Abnahme am Gerät.
 
-**Für die Vorschau bitte Testdaten verwenden.** Jeder Client hat einen eigenen lokalen Bestand. Es gibt noch keinen Abgleich, Export oder Wiederherstellungsweg. Beim Löschen der Website- oder App-Daten können Notizen und Schlüssel verloren gehen.
+**Für die Vorschau bitte Testdaten verwenden.** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://dev.ts.mraus.de:4174/Dementia-Mac.zip) und [Android](https://dev.ts.mraus.de:4174/Dementia.apk) stehen als Build 2006 bereit. Ab Build 2001 verbindet sich ein neues Profil automatisch mit der Dementia Cloud. Den Stand der Freischaltung beschreibt der [Betriebsplan zur Speichervergabe](server/README.md). Export, Datensicherung und der Abgleich mehrerer unvollständiger Kopien nach einem Speicherverlust stehen aus.
+
+## Dementia Cloud ab Build 2002
+
+Neue Profile reservieren online einen Platz in Oldfire, ohne Anmeldung. Die erste Notiz, eine Ordneränderung oder eine Gerätefreigabe aktiviert den eigenen Bestand. Ohne Netz oder freien Platz können Sie lokal schreiben. Vorhandene lokale Daten werden erst mit Ihrer Zustimmung einbezogen. Eigene S3-Zugänge bleiben bestehen.
+
+**Geräte verbinden ab Build 2004**
+
+Öffnen Sie auf beiden Geräten den Abgleich über die Wolke im Ordnerbereich. Auf einem neuen Gerät können Sie direkt **Gerät verbinden** wählen.
+
+1. Auf dem Gerät mit Ihren Notizen **Gerät hinzufügen** wählen. Der QR-Code erscheint.
+2. Auf dem neuen Gerät **Code scannen** wählen und die Kamera auf den QR-Code richten.
+3. Am bisherigen Gerät **Zugriff erlauben** bestätigen. Geben Sie nur eigene Geräte frei.
+
+Für die umgekehrte Richtung sind die Schritte dieselben. Haben beide Geräte noch keine Notizen, beginnen Sie auf dem Gerät, das die Freigaben verwalten soll. Die Kamera wird ausschließlich auf dem scannenden Gerät benötigt.
+
+**Ohne Kamera** wählen Sie unter **Gerät hinzufügen → Ohne Kamera → Code erstellen**. Auf dem anderen Gerät **Code scannen → Code eingeben** wählen. Ein QR-Code ist einmal für höchstens drei Minuten gültig. Der manuelle Gerätecode gilt bis zum Widerruf. Verwenden Sie für jedes Gerät eine eigene Freigabe und behandeln Sie alle Codes vertraulich.
+
+**Bereits vorhandene Notizen** werden erst nach ausdrücklicher Zustimmung einschließlich Papierkorb übernommen. Gleichnamige Hauptordner bleiben getrennt. Der bisherige Cloud-Bestand bleibt erhalten. Sichern Sie vor dem Wechsel den bisherigen Code. Eine ungenutzte Reservierung wird nach dem Abgleich wieder frei.
+
+**Zum Trennen** wählen Sie am Hauptgerät unter **Freigegebene Geräte** den Papierkorb am gewünschten Gerät und bestätigen **Freigabe entziehen**. Die lokale Kopie bleibt lesbar. Für den erneuten Beitritt auf dem getrennten Gerät **Code scannen** wählen. Jedes freigegebene Gerät kann weitere Geräte hinzufügen. Kontrollieren Sie bei einem Verlust auch die übrigen Freigaben.
+
+**Wiederherstellung** finden Sie nach Aktivierung des Bestands am Hauptgerät im Abgleich. Sichern Sie den Wiederherstellungscode separat. Bei Verlust aller Geräte und des Codes ist keine Entschlüsselung mehr möglich. **Abmelden** entfernt nach abgeschlossenem Abgleich die Browserkopie und verhindert eine erneute automatische Anmeldung.
+
+**Aufbewahrung in der Vorschau**
+
+Nach einem Kalendermonat ohne Lese- oder Schreibzugriff eines verbundenen Geräts löscht der Dienst den gesamten Cloud-Bestand einschließlich Papierkorb und Freigaben. Die lokalen Kopien bleiben erhalten. Offline-Nutzung zählt erst, wenn das Gerät die Aktivität an den Dienst meldet. Der Wiederherstellungscode allein kann gelöschte Daten nicht zurückholen.
+
+Wenn der Zugang erloschen ist, wählen Sie auf dem Gerät mit der vollständigsten Kopie im Abgleich **Lokale Kopie als neuen Bestand sichern …**. Erst nach Bestätigung entsteht ein getrennter Bestand. Sichern Sie den neuen Wiederherstellungscode und verbinden Sie die übrigen Geräte neu. Wurde nur eine einzelne Freigabe entzogen, können Sie das Gerät erneut mit dem bisherigen Bestand koppeln. Melden Sie sich im Browser nur ab, wenn Sie eine weitere Kopie haben.
+
+## Abgleich in Build 2000
+
+Für den [manuellen Betrieb](referenzen/Tranche-2-Pruefstand.md) im unverbundenen Profil ab Build 2001 zunächst **Eigener S3-Speicher** aufklappen.
+
+1. Im Ordnerbereich unten auf **Abgleich einrichten** klicken. Beim ersten Gerät **Neuen Speicher einrichten** wählen. HTTPS-Adresse, leeren privaten Bucket, Region und den S3-Zugang für dieses Gerät eintragen. Den Wiederherstellungscode getrennt von den S3-Zugangsdaten sichern. Der gesamte lokale Bestand einschließlich Papierkorb wird einbezogen.
+2. Am Hauptgerät unter **Abgleich** einen Gerätenamen eintragen und **Gerät freigeben** wählen. Den Gerätecode vertraulich übertragen. Auf dem neuen Gerät **Gerät verbinden oder wiederherstellen** wählen und den eigenen S3-Zugang sowie den Gerätecode eintragen. Der Code bleibt bis zum Widerruf gültig. Für eine Wiederherstellung mit Verwaltungsrechten den Wiederherstellungscode verwenden.
+3. **Konflikt prüfen** zeigt bei widersprüchlichen Änderungen beide Fassungen. Zwei Notizen lassen sich auch getrennt behalten. Bei einer Löschung gegen eine Bearbeitung ausdrücklich entscheiden, welche Fassung gelten soll.
+4. Bei Geräteverlust die Freigabe am Hauptgerät entziehen und den zugehörigen S3-Zugang sperren. Bei Verlust des Hauptgeräts mit dem Wiederherstellungscode verbinden, unter **Wiederherstellung** alle Freigaben zurücksetzen und die übrigen Geräte neu freigeben. Bereits lesbare Kopien bleiben auf dem verlorenen Gerät.
+5. **Abmelden** entfernt nach abgeschlossenem Abgleich die lokalen Daten und Schlüssel aus dem Browserprofil. Ausstehende Änderungen oder ein fehlgeschlagener Abgleich verhindern die Löschung. Ein verbundenes Browserprofil kann jeweils in einem Dementia-Tab arbeiten. Vor der Ersteinrichtung weitere Tabs schließen und neu laden.
+
+Die [Gateway-Anleitung](RADOS-GATEWAY.md) beschreibt die erforderlichen Berechtigungen und Tests. Der Wechsel auf Build 2000 erweitert IndexedDB auf Version 2. Zum Ausprobieren ein getrenntes Browserprofil verwenden. Ein Downgrade auf Build 1012 kann diese Datenbank nicht öffnen.
 
 ## Start im Browser
 
@@ -52,9 +92,15 @@ rustup target add aarch64-linux-android
 CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
 ```
 
-Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.1.12 (Build 1012) verwendet dieselbe Debug-Signatur wie 0.1.7 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.2.6 (Build 2006) verwendet dieselbe Debug-Signatur wie 0.2.4 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
 
-Android verwendet die transparenten PNGs für das normale und das runde App-Symbol. Beim erneuten Erzeugen der Symbole darauf achten, dass kein adaptives Symbol mit weißem Hintergrund die PNGs ab Android 8 überlagert.
+Das normale und das runde Android-Symbol verwenden den Graphitverlauf der Mac-App.
+
+### Gemeinsame Veröffentlichung auf Dev
+
+Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
+
+Nach der Abnahme mit gesetztem `ANDROID_HOME` auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Sync-Build-2006` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
 
 ### Mac-Vorschau installieren
 
@@ -65,6 +111,20 @@ Für das Mac-Symbol verwendet [die macOS-Konfiguration](src-tauri/tauri.macos.co
 ### macOS über GitHub Actions
 
 Der [Workflow](.github/workflows/macos.yml) baut für Apple Silicon auf einem macOS-Runner mit Xcode. Änderungen am Programm auf `ci/macos-tranche-1-5` lösen den Lauf aus. Der Runner prüft den Rust-Kern und die Signatur, startet die App mit einem leeren Profil und prüft, ob der Schlüsselbund-Eintrag und die erste verschlüsselte Ordnerdatei angelegt werden. Beim zweiten Start prüft er, ob die App den lokalen Bestand erneut öffnet und die Ordnerdatei unverändert bleibt. Das Artefakt enthält `Dementia-Mac.zip` mit der fertigen App. Der Testbuild ist ad hoc signiert und hat keine Apple-Notarisierung.
+
+### Developer ID und Notarisierung für den Direktdownload
+
+Für den Direktdownload als ZIP ist ein gültiges Zertifikat **Developer ID Application** mit privatem Schlüssel erforderlich. Die aktuelle [Generation G2](https://developer.apple.com/help/account/certificates/replace-developer-id-certificates) hat eine Laufzeit von einem Jahr. Die [Zertifikatsanforderung](https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request/) wird dort erzeugt, wo der neue private Schlüssel verbleiben soll. Nur die Anforderung wird bei [Apple](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) eingereicht. Der private Schlüssel und die Zugangsdaten gehören weder in das Repository noch in ein Downloadpaket.
+
+Das [Signierskript](scripts/sign-macos.sh) benötigt auf dem Mac mit Xcode eine gültige Identität im Schlüsselbund und ein Profil für [Apples Notarisierungsdienst](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/). Das Profil mit `xcrun notarytool store-credentials Dementia` interaktiv anlegen. Bei Anmeldung mit dem Apple Account ein [app-spezifisches Passwort](https://support.apple.com/de-de/102654) verwenden. Team-ID und Profilname werden beim Aufruf übergeben.
+
+```sh
+mkdir -p artifacts/signed
+APPLE_TEAM_ID=TEAMID1234 NOTARY_PROFILE=Dementia bash scripts/sign-macos.sh \
+  target/release/bundle/macos/Dementia.app artifacts/signed
+```
+
+`TEAMID1234` durch die eigene Team-ID ersetzen. Der Aufruf signiert eine Kopie der geprüften App mit Zeitstempel und Hardened Runtime und sendet sie an Apple. Erst nach Annahme, Anheften und Prüfen des Tickets sowie erfolgreicher Gatekeeper-Prüfung ersetzt das Skript `artifacts/signed/Dementia-Mac.zip`. Die installierte App und der lokale Notizbestand bleiben unberührt.
 
 ## Prüfungen
 

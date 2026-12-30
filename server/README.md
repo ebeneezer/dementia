@@ -1,0 +1,74 @@
+# Automatische Speichervergabe ab Build 2001
+
+**Betriebsstand vom 30. Dezember 2026.** Die öffentliche Vergabe über Zoraxy ist aktiv. Im Oldfire DC sind zehn private Bestände vorbereitet. Der Dienst läuft im isolierten Docker-Netz. Die bisherigen drei Entwicklungs- und Testbuckets bleiben getrennt. Der [Prüfstand](../referenzen/Tranche-2-Pruefstand.md) dokumentiert den gemeinsamen Test mit Chromium und WebKit.
+
+## Bedienung und Grenzen
+
+Ein neues, leeres Profil verbindet sich beim Start ohne Anmeldung. Wiederholungen derselben Vergabe belegen einen einzigen Platz. Bestehende eigene S3-Zugänge bleiben bestehen. Zuvor ausschließlich lokale Notizen werden erst auf ausdrücklichen Wunsch über **Dementia Cloud verbinden** einbezogen. Nach Abmeldung im Web bleibt das neue Profil lokal, bis ein Code eingegeben oder die Cloud erneut aktiviert wird.
+
+Die zehn Plätze sind der gewählte Startwert für die öffentliche Vorschau. Die Zahl entspricht der Länge der Liste privater Buckets in der Dienstkonfiguration. Weder Bytes noch Objektzahl sind pro Bestand limitiert. Die verfügbare Clusterkapazität begrenzt den Speicher. Auch bei voller Vergabe kann ein Gerät einen vorhandenen Bestand per Code öffnen. Ab Build 2002 wird die ungenutzte Reservierung nach erfolgreichem Beitritt freigegeben. Ein Beitritt lässt einen bereits aktivierten Bestand bis zum Ablauf der regulären Monatsfrist bestehen. Bei einem Netzfehler versucht die App die Einrichtung erneut. Bei erschöpften Plätzen bleibt sie lokal und bietet eine erneute Verbindung an.
+
+Die Vergabe ist anonym. Jeder kann Plätze belegen, auch mehrfach mit neuen Profilen. Der Dienst begrenzt die Vergabe auf drei neue Bestände pro Quelladresse und Minute und verarbeitet insgesamt bis zu 6.000 Anfragen pro Minute. Die Adresse beruht auf dem letzten von der vorgeschalteten Proxykette gesetzten Eintrag. Der feste Bucket-Vorrat ist die maßgebliche Grenze. Ein einzelner aktiver Bestand kann den verfügbaren Speicher erschöpfen. Freien Platz und Wachstum des gemeinsam genutzten Pools überwachen.
+
+## Geräte hinzufügen ab Build 2004
+
+Die Benutzer wählen auf jedem Gerät explizit **Gerät hinzufügen** oder **Code scannen**. Die Anzeige registriert mit `offer` nur eine zeitlich begrenzte Anfrage. Auch eine vorläufige Reservierung kann eine solche Anfrage stellen. Sie kann weder Daten lesen noch eine Freigabe ausliefern. Beim Scannen bindet `scan` die Anfrage an einen privaten Abholbeleg. Der angezeigte Gerätetyp dient nur als Hinweis. Erst nach Bestätigung am bisherigen Gerät und Aktivierung des Bestands erzeugt der Client die Freigabe. Der Dienst prüft die Identität des Ausstellers und vermittelt den verschlüsselten Gerätecode nur an den ersten Scanner. Die älteren QR-Formate aus Build 2002 bleiben lesbar. Vor einem erneuten Koppeln beide Geräte aktualisieren.
+
+## Beitritt ab Build 2002
+
+- `reserve` ordnet einen freien Platz dauerhaft einem Prüfwert in `state/activity.json.reservations` zu. Die Reservierung gibt keine S3-Rechte und erzeugt keine Objekte. Beim nächsten Vergabevorgang wird eine seit einem Kalendermonat nicht erneuerte leere Reservierung freigegeben. `claim` aktiviert den Platz beim ersten Schreiben oder Freigeben. Bei einem Neustart hat ein vorhandener S3-Anspruch Vorrang.
+- Vor einem Wechsel liest und entschlüsselt der Client den Zielbestand und prüft die Ordnerstruktur. Bei vorhandenen Daten verlangt er die Zustimmung zur Übernahme. Bei Abbruch bleibt die bisherige Verbindung erhalten. Für die spätere Freigabe speichert er den bisherigen Zugangsbeleg verschlüsselt zusammen mit der neuen Verbindung. Erst nach vollständigem Abgleich sendet er `release` mit beiden Belegen. Der Dienst entfernt ausschließlich die zugehörige leere Reservierung. Ein verlorener Antwortversuch darf wiederholt werden. Es gibt keinen S3-Löschvorgang.
+- `qr` vermittelt einen verschlüsselten Gerätecode im Arbeitsspeicher. Bis zu 256 Übertragungen sind gleichzeitig möglich. Einmaliger Abruf, Abbruch, drei Minuten Frist oder Dienstneustart beenden die Gültigkeit. Ein zufälliger Schlüssel im QR-Code schützt den Gerätecode. Der Browser behält bei einer Beitrittsanfrage zusätzlich einen eigenen geheimen Abholbeleg. Der Dienst erhält keine Kamerabilder. Die Abholung bestätigt keine abgeschlossene Synchronisation. Die erteilte Gerätefreigabe bleibt auch nach Ablauf der Anzeige bestehen. Ungenutzte Freigaben am Hauptgerät entziehen.
+- `delegate` erlaubt einem bereits freigegebenen Gerät, eine einzelne weitere Freigabe anzuhängen. Der Dienst prüft den bisherigen ETag und die Kennung des freigebenden Geräts. Das Hauptgerät liest den neuen Eintrag über eine zusätzliche verschlüsselte Nachricht und übernimmt ihn bei der nächsten eigenen Veröffentlichung. Ein Widerruf betrifft jeweils die ausgewählte Freigabe. Bei Verlust eines Geräts auch die übrigen Freigaben prüfen. Build 2001 kennt diese zusätzlichen Einträge nicht und kann sie beim Ändern der Geräteliste verwerfen.
+
+## Datenweg
+
+- Der Client erzeugt den Wiederherstellungscode lokal. Vor dem ersten Netzaufruf speichert er ihn verschlüsselt im Profil. Bei einem Abbruch nach der ersten Veröffentlichung öffnet er den bestehenden Bestand mit diesem Code.
+- Der Client sendet über HTTPS einen vom zufälligen Gerätecode abgeleiteten Zugangsbeleg. Der Dienst speichert dessen SHA-256-Prüfwert. Der Beleg ist vertraulich. Anfragen und Antworten dürfen weder in Zugriffsprotokollen noch im Cache landen. Notizschlüssel und Gerätecodes bleiben auf den Clients.
+- `POST https://dementia.mraus.de/.dementia/v1/storage` unterstützt neben den Beitrittsfunktionen `claim`, `open`, `sign`, `publish` und `active`. Der Dienst ordnet die vorbereiteten Buckets über `dementia/v1/claim` zu. Die erste Zuteilung verwendet `If-None-Match: *`. Nur der Besitzer kann die verschlüsselten Freigaben und Zugangsprüfwerte in `dementia/v1/access` bedingt ersetzen. Entzogene Geräte erhalten keine weiteren Signaturen. Bereits ausgestellte Signaturen können bis zum Ende ihrer Gültigkeit nutzbar bleiben.
+- Für LIST, GET und bedingtes PUT signiert der Dienst die konkrete Anfrage. Der Client überträgt die verschlüsselten Datensätze direkt zu RGW. Der Dienst signiert weder Löschungen noch frei wählbare Pfade oder Bucket-Einstellungen. Bei Ausfall des Dienstes bleibt die lokale Kopie verfügbar. Die nächste Netzsynchronisation benötigt den Dienst.
+- Der Dienst läuft als Einzelinstanz. Er lädt die Freigaben beim Start aus S3. Vor einem Wechsel der Instanz die alte Instanz anhalten. Parallelbetrieb mit unabhängigen Freigabe-Caches ist nicht vorgesehen.
+- Die angezeigte Belegung summiert die in der S3-Liste gemeldeten Objektgrößen, einzeln auf 4.096 Byte aufgerundet. Zehn separate Objekte zu je 20.000 Byte belegten im Testbucket 200.000 Byte logisch und 204.800 Byte nach Rundung. Zehn GET-Anfragen änderten beide Werte nicht. Der physische Aufwand für EC, Metadaten und Index wird nicht als Kontingent angezeigt.
+
+## Betrieb in Oldfire
+
+Einrichtung über [prepare.mjs](prepare.mjs) auf Dev als `idoc` mit privatem Konfigurationsverzeichnis außerhalb des Projekts. Das Werkzeug benötigt den administrativen Zugang zum PVE-Knoten ausschließlich für die Ersteinrichtung. Der laufende Dienst erhält nur `issuer.json`. Die Datei `setup.json` mit den Angaben des Bucket-Eigentümers bleibt unter `~/.config/dementia/issuer-preview/` auf Dev. Beide Dateien vor Verlust schützen und nie in Pakete aufnehmen.
+
+Auf dem Docker-Host im LXC 109 (Debian 13, bei der Inbetriebnahme auf Hedwig) liegen [compose.yaml](compose.yaml), die beiden privaten Konfigurationen, der Quelltext in `app/` und `state/` unter `/opt/dementia-issuer`. Die beiden Container verwenden Alpine Linux 3.25 und Node.js 24.24.0. Beide arbeiten unprivilegiert mit schreibgeschützter Konfiguration, ohne SSH, Docker-Socket oder veröffentlichten Host-Port.
+
+Im internen Netz `zoraxy-dementia` mit Subnetz `172.31.253.0/29` ist Zoraxy unter `172.31.253.2` erreichbar, der Vergabedienst unter `172.31.253.3:8080`. Der Wartungsdienst hat `172.31.253.4` und keinen Netzwerkdienst. Bei Neuerstellung des Proxycontainers dessen Netzwerkzuordnung mit `docker network connect --gw-priority -1 --ip 172.31.253.2 zoraxy-dementia zoraxy` wiederherstellen und die Standardroute kontrollieren. Für den Dienst verweist `dementia.mraus.de` auf Zoraxy im privaten Netz. Das öffentliche TLS-Zertifikat wird geprüft.
+
+Die virtuelle Route auf dem bestehenden Host `dementia.mraus.de` leitet ausschließlich das Präfix `/.dementia/` an `172.31.253.3:8080` weiter. Der Dienst erwartet nach Entfernen des Präfixes `/v1/storage`. Die vier S3-Ziele bleiben unverändert. Für einen Rückbau nur die virtuelle Route entfernen. Keine Benutzer oder Buckets löschen. Für die Funktionsprüfung ohne Platzverbrauch OPTIONS mit einem zulässigen Ursprung und POST mit `op=open` und einem ungültigen Beleg prüfen. Die erwarteten Antworten sind 204 und 403.
+
+## Inaktivität
+
+Der Client erzeugt eine UUID für den verschlüsselten Bestand. Der Dienst erkennt ihn am zugeteilten Bucket. Das Hauptgerät verwendet die Kennung `owner`. Jede zusätzliche Freigabe erhält eine UUID. Mehrere Installationen mit demselben Code teilen sich eine Freigabe. Ein Widerruf erfasst alle Kopien dieses Codes. Der Dienst erfasst die Aktivität gemeinsam für den Bucket. Er kann derzeit keine einzelne inaktive Installation erkennen oder deren Offline-Kopie entfernen.
+
+**Seit 30. Dezember 2026 für alle zehn Vorschauplätze aktiv.** Die Frist gilt gemeinsam für alle Geräte eines Bestands. [Ein Kalendermonat in UTC](inactivity.mjs) endet am selben Tag des Folgemonats, ersatzweise an dessen letztem Tag. Der Dienst fasst Aktivitätsmeldungen bis zu einer Minute zusammen und rechnet diese Minute zugunsten des Benutzers dazu. Beide Dienste prüfen einmal pro Minute.
+
+- Einrichtung, Änderungen der Freigaben, Signaturen für den Abruf und Versand von Datensätzen sowie die gemeldete Nutzung einer geöffneten Notiz zählen. Auch eine danach fehlgeschlagene Übertragung kann die Frist verlängern. Bloßes Auflisten und regelmäßiges Abfragen der Freigaben verlängern sie nicht. Offline-Nutzung kann der Dienst erst bei einer erneuten Meldung berücksichtigen.
+- [dementia-issuer](issuer.mjs) speichert die Zeiten in `state/activity.json`. Fehlende oder unplausible Werte lösen keine Löschung aus. Der Dienst sperrt fällige Bestände innerhalb derselben Warteschlange wie die Vergabe. [Aufträge](retention.mjs) in `state/activity.json.retiring` bleiben über Neustarts wirksam. Ab dann sind Abruf, Schreibzugriff und Wiedervergabe gesperrt. Der Vergabedienst hat keine Löschrechte.
+- [dementia-prune](prune.mjs) liest Zeit und Auftrag schreibgeschützt. Vor der ersten Löschung prüft er zusätzlich Uhrzeit des Gateways, ausgeschaltete Versionierung, alle Seiten der Objektliste, Alter, Anspruch und Kennung der Freigabedatei. Unbekannte Objekte oder neuere Änderungen verhindern die Löschung. Der Dienst entfernt erst die Datensätze, dann die Freigaben und zuletzt den Anspruch. Er kann keinen Bucket löschen oder anlegen und keine Notiz lesen.
+- Die Quittung unter `state/receipts/` erlaubt die Wiederaufnahme nach einem Abbruch. Der Platz wird erst nach leerer Objektliste und unabhängiger Kontrolle von Anspruch und Freigabe wieder frei. Die alten Geräte erhalten keinen Zugang zum nächsten Bestand. Lokale Kopien können ausdrücklich in einem neuen Bestand gesichert werden. Ein abgelaufener Wiederherstellungscode stellt keine gelöschten Daten wieder her.
+
+### Einrichtung und Kontrolle
+
+`npm ci --prefix server --ignore-scripts` installiert die festgelegten Abhängigkeiten. Auf Dev richtet `node server/prepare-retention.mjs lab` beziehungsweise `preview` einen eigenen RGW-Benutzer mit Lese- und Löschrechten ein. Nur die Regeln für die ausgewählten Buckets werden ergänzt. Die private `prune.json` des jeweiligen Bestands getrennt vom Vergabezugang behandeln. Für den laufenden Dienst in Oldfire ist die Datei `issuer-enabled.json` mit `retention: true` als `issuer.json` installiert. Der Laborzugang bleibt auf Dev. In den Ordner `app/` gehören die fünf Dienstmodule `issuer.mjs`, `start.mjs`, `inactivity.mjs`, `retention.mjs`, `prune.mjs` und `server/node_modules/`. Der Benutzer 1000 benötigt Schreibzugriff auf `state/` im Vergabedienst sowie auf `state/receipts/` im Wartungsdienst.
+
+Zur Kontrolle im Containerhost `docker compose ps`, `docker compose logs --tail 30 issuer prune` und `docker exec dementia-issuer node /app/inactivity.mjs /run/issuer.json` verwenden. Der letzte Befehl zeigt die rechnerische Frist vor der zusätzlichen Sicherheitsminute. Ein freier Platz ohne Zeitstempel erscheint als `unknown`. Bei Fehlern den Wartungsdienst anhalten, den betroffenen Auftrag und die Objektliste prüfen. Sperren und Quittungen bei einem Versionswechsel beibehalten. Bei noch offenen Aufträgen keine ältere Vergabe ohne Sperrprüfung starten.
+
+## Tests
+
+`node --test tests/issuer.mjs tests/retention.mjs` prüft die Vergabe, die Bindung der Signatur an den Bestand, den Widerruf, Neustarts, die Frist und den Abbruch einer Löschung. Die Playwright-Standardprofile sind von der automatischen Vergabe ausgenommen.
+
+Die folgenden Tests benötigen die beiden leeren privaten Laborbuckets und `prune.json` aus der Laboreinrichtung. Die Vergabe läuft lokal, die verschlüsselten Daten gehen per HTTPS direkt an Oldfire. [Die Laborprüfung](../tests/lab.mjs) verwirft den Lauf bei belegten Buckets. Nach dem Test springt die Uhr ausschließlich im Testprozess vor. Der Wartungsdienst löscht die Testobjekte und kontrolliert beide Buckets. Die Läufe nacheinander starten.
+
+```sh
+export DEMENTIA_TEST_DIST=artifacts/Sync-Build-2006/web
+export DEMENTIA_CLOUD_TEST="$HOME/.config/dementia/issuer-lab/issuer.json"
+cargo build --locked -p dementia-core --example device
+node tests/triple.mjs
+node tests/cloud.mjs
+DEMENTIA_PAIR_FRESH=1 node tests/cloud.mjs
+DEMENTIA_PAIR_TIMING=1 node tests/cloud.mjs
+```

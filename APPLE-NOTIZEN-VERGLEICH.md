@@ -30,6 +30,10 @@ Der Vergleich stützt sich auf den Mac-Bericht, die Aufnahmen und die Rückmeldu
 
 Offen sind die Vorschläge und Toptreffer der Suche sowie das Textkontextmenü mit Absatzstilen und Schrift. Bei simulierter Mac-Tastatur lösten ⇧⌘H und ⌥⌘T im Web weder Überschrift noch Tabelle aus. Die drei Listenkürzel funktionieren. Diese Prüfungen erlauben keine Aussage über native Systemmenüs. Die Galerie und weitere in den Aufnahmen sichtbare Funktionen bleiben Referenz für spätere Tranchen.
 
+### D-06 bis D-09 · Gerätewechsel und Abgleich
+
+Der Mac-Bericht belegt, dass sich Titel, Vorschau und Zähler ohne ausdrückliches Speichern ändern. Auch in Dementia 2006 laufen Bearbeitung und Empfang ohne manuellen Speicherschritt. Im [Einkaufstest](referenzen/Tranche-2-Pruefstand.md) erschien das Häkchen selbstständig auf den anderen Geräten. Auswahl, Einfügemarke, Leseposition und lokale Rückgängig-Schritte wurden im Browser separat geprüft. Der Apple-Bericht enthält keine Zeitmessung für den Datenaustausch und keine Prüfung konkurrierender Offline-Änderungen. Für diese Punkte lässt sich aus dem Bericht kein Gleichstand ableiten.
+
 ### Direktvergleich mit Skydive
 
 Für D-00 führen wir den folgenden Auftrag auf dem Mac in Apple Notizen aus. Sobald die erste Dementia-Fassung vorliegt, wiederholen wir ihn in der macOS-App und im Desktop-Browser. Pro Durchlauf setzen wir für **[App]** genau einen Client ein. Die Ergebnisse des ersten Laufs bleiben Skydive beim zweiten verborgen.
