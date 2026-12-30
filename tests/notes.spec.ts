@@ -176,6 +176,7 @@ test('D-04 · volles Chromium-Kontingent bewahrt den letzten Stand bis zum Wiede
   const origin = new URL(baseURL!).origin
   const launch = () => chromium.launchPersistentContext(info.outputPath('quota-profile'), {baseURL})
   const initial = await launch()
+  await initial.addInitScript(()=>localStorage.setItem('dementia.localOnly','1'))
   try {
     const page = initial.pages()[0]
     await open(page)

@@ -1,5 +1,6 @@
 import { AwsClient } from 'aws4fetch'
 import { validate as isUuid } from 'uuid'
+import { endpoint as cloudEndpoint, issue } from './cloud'
 import type { Stored } from './model'
 export interface Codec {
   seal(json: string): Uint8Array | Promise<Uint8Array>
@@ -15,9 +16,17 @@ export interface GatewayAccess {
   accessKeyId: string
   secretAccessKey: string
   sessionToken?: string
+  proof?: never
 }
+export interface CloudAccess {
+  endpoint:string
+  bucket:string
+  region:string
+  proof:string
+}
+export type Access = GatewayAccess | CloudAccess
 export interface RemoteRecord { entry: Stored; etag: string }
-export interface Revision { id: string; etag: string }
+export interface Revision { id: string; etag: string; size?: number }
 
 const root = 'dementia/v1/'
 const prefix = root + 'records/'
@@ -34,11 +43,12 @@ function objectKey(id: string) {
 
 export class Gateway {
   readonly scope: string
-  private readonly client: AwsClient
+  private readonly client?: AwsClient
+  readonly cloud?: CloudAccess
 
-  constructor(access: GatewayAccess) {
-    const { endpoint, bucket, ...credentials } = access
-    for (const field of [endpoint,bucket,credentials.region,credentials.accessKeyId,credentials.secretAccessKey]) {
+  constructor(access: Access) {
+    const { endpoint, bucket } = access
+    for (const field of [endpoint,bucket,access.region]) {
       if (typeof field !== 'string' || !field.trim()) throw new Error('rgw-settings')
     }
     const url = new URL(endpoint)
@@ -49,15 +59,46 @@ export class Gateway {
       throw new Error('rgw-endpoint')
     }
     this.scope = url.origin + '/' + bucket
-    this.client = new AwsClient({ ...credentials, service: 's3', retries: 0 })
+    if (access.proof !== undefined) {
+      if (endpoint!==cloudEndpoint || !/^dementia-auto-[a-f0-9]{24}$/.test(bucket) ||
+          !/^[a-f0-9]{64}$/.test(access.proof)) throw new Error('rgw-settings')
+      this.cloud=access
+    } else {
+      if (!access.accessKeyId?.trim() || !access.secretAccessKey?.trim()) throw new Error('rgw-settings')
+      this.client = new AwsClient({ ...access, service: 's3', retries: 0 })
+    }
   }
 
   protected async request(path: string, init?: RequestInit) {
-    const result = await this.client.fetch(this.scope + path, {
+    const options:RequestInit = {
       ...init, credentials: 'omit', cache: 'no-store', redirect: 'error',
       referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000),
-    })
-    if (!result.ok && !(init?.method === 'PUT' && [409, 412].includes(result.status))) throw new Error('rgw-http-' + result.status)
+    }
+    if(this.cloud) {
+      const headers=new Headers(init?.headers)
+      const signature=await issue('sign',this.cloud.proof,{
+        bucket:this.cloud.bucket,path,method:init?.method ?? 'GET',
+        condition:headers.get('if-none-match') ?? headers.get('if-match'),
+        digest:headers.get('x-amz-content-sha256'),
+      })
+      for (const name of ['authorization','x-amz-date','x-amz-content-sha256']) {
+        const value=signature.headers?.[name]
+        if(typeof value!=='string') throw new Error('cloud-invalid')
+        headers.set(name,value)
+      }
+      options.headers=headers
+    }
+    const result = this.client ? await this.client.fetch(this.scope+path,options) : await fetch(this.scope+path,options)
+    if (!result.ok && !(init?.method === 'PUT' && [409, 412].includes(result.status))) {
+      if (init?.method === 'PUT' && [400,403,413,507].includes(result.status)) {
+        const code = new DOMParser().parseFromString(await result.text(),'application/xml')
+          .querySelector('Error > Code')?.textContent
+        if (code === 'QuotaExceeded' || code === 'UserQuotaExceeded' || result.status === 507) {
+          throw new Error('cloud-quota')
+        }
+      }
+      throw new Error('rgw-http-' + result.status)
+    }
     return result
   }
 
@@ -75,14 +116,20 @@ export class Gateway {
           (more !== 'true' && more !== 'false')) throw new Error('rgw-list')
       for (const item of page.querySelectorAll('Contents')) {
         const key = item.querySelector('Key')?.textContent ?? ''
+        const raw = item.querySelector('Size')?.textContent
+        const size = raw && /^\d+$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : undefined
+        if (this.cloud && includeAccess && key===root+'claim') {
+          yield {id:'claim',size,etag:tag(item.querySelector('ETag')?.textContent ?? null)}
+          continue
+        }
         if (includeAccess && key === manifest) {
-          yield {id:'account', etag:tag(item.querySelector('ETag')?.textContent ?? null)}
+          yield {id:'account', size, etag:tag(item.querySelector('ETag')?.textContent ?? null)}
           continue
         }
         if (!key.startsWith(prefix)) continue
         const id = key.slice(prefix.length)
         if (key !== objectKey(id)) throw new Error('rgw-path')
-        yield {id, etag: tag(item.querySelector('ETag')?.textContent ?? null)}
+        yield {id, size, etag: tag(item.querySelector('ETag')?.textContent ?? null)}
       }
       if (more === 'false') return
       const next = page.querySelector('NextContinuationToken')?.textContent
@@ -110,6 +157,7 @@ export class Gateway {
   }
 
   async publish(data: unknown, base: string | null) {
+    if(this.cloud) return tag((await issue('publish',this.cloud.proof,{bucket:this.cloud.bucket,data,base})).etag)
     const bytes = new TextEncoder().encode(JSON.stringify(data))
     const result = await this.put('/' + manifest, bytes, base)
     if (!result.ok) throw new Error('access-conflict')
@@ -118,7 +166,7 @@ export class Gateway {
 }
 
 export class RgwStore extends Gateway {
-  constructor(access: GatewayAccess, private readonly vault: Codec) { super(access) }
+  constructor(access: Access, private readonly vault: Codec) { super(access) }
 
   private async download(id: string) {
     const result = await this.request('/' + objectKey(id))

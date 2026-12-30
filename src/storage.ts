@@ -2,6 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { hierarchy, newFolder, upgrade, type Stored, type Entry } from './model'
 
 export interface Store {
+  localOnly?: boolean
   readState(slot: string): Promise<string | null>
   writeState(slot: string, json: string): Promise<void>
   merge(base: Entry, local: Entry, remote: Entry): Promise<Entry | null>
@@ -23,6 +24,7 @@ export async function openStore(): Promise<Store> {
 async function initialize(): Promise<Store> {
   const store: Store = isTauri()
     ? {
+      localOnly: await invoke<boolean>('local_only'),
       entries: (await invoke<Stored[]>('load_records')).map(upgrade),
       save: record => invoke('save_record', { record }),
       readState: slot => invoke('read_state', {slot}),

@@ -123,6 +123,21 @@ export default function App({ store }: { store: Store }) {
   const latest = useRef(current)
   latest.current = current
   useEffect(() => { void sync.start() },[sync])
+  useEffect(() => {
+    if (!current || (mobile && pane!=='editor')) return
+    const read=()=>sync.noteRead()
+    window.addEventListener('pointerdown',read)
+    window.addEventListener('keydown',read)
+    window.addEventListener('focus',read)
+    window.addEventListener('online',read)
+    if (document.hasFocus()) read()
+    return () => {
+      window.removeEventListener('pointerdown',read)
+      window.removeEventListener('keydown',read)
+      window.removeEventListener('focus',read)
+      window.removeEventListener('online',read)
+    }
+  },[sync,current?.id,mobile,pane,sync.connection?.account])
 
   writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current
   writer.onReceive = entry => {

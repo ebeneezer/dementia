@@ -7,6 +7,11 @@ use zeroize::Zeroizing;
 
 type Local = Mutex<Option<Store>>;
 
+#[tauri::command]
+fn local_only() -> bool {
+    std::env::var("DEMENTIA_LOCAL_ONLY").as_deref() == Ok("1")
+}
+
 fn vault(app: &AppHandle, empty: bool) -> Result<Vault> {
     let request = |data| OptionsRequest {
         prefixed_key: Some("io.github.ebeneezer.dementia.local.v1".into()),
@@ -108,6 +113,7 @@ pub fn run() {
         .plugin(tauri_plugin_secure_storage::init())
         .manage(Local::default())
         .invoke_handler(tauri::generate_handler![
+            local_only,
             load_records,
             save_record,
             read_state,

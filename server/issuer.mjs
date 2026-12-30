@@ -1,0 +1,197 @@
+import { createHash } from 'node:crypto'
+import { createServer } from 'node:http'
+import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
+import { AwsClient } from 'aws4fetch'
+
+const endpoint = 'https://dementia.mraus.de'
+const root = 'dementia/v1/'
+const records = root+'records/'
+const hex = /^[a-f0-9]{64}$/
+const tag = /^"[a-f0-9]{32}"$/
+const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
+const digest = value => createHash('sha256').update(value).digest('hex')
+export const origins = new Set(['https://dev.ts.mraus.de:4174','tauri://localhost','https://tauri.localhost',
+  'http://tauri.localhost', ...['localhost','127.0.0.1'].flatMap(h=>[4173,5173].map(p=>'http://'+h+':'+p))])
+class Failure extends Error {
+  constructor(status) { super(String(status)); this.status=status }
+}
+function check(ok,status=400) { if (!ok) throw new Failure(status) }
+
+// The server key is restricted to this fixed set of private buckets. No
+// create/delete permissions, admin API, or app encryption keys are required.
+export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, client = new AwsClient({
+  service:'s3',region:'us-east-1',accessKeyId,secretAccessKey,retries:0,
+})) {
+  check(buckets.length && new Set(buckets).size===buckets.length &&
+    buckets.every(b=>/^dementia-auto-[a-f0-9]{24}$/.test(b)))
+  const accounts = new Map()
+  const activity = activityPath && existsSync(activityPath) ? JSON.parse(readFileSync(activityPath,'utf8')) : {}
+  function touch(bucket) {
+    const now = Date.now()
+    if (!activityPath || now - (activity[bucket] ?? 0) < 60000) return
+    const next = {...activity,[bucket]:now}
+    writeFileSync(activityPath+'.tmp',JSON.stringify(next),{mode:0o600,flush:true})
+    renameSync(activityPath+'.tmp',activityPath)
+    activity[bucket] = now
+  }
+  async function object(bucket,key,body,base) {
+    const url = endpoint+'/'+bucket+'/'+root+key
+    const headers = {}
+    if (body) {
+      headers['X-Amz-Content-Sha256']=digest(body)
+      headers[base ? 'If-Match' : 'If-None-Match']=base ?? '*'
+      headers['Content-Type']='application/octet-stream'
+    }
+    const result = await client.fetch(url,{method:body?'PUT':'GET',headers,body,redirect:'error',signal:AbortSignal.timeout(10000)})
+    if (!body && result.status===404 && (await result.text()).includes('<Code>NoSuchKey</Code>')) return
+    if (result.status===409 || result.status===412) throw new Failure(409)
+    check(result.ok,503)
+    const etag=result.headers.get('etag')
+    check(tag.test(etag),503)
+    return {etag,data:body ? undefined : await result.json()}
+  }
+  function validate(data) {
+    check(data?.version===1 && hex.test(data.storage?.owner) && typeof data.storage.owner==='string')
+    const ids=Object.keys(data.storage)
+    check(data.envelopes && Object.keys(data.envelopes).length===ids.length &&
+      new Set(Object.values(data.storage)).size===ids.length)
+    for (const id of ids) {
+      check((id==='owner'||uuid.test(id)) && typeof data.storage[id]==='string' &&
+        hex.test(data.storage[id]) && typeof data.envelopes[id]==='string' &&
+        /^[\w-]{16}\.[\w-]+$/.test(data.envelopes[id]))
+    }
+    return data.storage
+  }
+  async function load() {
+    const entries = await Promise.all(buckets.map(async bucket=>{
+      const claim=await object(bucket,'claim')
+      const manifest=await object(bucket,'access')
+      check(!manifest || claim,503)
+      if (!claim) return [bucket,null]
+      check(hex.test(claim.data.owner),503)
+      return [bucket,{initial:claim.data.owner,etag:manifest?.etag,
+        grants:manifest ? validate(manifest.data) : claim.data}]
+    }))
+    accounts.clear()
+    for (const [bucket,entry] of entries) accounts.set(bucket,entry)
+  }
+  function find(verifier) {
+    return [...accounts].find(([,a])=>a && Object.values(a.grants).includes(verifier))
+  }
+  // Serialize changes in this single instance. S3 preconditions guard even
+  // a restart or a lost response. Invalidate the cache on uncertain writes.
+  let pending=Promise.resolve()
+  async function update(req,verifier,onNew) {
+    if (!accounts.size) await load()
+    const pair=find(verifier)
+    if (req.op==='claim' && !pair) {
+      check(![...accounts.values()].some(a=>a?.initial===verifier),403)
+      const bucket=buckets.find(b=>!accounts.get(b))
+      check(bucket,409)
+      onNew()
+      touch(bucket)
+      await object(bucket,'claim',JSON.stringify({owner:verifier}))
+      accounts.set(bucket,{initial:verifier,grants:{owner:verifier}})
+      return {bucket}
+    }
+    check(pair,403)
+    const [bucket,account]=pair
+    if (req.op==='open' || req.op==='claim') return {bucket}
+    check(bucket===req.bucket && account.grants.owner===verifier,403)
+    const grants=validate(req.data)
+    check(account.etag ? req.base===account.etag : req.base===null && grants.owner===verifier,409)
+    for (const v of Object.values(grants)) {
+      const match=find(v)
+      check(!match || match[0]===bucket,409)
+    }
+    const {etag}=await object(bucket,'access',JSON.stringify(req.data),req.base)
+    accounts.set(bucket,{initial:account.initial,grants,etag})
+    return {etag}
+  }
+  async function execute(req,onNew=()=>{}) {
+    check(typeof req?.proof==='string' && hex.test(req.proof))
+    const verifier=digest(req.proof)
+    if (['claim','open','publish'].includes(req.op)) {
+      const next=pending.then(()=>update(req,verifier,onNew))
+      pending=next.catch(error=>{
+        if (!(error instanceof Failure) || error.status>=500 || req.op==='publish' && error.status===409) accounts.clear()
+      })
+      return next
+    }
+    await pending
+    if (!accounts.size) {
+      const reload=pending.then(()=>accounts.size || load())
+      pending=reload.catch(()=>{})
+      await reload
+    }
+    const {bucket,path,method}=req
+    check(find(verifier)?.[0]===bucket && !!bucket,403)
+    if (req.op==='active') { touch(bucket); return {} }
+    check(req.op==='sign' && typeof path==='string' && (method==='GET'||method==='PUT'))
+    const headers={}
+    if (path.startsWith('?')) {
+      const q = new URLSearchParams(path)
+      const token=q.get('continuation-token')
+      const expected=new URLSearchParams({'list-type':'2',prefix:root,'max-keys':'1000'})
+      if(token) expected.set('continuation-token',token)
+      check(method==='GET' && path==='?'+expected)
+    } else if (path==='/'+root+'access') {
+      check(method==='GET')
+    } else {
+      check(path.startsWith('/'+records) && uuid.test(path.slice(records.length+1)))
+      if (method==='PUT') {
+        check(typeof req.digest==='string' && hex.test(req.digest) && typeof req.condition==='string' &&
+          (req.condition==='*' || tag.test(req.condition)))
+        headers['x-amz-content-sha256']=req.digest
+        headers[req.condition==='*'?'if-none-match':'if-match']=req.condition
+      }
+      touch(bucket)
+    }
+    const signed=await client.sign(endpoint+'/'+bucket+path,{method,headers})
+    return {headers:Object.fromEntries(signed.headers)}
+  }
+  return {load,execute}
+}
+
+export function http(service) {
+  const limits=new Map()
+  let windowStart=Date.now(), total=0
+  return createServer({requestTimeout:12000,headersTimeout:6000},async (req,res)=>{
+    const send=(status,body={})=>{
+      res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+      res.end(JSON.stringify(body))
+    }
+    try {
+      check(req.url==='/v1/storage',404)
+      const origin=req.headers.origin
+      if (origin) {
+        check(origins.has(origin),403)
+        res.setHeader('Access-Control-Allow-Origin',origin)
+        res.setHeader('Vary','Origin')
+        res.setHeader('Access-Control-Allow-Methods','POST')
+        res.setHeader('Access-Control-Allow-Headers','Content-Type')
+        res.setHeader('Access-Control-Max-Age','600')
+      }
+      if(req.method==='OPTIONS') return send(204)
+      check(req.method==='POST' && req.headers['content-type']==='application/json',405)
+      if(Date.now()-windowStart>60000) {limits.clear();windowStart=Date.now();total=0}
+      const ip=String(req.headers['x-forwarded-for']??req.socket.remoteAddress).split(',').at(-1).trim()
+      check(++total<=6000,429)
+      let body=''
+      for await (const chunk of req) {
+        body+=chunk.toString('latin1')
+        check(body.length<=262144,413)
+      }
+      let input
+      try {input=JSON.parse(body)} catch {throw new Failure(400)}
+      const onNew=()=>{
+        const claims=(limits.get(ip)??0)+1
+        limits.set(ip,claims)
+        check(claims<=3,429)
+      }
+      send(200,await service.execute(input,onNew))
+    } catch (error) {
+      send(error instanceof Failure ? error.status : 503)
+    }
+  })
+}

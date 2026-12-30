@@ -1,12 +1,13 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { v4 as uuid, validate as isUuid } from 'uuid'
-import { Gateway, type Codec, type GatewayAccess } from './rgw'
+import { Gateway, type Codec, type Access } from './rgw'
+import { hash, proofFor } from './cloud'
 import type { Stored } from './model'
 
 // Only the owner can issue grants. Bucket credentials are provisioned separately.
 // Each device opens its own envelope. Key rotation excludes removed recipients.
 export interface Connection {
-  access: GatewayAccess
+  access: Access
   code: string
   account: string
   generation: number
@@ -27,7 +28,7 @@ function decode(s: string) {
 const random = () => encode(crypto.getRandomValues(new Uint8Array(32)))
 const format = (id: string, secret: string) => 'D1.' + id + '.' + secret
 export const recovery = () => format('owner', random())
-function parse(code: string) {
+export function parse(code: string) {
   const [version,id,secret,...tail] = code.split('.')
   if (version !== 'D1' || tail.length || (id !== 'owner' && !isUuid(id)) ||
       !/^[\w-]{43}$/.test(secret) || encode(decode(secret)) !== secret) throw new Error('invalid-code')
@@ -77,14 +78,21 @@ async function publish(gateway: Gateway, code: string, grant: Owner, base: strin
   if (id !== 'owner') throw new Error('no-grant')
   const {devices,...keys} = grant
   const envelopes: Record<string,string> = {owner:await seal(gateway.scope,id,secret,grant)}
+  const storage = gateway.cloud ? {owner:await hash(await proofFor(code))} as Record<string,string> : undefined
   for (const device of devices) {
     envelopes[device.id] = await seal(gateway.scope,device.id,device.secret,keys)
+    if(storage) storage[device.id]=await hash(await proofFor(format(device.id,device.secret)))
   }
-  return gateway.publish({version:1,envelopes},base)
+  return gateway.publish({version:1,envelopes,storage},base)
 }
 
 export async function createAccount(gateway: Gateway, code: string) {
-  for await (const _ of gateway.list(1,true)) throw new Error('bucket-in-use')
+  for await (const item of gateway.list(gateway.cloud ? 1000 : 1,true)) {
+    if (item.id==='claim') continue
+    // The first publish may have succeeded immediately before a lost reply.
+    if (gateway.cloud && item.id==='account') return (await unlock(gateway,code)).grant
+    throw new Error('bucket-in-use')
+  }
   const grant: Owner = {account:uuid(),generation:1,keys:[random()],devices:[]}
   await publish(gateway,code,grant,null)
   return grant
@@ -98,7 +106,8 @@ export async function resetOwner(connection: Connection, nextCode: string) {
   if (!grant.devices) throw new Error('no-grant')
   const generation = grant.generation + 1
   await publish(gateway,nextCode,{account:grant.account,generation,keys:[random(),...grant.keys],devices:[]},etag)
-  return {...connection,code:nextCode,generation}
+  const access=gateway.cloud ? {...gateway.cloud,proof:await proofFor(nextCode)} : connection.access
+  return {...connection,access,code:nextCode,generation}
 }
 
 export async function changeDevice(connection: Connection, operation: {add:string} | {remove:string}) {

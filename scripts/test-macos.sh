@@ -29,6 +29,8 @@ fi
 xcrun swift scripts/check-macos-icon.swift "${icon_checks[@]}"
 
 records="$HOME/Library/Application Support/$bundle/records"
+# Disposable CI profiles must not allocate public storage.
+export DEMENTIA_LOCAL_ONLY=1
 test ! -e "$records"
 "$exe" &
 pid=$!

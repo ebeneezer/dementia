@@ -66,8 +66,10 @@ async function connected(p:Page) {
   await expect(status(p)).toHaveText('Abgeglichen',{timeout:8500})
 }
 async function configure(p:Page, endpoint:string, code?:string, access?:GatewayAccess) {
+  await p.addInitScript(()=>localStorage.setItem('dementia.localOnly','1'))
   await p.goto('/')
   await status(p).click()
+  await p.getByText('Eigener S3-Speicher').click()
   await button(p,code ? 'Gerät verbinden oder wiederherstellen' : 'Neuen Speicher einrichten').click()
   await field(p,'S3-Adresse').fill(endpoint)
   await field(p,'Bucket').fill(access?.bucket ?? 'dementia-test-local')
@@ -382,6 +384,7 @@ test('D-07 · im schmalen Fenster einrichten, Meldung bei falschem Code, kein Up
   await page.goto('/')
   await button(page,'Ordner').click()
   await status(page).click()
+  await page.getByText('Eigener S3-Speicher').click()
   await button(page,'Gerät verbinden oder wiederherstellen').click()
   const dialog = page.getByRole('dialog')
   expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)

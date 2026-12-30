@@ -24,13 +24,14 @@ function Code({value,label}:{value:string; label:string}) {
 export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
   const ref = useRef<HTMLDialogElement>(null)
   const current = sync.connection
-  const [mode,setMode] = useState<'home'|'join'|'create'|'logout'|'remove'|'renew'>('home')
+  const [mode,setMode] = useState<'home'|'join'|'pair'|'create'|'logout'|'remove'|'renew'>('home')
   const [device,setDevice] = useState({id:'',name:''})
   const [invitation,setInvitation] = useState('')
   const [code,setCode] = useState('')
   const [problem,setProblem] = useState('')
   const [busy,setBusy] = useState(false)
   const access = current?.access
+  const managed = !!access?.proof
   useLayoutEffect(() => {ref.current!.showModal()},[])
   const conflicts = [...sync.replica?.conflicts.values() ?? []]
   async function run(task:()=>Promise<void>) {
@@ -55,12 +56,23 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
     <fieldset disabled={busy}>
       {mode === 'home' && (!current ? <>
         <p>Ihre Notizen liegen auf diesem Gerät. Sie können den Bestand verschlüsselt mit Ihren anderen Geräten abgleichen.</p>
-        <button className="wide primary" onClick={() => setMode('join')}>Gerät verbinden oder wiederherstellen</button>
-        <button className="wide" onClick={() => {setMode('create');setCode(recovery())}}>Neuen Speicher einrichten</button>
+        {sync.problem && <p role="alert">{sync.problem}</p>}
+        <button className="wide primary" disabled={sync.enrolling} onClick={() => void run(()=>sync.automatic())}>
+          {sync.enrolling ? sync.status : 'Dementia Cloud verbinden'}</button>
+        <button className="wide" disabled={sync.enrolling} onClick={() => setMode('pair')}>Mit Code verbinden</button>
+        <details><summary>Eigener S3-Speicher</summary>
+          <button className="wide" disabled={sync.enrolling} onClick={() => setMode('join')}>Gerät verbinden oder wiederherstellen</button>
+          <button className="wide" disabled={sync.enrolling} onClick={() => {setMode('create');setCode(recovery())}}>Neuen Speicher einrichten</button>
+        </details>
         <div><button onClick={close}>Schließen</button></div>
       </> : <>
         <strong role="status">{sync.status}</strong>
-        <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>
+        {managed ? <>
+          <p>Dementia Cloud · Oldfire, Deutschland<br/>Kein festes Speicherlimit</p>
+          {sync.usage && <p>{new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} MB belegt · {sync.usage.objects} Objekte</p>}
+          <p>Nach einem Monat ohne Lesen oder Ändern ist die Löschung des gesamten Cloud-Bestands vorgesehen. Die lokale Kopie bleibt erhalten.</p>
+          {sync.devices && <p>Bewahren Sie den Wiederherstellungscode separat auf. Ohne ihn geht bei Geräteverlust der Zugriff verloren.</p>}
+        </> : <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}
         {!!sync.replica?.blocked.size && <p>Einträge fehlen oder warten auf zugehörige Ordner. Lokale Daten bleiben erhalten.</p>}
         {conflicts.map(c => <article key={c.local.id}>
@@ -95,18 +107,28 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
           </form>
           {invitation && <>
             <Code label="Gerätecode" value={invitation}/>
-            <p>Vertraulich an dieses Gerät übertragen. Wer den Code und S3-Zugang hat, kann Ihre Notizen öffnen.</p>
+            <p>Vertraulich übertragen. Wer den Code{managed ? '' : ' und S3-Zugang'} hat, kann Ihre Notizen öffnen.</p>
           </>}
           <details><summary><KeyRound/> Wiederherstellung</summary>
             <Code value={current.code} label="Wiederherstellungscode"/>
-            <p>Dieser Code gibt auch die Geräteverwaltung frei. Getrennt vom S3-Zugang sicher aufbewahren.</p>
+            <p>Dieser Code gibt auch die Geräteverwaltung frei. Separat sicher aufbewahren.</p>
             <button className="wide danger" onClick={() => {setMode('renew');setCode(recovery())}}>Alle Freigaben zurücksetzen …</button>
           </details>
         </>}
         <button className="wide" onClick={() => void run(() => sync.flush())}>Jetzt abgleichen</button>
-        <button className="wide" onClick={() => setMode('join')}>Zugang erneuern</button>
+        <button className="wide" onClick={() => setMode(managed?'pair':'join')}>{managed?'Mit Code verbinden':'Zugang erneuern'}</button>
         <div>{sync.writer.store.logout && <button className="danger" onClick={() => setMode('logout')}>Abmelden …</button>}{finish}</div>
       </>)}
+      {mode==='pair' && <form onSubmit={event=>{
+        event.preventDefault()
+        void run(async()=>{await sync.pair(code.trim());home()})
+      }}>
+        <p>Den Code auf dem Hauptgerät unter „Gerät freigeben“ oder „Wiederherstellung“ abrufen.</p>
+        {!current && !sync.pristine && <p>Alle lokalen Notizen und Ordner einschließlich Papierkorb werden abgeglichen.</p>}
+        <label>Geräte- oder Wiederherstellungscode<input autoFocus required value={code}
+          type="password" autoComplete="new-password" placeholder="D1.…" onChange={event=>setCode(event.target.value)}/></label>
+        <div>{cancel}<button className="primary">Verbinden</button></div>
+      </form>}
       {(mode === 'join' || mode === 'create') && <form autoComplete="off" onSubmit={event => {
         event.preventDefault()
         const fields = new FormData(event.currentTarget)
@@ -140,17 +162,17 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
         event.preventDefault()
         void run(async () => {await sync.renew(code); home()})
       }}>
-        <p>Bei Verlust des Hauptgeräts auch dessen S3-Zugang sperren. Der bisherige Wiederherstellungscode und alle Gerätecodes verlieren ihre Gültigkeit. Anschließend die übrigen Geräte neu freigeben.</p>
+        <p>{!managed && 'Bei Verlust des Hauptgeräts auch dessen S3-Zugang sperren. '}Der bisherige Wiederherstellungscode und alle Gerätecodes verlieren ihre Gültigkeit. Anschließend die übrigen Geräte neu freigeben.</p>
         <Code label="Neuer Wiederherstellungscode" value={code}/>
         <label className="check"><input type="checkbox" required/>Neuen Code sicher verwahrt</label>
         <div>{cancel}<button className="danger">Zurücksetzen</button></div>
       </form>}
       {mode === 'logout' && <>
-        <p>Alle abgeglichenen Notizen, Schlüssel und Zugangsdaten aus diesem Browserprofil entfernen? Für die Rückkehr benötigen Sie einen gültigen Code und S3-Zugang.</p>
+        <p>Alle abgeglichenen Notizen, Schlüssel und Zugangsdaten aus diesem Browserprofil entfernen? Für die Rückkehr benötigen Sie einen gültigen Code{!managed && ' und S3-Zugang'}.</p>
         <div>{cancel}<button className="danger" onClick={() => void run(() => sync.logout())}>Abmelden</button></div>
       </>}
       {mode === 'remove' && <>
-        <p>„{device.name}“ von künftigen Änderungen ausschließen? Bisherige lokale Kopien bleiben lesbar. Sperren Sie auch den zugehörigen S3-Zugang.</p>
+        <p>„{device.name}“ von künftigen Änderungen ausschließen? Bisherige lokale Kopien bleiben lesbar.{!managed && ' Sperren Sie auch den zugehörigen S3-Zugang.'}</p>
         <div>{cancel}<button className="danger" onClick={() => void run(async () => {
           await sync.manage({remove:device.id}); home()
         })}>Freigabe entziehen</button></div>

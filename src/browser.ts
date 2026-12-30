@@ -91,8 +91,11 @@ export async function openBrowserStore() {
   const locations = new Map(entries.filter(e => e.kind === 'document').map(e => [e.id, e.folder]))
   const slots = new Map(rows.map(row => [row.id, row.slot]))
   const queued = new Map<string, string>()
+  let localOnly = false
+  try { localOnly = localStorage.getItem('dementia.localOnly')==='1' } catch { localOnly=true }
   return {
     entries,
+    localOnly,
     orderedTransactions: true,
     alone,
     async readState(slot: string) {
@@ -116,6 +119,7 @@ export async function openBrowserStore() {
     async logout() {
       await navigator.locks.request('dementia-open', async () => {
         await alone()
+        localStorage.setItem('dementia.localOnly','1')
         const tx = db.transaction(['records','keys','sync'],'readwrite',{durability:'strict'})
         await Promise.all([tx.objectStore('records').clear(),tx.objectStore('keys').clear(),
           tx.objectStore('sync').clear(),tx.done])
