@@ -33,18 +33,22 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
   const [request,setRequest]=useState('')
   const [problem,setProblem] = useState('')
   const [busy,setBusy] = useState(false)
+  // The QR poll can retain a callback from the render that started the
+  // scanner. Its busy state is stale by the time the grant arrives.
+  const running=useRef(false)
   const access = current?.access
   const managed = !!access?.proof
   useLayoutEffect(() => {ref.current!.showModal()},[])
   useLayoutEffect(() => {ref.current!.scrollTop=0},[mode])
   const conflicts = [...sync.replica?.conflicts.values() ?? []]
   async function run(task:()=>Promise<void>) {
-    if (busy) return
+    if (running.current) return
+    running.current=true
     setBusy(true)
     setProblem('')
     try { await task() }
     catch (error) { setProblem(explanation(error)) }
-    finally { setBusy(false) }
+    finally { running.current=false;setBusy(false) }
   }
   function home() {
     setMode('home')
