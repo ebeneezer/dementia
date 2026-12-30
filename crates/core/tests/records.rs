@@ -54,6 +54,35 @@ fn last_committed_record_survives_partial_writes_and_stale_clients() {
     assert_eq!(open().unwrap().all().unwrap(), vec![next]);
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "run with scripts/test-disk-full.sh on an isolated 1 MiB tmpfs"]
+fn full_disk_preserves_last_commit_and_allows_retry() {
+    let dir = tempfile::tempdir().unwrap();
+    let open = || Store::load(dir.path(), |_| Vault::from_key(&[8; 32])).unwrap();
+    let mut first = note();
+    first.revision = 1;
+    open().save(&first).unwrap();
+    let mut next = first.clone();
+    next.revision += 1;
+    let Content::Note { lines, .. } = &mut next.content else {
+        unreachable!()
+    };
+    lines.push(Line::Text {
+        text: "Zitronen".into(),
+    });
+
+    // Bounded even if the test is accidentally run outside the wrapper.
+    let filler = dir.path().join("filler");
+    let err = fs::write(&filler, vec![1u8; 1024 * 1024]).unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::StorageFull);
+    assert_eq!(open().save(&next), Err("storage"));
+    assert_eq!(open().all().unwrap(), vec![first]);
+    fs::remove_file(filler).unwrap();
+    open().save(&next).unwrap();
+    assert_eq!(open().all().unwrap(), vec![next]);
+}
+
 // D-08 experiment: a three-way merge by index only for unchanged line counts.
 // No inference about concurrent moves, insertions or deletions.
 #[test]
@@ -105,8 +134,11 @@ fn text_color_is_optional_and_independent_of_the_marker() {
             .unwrap();
         assert_eq!(serde_json::to_value(stored).unwrap(), data);
     }
-    data["blocks"][0]["runs"][0]["color"] = "unknown".into();
-    assert!(serde_json::from_value::<Record>(data).is_err());
+    for key in ["color", "font", "size"] {
+        let mut invalid = data.clone();
+        invalid["blocks"][0]["runs"][0][key] = "unknown".into();
+        assert!(serde_json::from_value::<Record>(invalid).is_err());
+    }
 }
 
 #[test]

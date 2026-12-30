@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { chromium, test, expect, type Locator, type Page } from '@playwright/test'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Notiz', exact: true })
@@ -95,12 +95,17 @@ test('D-01 und D-05 · Ordner, Titel, Vorschau und Fokus', async ({page}) => {
   await expect(rows(page)).toContainText('Dementia UX')
 })
 
-test('D-01 bis D-05 · Einkauf, Rückgängig, Zwischenablage und zwei Offline-Starts', async ({page, context}) => {
+async function shopping(page: Page, touch: boolean) {
+  const context = page.context()
+  const select = (item: Locator) => touch ? item.tap() : item.click()
   await open(page)
   await context.setOffline(true)
   await page.reload()
-  await startNote(page, 'Einkauf Samstag')
+  await select(action(page, 'Neue Notiz'))
+  await expect(editor(page)).toBeFocused()
   const k = page.keyboard
+  await k.insertText('Einkauf Samstag')
+  await k.press('Enter')
   const lines = editor(page).locator('p')
   await k.type('- Kaffee')
   await k.press('Enter')
@@ -124,24 +129,27 @@ test('D-01 bis D-05 · Einkauf, Rückgängig, Zwischenablage und zwei Offline-St
   await k.press('Enter')
   await k.press('Enter')
   await expect(lines.nth(4)).toHaveAttribute('data-kind', 'text')
-  await action(page, 'Checkliste').click()
+  await select(action(page, 'Checkliste'))
   await k.type('Brot')
   await k.press('Enter')
   await k.type('Butter')
-  await page.getByRole('checkbox', {name:'Brot'}).click()
+  await select(page.getByRole('checkbox', {name:'Brot'}))
   await expect(editor(page)).toBeFocused()
   await expect(lines).toHaveText(['Einkauf Samstag','Kaffee','Milch','Milch','Butter','Brot'])
-  await rows(page).first().click()
-  await editor(page).click()
+  if (touch) await action(page, 'Notizen').tap()
+  await expect(rows(page)).toHaveCount(1)
+  await select(rows(page))
+  await expect(lines).toHaveText(['Einkauf Samstag','Kaffee','Milch','Milch','Butter','Brot'])
   await page.close()
   const second = await context.newPage()
   await second.goto('/')
   await search(second).fill('milch')
   await expect(rows(second)).toHaveCount(1)
+  if (touch) await rows(second).tap()
   await expect(editor(second).locator('.match')).toHaveCount(2)
   await expect(second.getByRole('checkbox', {name:'Brot'})).toBeChecked()
   await expect(second.getByRole('checkbox', {name:'Butter'})).not.toBeChecked()
-  await editor(second).click()
+  await select(editor(second))
   await second.keyboard.press('Control+End')
   await second.keyboard.press('Enter')
   await second.keyboard.press('Enter')
@@ -152,8 +160,56 @@ test('D-01 bis D-05 · Einkauf, Rückgängig, Zwischenablage und zwei Offline-St
   await third.goto('/')
   await search(third).fill('Äpfel')
   await expect(rows(third)).toHaveCount(1)
+  if (touch) await rows(third).tap()
   await expect(editor(third).locator('p')).toHaveText(['Einkauf Samstag','Kaffee','Milch','Milch','Butter','Brot','Äpfel 🍏'])
   await expect(editor(third).locator('[data-kind=dash]')).toHaveCount(3)
+  await expect(third.getByRole('checkbox', {name:'Brot'})).toBeChecked()
+  await expect(third.getByRole('checkbox', {name:'Butter'})).not.toBeChecked()
+}
+
+test('D-01 bis D-05 · Einkauf, Rückgängig, Zwischenablage und zwei Offline-Starts', async ({page}) => {
+  await shopping(page, false)
+})
+
+test('D-04 · volles Chromium-Kontingent bewahrt den letzten Stand bis zum Wiederholen', async ({baseURL,browserName}, info) => {
+  test.skip(browserName !== 'chromium', 'Das Kontingent wird über CDP gesetzt.')
+  const origin = new URL(baseURL!).origin
+  const launch = () => chromium.launchPersistentContext(info.outputPath('quota-profile'), {baseURL})
+  const initial = await launch()
+  try {
+    const page = initial.pages()[0]
+    await open(page)
+    await startNote(page, 'Einkauf')
+    await page.reload()
+    await expect(editor(page).locator('p')).toHaveText(['Einkauf',''])
+  } finally {
+    await initial.close()
+  }
+  // Set the limit before the first transaction. Chromium caches a quota
+  // allowance for active IndexedDB connections.
+  const context = await launch()
+  try {
+    const page = context.pages()[0]
+    const session = await context.newCDPSession(page)
+    await session.send('Storage.overrideQuotaForOrigin', {origin,quotaSize:1})
+    await page.goto('/')
+    await editor(page).locator('p').last().click()
+    await page.keyboard.insertText('Zitronen')
+    await expect(page.getByRole('alert')).toContainText('nicht gesichert')
+    await expect(editor(page)).toContainText('Zitronen')
+    const reader = await context.newPage()
+    await reader.goto('/')
+    await expect(editor(reader).locator('p')).toHaveText(['Einkauf',''])
+    await reader.close()
+    await session.send('Storage.overrideQuotaForOrigin', {origin})
+    await action(page,'Erneut versuchen').click()
+    await expect(page.getByRole('alert')).toBeHidden()
+    await page.reload()
+    await expect(rows(page)).toHaveCount(1)
+    await expect(editor(page).locator('p')).toHaveText(['Einkauf','Zitronen'])
+  } finally {
+    await context.close()
+  }
 })
 
 test('D-04 · Kontingent erschöpft, erneut speichern, verschlüsselte Ablage', async ({ page }) => {
@@ -208,6 +264,10 @@ test('D-04 · zweiter Tab überschreibt keinen neueren Stand', async ({page, con
 
 test.describe('Schmales Touchfenster', () => {
   test.use({ viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true })
+  test('D-01 bis D-05 · Einkauf mit Touch und zwei Offline-Starts', async ({page}) => {
+    await shopping(page, true)
+  })
+
   test('D-03 · Werkzeugleiste und Schreibposition bei wechselnder Tastaturhöhe', async ({page}) => {
     await open(page)
     await action(page, 'Neue Notiz').tap()

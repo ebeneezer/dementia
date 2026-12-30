@@ -30,12 +30,31 @@ pub enum TextColor {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Font {
+    Serif,
+    Mono,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextSize {
+    Small,
+    Large,
+    Xlarge,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Run {
     pub text: String,
     pub marks: Vec<Mark>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<TextColor>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font: Option<Font>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<TextSize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

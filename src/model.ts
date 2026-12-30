@@ -10,8 +10,12 @@ export const textColors = {
   red: 'Rot', orange: 'Orange', green: 'Grün', blue: 'Blau', purple: 'Violett', pink: 'Rosa', gray: 'Grau',
 }
 export type TextColor = keyof typeof textColors
+export const fonts = {serif:'Serif', mono:'Mono'}
+export const sizes = {small:'Klein', large:'Groß', xlarge:'Sehr groß'}
 export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | Color
-export type Run = { text: string; marks: Mark[]; color?: TextColor }
+export type Run = {
+  text: string; marks: Mark[]; color?: TextColor; font?: keyof typeof fonts; size?: keyof typeof sizes
+}
 export type Paragraph = {
   id: string; style: Style; list: List; indent: number; checked: boolean; folded: boolean; runs: Run[]
 }

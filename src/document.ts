@@ -7,9 +7,11 @@ function paragraphJSON(p: Paragraph): JSONContent {
   return {
     type: 'paragraph', attrs: {id, kind: list, style, checked, folded, indent},
     content: p.runs.map(run => {
-      const marks = run.marks.map(m => Object.hasOwn(colors, m)
+      const marks: JSONContent['marks'] = run.marks.map(m => Object.hasOwn(colors, m)
         ? {type: 'highlight', attrs: {color: colors[m as Color]}} : {type: m})
       if (run.color) marks.push({type: 'textColor', attrs: {color: run.color}})
+      if (run.font) marks.push({type: 'textFont', attrs: {font: run.font}})
+      if (run.size) marks.push({type: 'textSize', attrs: {size: run.size}})
       return {type: 'text', text: run.text, marks}
     }),
   }
@@ -30,6 +32,8 @@ function readParagraph(node: Node): Paragraph {
     const run: Run = {text: child.text!, marks: []}
     for (const mark of child.marks) {
       if (mark.type.name === 'textColor') run.color = mark.attrs.color
+      else if (mark.type.name === 'textFont') run.font = mark.attrs.font
+      else if (mark.type.name === 'textSize') run.size = mark.attrs.size
       else if (mark.type.name === 'highlight') {
         run.marks.push((Object.keys(colors) as Color[]).find(c => colors[c] === mark.attrs.color) ?? 'yellow')
       } else run.marks.push(mark.type.name as Mark)

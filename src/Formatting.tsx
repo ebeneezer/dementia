@@ -3,9 +3,9 @@ import type {Editor} from '@tiptap/core'
 import {CellSelection, moveTableColumn, moveTableRow, selectedRect, TableMap} from '@tiptap/pm/tables'
 import {TextSelection} from '@tiptap/pm/state'
 import {Bold, Check, ChevronDown, ChevronUp, Ellipsis, EllipsisVertical, Highlighter, IndentDecrease,
-  IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, RotateCcw, Strikethrough, Underline, X} from 'lucide-react'
+  IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, RotateCcw, Strikethrough, Type, Underline, X} from 'lucide-react'
 import {appleKeys, changeIndent, listKeys, setStyle, toggleList} from './editor'
-import {colors, textColors, type Color, type List as ListType, type Style, type TextColor} from './model'
+import {colors, fonts, sizes, textColors, type Color, type List as ListType, type Style, type TextColor} from './model'
 
 const styles: [Style | keyof typeof listKeys,string][] = [
   ['title','Titel'], ['heading','Überschrift'], ['subheading','Unterüberschrift'],
@@ -22,10 +22,13 @@ const ink = (color?: TextColor) => color ? 'var(--text-' + color + ')' : 'var(--
 export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: boolean; close: (focus: boolean) => void}) {
   const panel = useRef<HTMLDivElement>(null)
   const [color,setColor] = useState<Color>('yellow')
-  const [picker,setPicker] = useState<'text' | 'marker'>()
+  const [picker,setPicker] = useState<'text' | 'marker' | 'font'>()
   const {style, kind, indent} = editor.getAttributes('paragraph')
   const selectedColor = editor.getAttributes('highlight').color ?? colors[color]
   const foreground: TextColor | undefined = editor.getAttributes('textColor').color
+  useLayoutEffect(() => {
+    if (picker === 'font') panel.current?.lastElementChild?.scrollIntoView({block:'nearest'})
+  }, [picker])
   useLayoutEffect(() => {
     if (mobile) {
       editor.view.dom.blur()
@@ -110,7 +113,22 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
       <span className="separator"/>
       {tool('Einzug verkleinern',<IndentDecrease/>, () => changeIndent(editor,-1), undefined, !indent)}
       {tool('Einzug vergrößern',<IndentIncrease/>, () => changeIndent(editor,1), undefined, indent >= 8)}
+      {tool('Schrift',<Type/>, () => setPicker(picker === 'font' ? undefined : 'font'), picker === 'font')}
     </div>
+    {picker === 'font' && <>
+      <div className="formatRow" role="group" aria-label="Schriftart">
+        {tool('Standardschrift','Standard',() => editor.commands.unsetMark('textFont'), !editor.isActive('textFont'))}
+        {Object.entries(fonts).map(([font,label]) =>
+          tool(label, <span data-text-font={font}>{label}</span>, () => editor.commands.setMark('textFont',{font}),
+            editor.isActive('textFont',{font})))}
+      </div>
+      <div className="formatRow" role="group" aria-label="Schriftgröße">
+        {Object.entries({small:sizes.small, normal:'Standardgröße', large:sizes.large, xlarge:sizes.xlarge}).map(([size,label]) =>
+          tool(label, <span data-text-size={size}>A</span>,
+            () => size === 'normal' ? editor.commands.unsetMark('textSize') : editor.commands.setMark('textSize',{size}),
+            size === 'normal' ? !editor.isActive('textSize') : editor.isActive('textSize',{size})))}
+      </div>
+    </>}
   </div>
 }
 

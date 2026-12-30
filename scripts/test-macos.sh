@@ -44,6 +44,21 @@ done
 security find-generic-password -s Dementia -a "$bundle.local.v1" >/dev/null
 kill -0 "$pid"
 echo 'App gestartet, Schlüssel im Schlüsselbund und erster Ordner auf der Festplatte.'
+first=$(shasum -a 256 "${files[0]}")
+kill "$pid"
+wait "$pid" || true
+"$exe" &
+pid=$!
+# The native store holds the lock only after reopening the local key.
+for i in {1..30}; do
+  kill -0 "$pid"
+  if lsof -t -a -p "$pid" "$records/lock" >/dev/null; then break; fi
+  sleep 1
+done
+lsof -t -a -p "$pid" "$records/lock" >/dev/null
+files=("$records"/*.note)
+[[ ${#files[@]} == 1 && "$(shasum -a 256 "${files[0]}")" == "$first" ]]
+echo 'Zweiter Start mit demselben lokalen Bestand, Ordnerdatei unverändert.'
 mkdir -p artifacts
 ditto -c -k --keepParent "$app" artifacts/Dementia-Mac.zip
 shasum -a 256 artifacts/Dementia-Mac.zip
