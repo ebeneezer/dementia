@@ -6,7 +6,7 @@ interface DisplayProps {
   owner?:string
   scanned?:string
   received:(code:string)=>void
-  approve:(value:string)=>void
+  approve:(value:string,name:string)=>void
 }
 
 export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
@@ -14,7 +14,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
   const [message,setMessage]=useState(scanned?'Verbindung wird vorbereitet …':'QR-Code wird vorbereitet …')
   const [attempt,setAttempt]=useState(0)
   const [failed,setFailed]=useState(false)
-  const [waiting,setWaiting]=useState('')
+  const [waiting,setWaiting]=useState<{value:string;name:string}>()
   useEffect(()=>{
     let closed=false
     let ticket:Awaited<ReturnType<typeof displayQR>> | undefined
@@ -28,7 +28,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
     }
     function fail(error:unknown) {
       if(!closed) {
-        setWaiting('')
+        setWaiting(undefined)
         setFailed(true)
         setMessage(explanation(error))
       }
@@ -41,7 +41,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
         if(closed) return
         if(!state.pending) throw new Error('qr-expired')
         if(state.scanned) {
-          setWaiting(ticket!.value)
+          setWaiting({value:ticket!.value,name:state.device || 'Neues Gerät'})
           return
         }
       } else {
@@ -58,7 +58,8 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
     async function show() {
       setFailed(false)
       setMessage(scanned?'Warte auf Freigabe am anderen Gerät …':'QR-Code wird vorbereitet …')
-      ticket=scanned ? await (await pairingQR(scanned)).scan() : await displayQR(owner)
+      if(!owner && !scanned) throw new Error('qr-source')
+      ticket=scanned ? await (await pairingQR(scanned)).scan() : await displayQR(owner!)
       if(closed) return stop()
       expires=setTimeout(()=>fail(new Error('qr-expired')),180000)
       if(!scanned) {
@@ -78,17 +79,18 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
     void show().catch(fail)
     return stop
   },[owner,scanned,attempt])
-  if(waiting) return <Approval submit={()=>approve(waiting)}/>
+  if(waiting) return <Approval name={waiting.name} submit={()=>approve(waiting.value,waiting.name)}/>
   return <>
-    {!scanned && !failed && <p>Öffnen Sie auf dem Telefon in Dementia „Gerät verbinden“ und scannen Sie diesen QR-Code.</p>}
+    {!scanned && !failed && <p>Wählen Sie auf dem anderen Gerät „Code scannen“.</p>}
     <canvas className="pairing" hidden={!!message} aria-label="QR-Code" ref={canvas}/>
     <p role="status">{message || 'Einmal gültig für drei Minuten. Nur auf Ihren eigenen Geräten verwenden.'}</p>
     {failed && !scanned && <button className="wide" onClick={()=>setAttempt(n=>n+1)}>Neuen QR-Code anzeigen</button>}
   </>
 }
 
-export function Approval({submit}:{submit:()=>void}) {
+export function Approval({name,submit}:{name?:string;submit:()=>void}) {
   return <>
+    <h3>{name || 'Neues Gerät'} verbinden?</h3>
     <p>Das andere Gerät kann alle Notizen lesen, ändern und weitere Geräte verbinden. Erlauben Sie das nur auf einem eigenen Gerät.</p>
     <button className="wide primary" onClick={submit}>Zugriff erlauben</button>
   </>
@@ -143,7 +145,7 @@ export function Scanner({scanned}:{scanned:(text:string)=>void}) {
     return stop
   },[])
   return <>
-    <p>{message || 'Öffnen Sie auf dem anderen Gerät „Gerät verbinden“ und scannen Sie den dort angezeigten QR-Code.'}</p>
+    <p>{message || 'Wählen Sie auf dem anderen Gerät „Gerät hinzufügen“ und scannen Sie dessen QR-Code.'}</p>
     <video className="pairing" ref={video} hidden={!!message} playsInline muted autoPlay/>
   </>
 }

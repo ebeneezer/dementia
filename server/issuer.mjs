@@ -220,10 +220,12 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     const validBox=typeof box==='string' && /^[\w-]{16}\.[\w-]{32,256}$/.test(box)
     if(action==='pending') {
       check(!item || item.creator===verifier,403)
-      return {pending:!!item,scanned:item?.offer ? !!item.receiver : undefined}
+      return {pending:!!item,scanned:item?.offer ? !!item.receiver : undefined,device:item?.device}
     }
     if(action==='offer') {
-      check(find(verifier)?.[1].etag,403)
+      // Showing a QR must not commit an empty reservation. Delivery
+      // still requires an active grant and the original sender's proof.
+      check(find(verifier)?.[1].etag || buckets.some(b=>reservations[b]?.owner===verifier),403)
       check(!item && tickets.size<256,429)
       tickets.set(ticket,{creator:verifier,offer:true,receiver:null,box:null,until:now+180000})
       return {}
@@ -248,6 +250,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     if(action==='scan') {
       check(item.offer && verifier===ticket && typeof req.recipient==='string' && hex.test(req.recipient),403)
       check(!item.receiver || item.receiver===req.recipient,410)
+      if(!item.receiver && ['Android','Mac','Browser','iPhone','iPad'].includes(req.device)) item.device=req.device
       item.receiver=req.recipient
       return {}
     }

@@ -101,6 +101,12 @@ export class Sync {
     clearTimeout(this.retrySetup)
     window.removeEventListener('online',this.retry)
   }
+  async invitationProof() {
+    if(this.revoked) throw new Error('no-grant')
+    if(this.connection?.access.proof) return this.connection.access.proof
+    if(this.reserved && this.setupCode) return proofFor(this.setupCode)
+    throw new Error('qr-source')
+  }
   async automatic(promote=false) {
     if (this.connection || this.enrolling) return
     this.cancelSetup()

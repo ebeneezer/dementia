@@ -386,7 +386,9 @@ test.describe('QR-Kopplung',()=>{
     await page.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
       const data=route.request().postDataJSON()
       const headers={'access-control-allow-origin':'http://localhost:4173'}
-      if(data.action==='collect' && expired) {
+      if(data.op==='reserve') return route.fulfill({headers,json:{provisional:true}})
+      if(data.action==='pending' && !expired) return route.fulfill({headers,json:{pending:true}})
+      if(data.action==='pending' && expired) {
         return route.fulfill({status:410,headers,json:{}})
       }
       return route.fulfill({headers,json:{}})
@@ -394,7 +396,9 @@ test.describe('QR-Kopplung',()=>{
     await page.emulateMedia({colorScheme:'dark'})
     await page.goto('/')
     await status(page).click()
-    await button(page,'Gerät verbinden').click()
+    const pair=page.getByRole('group',{name:'Geräte verbinden'})
+    await expect(pair.getByRole('button')).toHaveText(['Gerät hinzufügen','Code scannen'])
+    await button(page,'Gerät hinzufügen').click()
     const qr=page.locator('canvas.pairing')
     await expect(qr).toBeVisible()
     for(const [width,height] of [[1180,780],[375,460],[320,590]]) {
@@ -415,9 +419,10 @@ test.describe('QR-Kopplung',()=>{
     expired=true
     await expect(page.getByText(/QR-Code ist abgelaufen/)).toBeVisible()
     await expect(field(page,'Geräte- oder Wiederherstellungscode')).toHaveCount(0)
-    await page.getByText('Andere Möglichkeiten').click()
-    await button(page,'Ohne Kamera verbinden').click()
-    await button(page,'Mit Code verbinden').click()
+    await button(page,'Abbrechen').click()
+    await page.evaluate(()=>Object.defineProperty(navigator,'mediaDevices',{value:undefined}))
+    await button(page,'Code scannen').click()
+    await button(page,'Code eingeben').click()
     await expect(field(page,'Geräte- oder Wiederherstellungscode')).toBeVisible()
   })
 })

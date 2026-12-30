@@ -428,3 +428,11 @@ dialog p { overflow-wrap: anywhere }
 .syncDialog .pairing:not([hidden]) { display:block; margin:14px auto; width:min(100%,290px); aspect-ratio:1; object-fit:cover; border-radius:12px }
 .syncDialog canvas.pairing { image-rendering:pixelated }
 .syncDialog video.pairing { background:black }
+.syncDialog .pairActions { flex-direction:column; gap:0; background:var(--active); border-radius:11px; margin-block:14px; padding-inline:14px }
+.syncDialog .pairActions button { display:flex; justify-content:start; align-items:center; gap:12px; min-height:48px; background:transparent; color:var(--ink); padding:0; border-radius:0 }
+.syncDialog .pairActions button+button { border-top:1px solid var(--line) }
+.syncDialog .pairActions svg { color:var(--accent); width:21px; height:21px }
+.syncDialog .pairActions button:disabled { opacity:.5 }
+.syncDialog .pairActions button:hover:not(:disabled) { color:var(--accent) }
+.syncDialog .pairFooter { flex-wrap:wrap }
+.syncDialog .textButton { margin-right:auto; padding-inline:0; color:var(--accent); background:transparent }

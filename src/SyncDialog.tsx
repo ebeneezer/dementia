@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Cloud, KeyRound, Smartphone, Trash2 } from 'lucide-react'
+import { Cloud, KeyRound, Plus, ScanLine, Smartphone, Trash2 } from 'lucide-react'
 import { pairingQR, recovery } from './access'
 import { Approval, DisplayQR, Scanner } from './Pairing'
 import { explanation, type Sync } from './sync'
@@ -22,14 +22,11 @@ function Code({value,label}:{value:string; label:string}) {
     onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()}/></label>
 }
 
-const firstStep=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'scan' : 'request'
-
-export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boolean}) {
+export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
   const ref = useRef<HTMLDialogElement>(null)
   const current = sync.connection
   const [mode,setMode] = useState<'home'|'join'|'pair'|'create'|'logout'|'remove'|'renew'|
-    'scan'|'wait'|'request'|'connecting'|'approve'|'transfer'|'sent'|'linked'|'manual'>(
-      pair?firstStep:'home')
+    'scan'|'wait'|'request'|'connecting'|'approve'|'transfer'|'sent'|'linked'|'manual'|'activate'>('home')
   const [device,setDevice] = useState({id:'',name:''})
   const [invitation,setInvitation] = useState('')
   const [code,setCode] = useState('')
@@ -59,7 +56,6 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
   async function join(input:string,consent=false) {
     setCode(input)
     if(await sync.pair(input,consent)==='confirm') setMode('transfer')
-    else if(mode==='pair') home()
     else setMode('linked')
   }
   function scanned(value:string) {
@@ -83,14 +79,13 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
   }
   const cancel = <button type="button" onClick={home}>Abbrechen</button>
   const finish = <button type="button" className="primary" onClick={close}>Fertig</button>
-  function approve(value:string) {
+  function approve(value:string,label='Computer') {
     void run(async()=>{
       const qr=await pairingQR(value)
       if(sync.reserved) await sync.automatic(true)
       const proof=sync.connection?.access.proof
       if(!proof) throw new Error('qr-source')
       await qr.inspect(proof)
-      const label=qr.kind==='A'?'Telefon':'Computer'
       let name=label
       for(let i=2;sync.devices?.some(d=>d.name===name);i++) name=label+' '+i
       const invitation=await sync.manage({add:name})
@@ -98,8 +93,23 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
       setMode('sent')
     })
   }
-  const pairing=<button className="wide primary" disabled={sync.enrolling}
-    onClick={()=>setMode(firstStep)}>Gerät verbinden</button>
+  async function addDevice() {
+    if(!current && !sync.reserved) {
+      if(!sync.pristine && mode!=='activate') {setMode('activate');return}
+      await sync.automatic()
+      if(!sync.connection && !sync.reserved) {home();return}
+    }
+    setRequest(await sync.invitationProof())
+    setMode('request')
+  }
+  const pairing=<div role="group" className="pairActions" aria-label="Geräte verbinden">
+    <button disabled={sync.enrolling || sync.revoked} onClick={()=>void run(addDevice)}>
+      <Plus/>Gerät hinzufügen
+    </button>
+    <button disabled={sync.enrolling} onClick={()=>setMode('scan')}>
+      <ScanLine/>Code scannen
+    </button>
+  </div>
   const invite=<form onSubmit={event => {
     event.preventDefault()
     const form=event.currentTarget
@@ -109,22 +119,22 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
       form.reset()
     })
   }}>
-    <label>Gerätename<input name="name" required={!managed && !sync.reserved} maxLength={80}
+    <label>Gerätename{mode==='manual'?' (optional)':''}<input name="name" required={!managed && !sync.reserved} maxLength={80}
       placeholder="z. B. Android" autoComplete="off"/></label>
-    <button disabled={sync.enrolling} className="wide">Gerät freigeben</button>
+    <button disabled={sync.enrolling} className="wide">{mode==='manual'?'Code erstellen':'Gerät freigeben'}</button>
   </form>
   return <dialog className="syncDialog" aria-label="Abgleich" ref={ref}
     onCancel={e => { if (busy) e.preventDefault(); else close() }}>
-    <h2><Cloud/> {['request','scan','wait','approve','connecting'].includes(mode)?'Gerät verbinden':'Abgleich'}</h2>
+    <h2><Cloud/> {mode==='request'?'Gerät hinzufügen':mode==='scan'?'Code scannen':
+      mode==='manual'||mode==='pair'?'Ohne Kamera':mode==='wait'||mode==='connecting'?'Gerät verbinden':'Abgleich'}</h2>
     <fieldset disabled={busy}>
       {mode === 'home' && (!current ? <>
-        <p>{sync.reserved ? 'Bereit für Ihre erste Notiz. Haben Sie Dementia schon auf einem anderen Gerät?' :
-          'Ihre Notizen liegen auf diesem Gerät. Sie können den Bestand verschlüsselt mit Ihren anderen Geräten abgleichen.'}</p>
+        {sync.reserved && <p>Schon Notizen auf einem anderen Gerät? Wählen Sie dort „Gerät hinzufügen“.</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}
         {pairing}
-        {!sync.reserved &&
+        {!sync.reserved && <details><summary>Dementia Cloud</summary>
           <button className="wide" disabled={sync.enrolling} onClick={() => void run(()=>sync.automatic())}>
-            {sync.enrolling ? sync.status : 'Dementia Cloud verbinden'}</button>}
+            {sync.enrolling ? sync.status : 'Dementia Cloud verbinden'}</button></details>}
         <details><summary>Eigener S3-Speicher</summary>
           <button className="wide" disabled={sync.enrolling} onClick={() => setMode('join')}>Gerät verbinden oder wiederherstellen</button>
           <button className="wide" disabled={sync.enrolling} onClick={() => {setMode('create');setCode(recovery())}}>Neuen Speicher einrichten</button>
@@ -133,12 +143,12 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
       </> : <>
         <strong role="status">{sync.status}</strong>
         {managed && pairing}
-        {managed ? <>
+        {managed ? <details><summary>Speicher und Aufbewahrung</summary>
           <p>Dementia Cloud · Oldfire, Deutschland<br/>Kein festes Speicherlimit</p>
           {sync.usage && <p>{new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} MB belegt · {sync.usage.objects} Objekte</p>}
           <p>Nach einem Monat ohne Lesen oder Ändern ist die Löschung des gesamten Cloud-Bestands vorgesehen. Die lokale Kopie bleibt erhalten.</p>
           {sync.devices && <p>Bewahren Sie den Wiederherstellungscode separat auf. Ohne ihn geht bei Geräteverlust der Zugriff verloren.</p>}
-        </> : <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>}
+        </details> : <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}
         {!!sync.replica?.blocked.size && <p>Einträge fehlen oder warten auf zugehörige Ordner. Lokale Daten bleiben erhalten.</p>}
         {conflicts.map(c => <article key={c.local.id}>
@@ -157,7 +167,7 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
           </div>
         </article>)}
         {sync.devices && <>
-          <h3>Freigegebene Geräte</h3>
+          {sync.devices.length>0 && <h3>Freigegebene Geräte</h3>}
           {sync.devices.map(d => <div className="device" key={d.id}>
             <Smartphone/>{d.name}<button className="danger" aria-label={'Freigabe entziehen für '+d.name}
               onClick={() => {setDevice(d);setMode('remove')}}><Trash2/></button>
@@ -177,30 +187,28 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
         {!managed && <button className="wide" onClick={() => setMode('join')}>Zugang erneuern</button>}
         <div>{sync.writer.store.logout && <button className="danger" onClick={() => setMode('logout')}>Abmelden …</button>}{finish}</div>
       </>)}
+      {mode==='activate' && <>
+        <p>Ihre lokalen Notizen und Ordner einschließlich Papierkorb zuerst mit der Dementia Cloud verbinden?</p>
+        <div>{cancel}<button className="primary" onClick={()=>void run(addDevice)}>Verbinden</button></div>
+      </>}
       {(mode==='scan'||mode==='request'||mode==='wait') && <>
         {mode==='scan' ? <Scanner scanned={scanned}/> :
-          <DisplayQR owner={mode==='request' && !sync.revoked ? access?.proof : undefined}
+          <DisplayQR owner={mode==='request'?request:undefined}
             scanned={mode==='wait'?request:undefined} approve={approve}
             received={input=>{setMode('connecting');void run(()=>join(input))}}/>}
-        {mode!=='wait' && <details>
-          <summary>Andere Möglichkeiten</summary>
-          <button className="wide" onClick={()=>{setProblem('');setMode(mode==='scan'?'request':'scan')}}>
-            {mode==='scan'?'Hier einen QR-Code anzeigen':'Mit diesem Gerät scannen'}</button>
-          <button className="wide" onClick={()=>{setProblem('');setMode('manual')}}>Ohne Kamera verbinden</button>
-        </details>}
-        <div>{cancel}</div>
+        <div className="pairFooter">
+          {mode==='request' && <button className="textButton" onClick={()=>{setProblem('');setMode('manual')}}>Ohne Kamera</button>}
+          {mode==='scan' && <button className="textButton" onClick={()=>{setProblem('');setMode('pair')}}>Code eingeben</button>}
+          {cancel}
+        </div>
       </>}
       {mode==='manual' && <>
-        <button className="wide" onClick={()=>setMode('pair')}>Mit Code verbinden</button>
-        {(sync.reserved || managed && !sync.revoked) && <>
-          <h3>Code für das andere Gerät erstellen</h3>
-          {invite}
-          {invitation && <>
-            <Code label="Gerätecode" value={invitation}/>
-            <p>Halten Sie diesen Code geheim. Er gilt bis zum Widerruf.</p>
-          </>}
+        {!invitation ? <><p>Erstellen Sie einen Gerätecode und geben Sie ihn auf dem anderen Gerät unter „Code scannen → Code eingeben“ ein.</p>
+          {invite}</> : <>
+          <Code label="Gerätecode" value={invitation}/>
+          <p>Halten Sie diesen Code geheim. Er gilt bis zum Widerruf.</p>
         </>}
-        <div>{cancel}</div>
+        <div>{invitation?finish:cancel}</div>
       </>}
       {mode==='connecting' && (busy
         ? <p role="status">Verbindung wird geprüft …</p>
@@ -228,7 +236,7 @@ export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boo
         event.preventDefault()
         void run(()=>join(code.trim()))
       }}>
-        <p>Den Code auf dem Hauptgerät unter „Gerät freigeben“ oder „Wiederherstellung“ abrufen.</p>
+        <p>Den Gerätecode finden Sie auf dem anderen Gerät unter „Gerät hinzufügen → Ohne Kamera“.</p>
         {!current && !sync.pristine && <p>Alle lokalen Notizen und Ordner einschließlich Papierkorb werden abgeglichen.</p>}
         <label>Geräte- oder Wiederherstellungscode<input autoFocus required value={code}
           type="password" autoComplete="new-password" placeholder="D1.…" onChange={event=>setCode(event.target.value)}/></label>

@@ -194,18 +194,18 @@ export async function pairingQR(value:string) {
       // Only the first scanner can collect the grant, even if a second
       // device subsequently photographs the same screen.
       const auth=await hash(random())
-      await issue('qr',proof,{ticket,action:'scan',recipient:await hash(auth)})
+      const device=navigator.userAgent.match(/Android|iPhone|iPad/)?.[0] ?? (isTauri()?'Mac':'Browser')
+      await issue('qr',proof,{ticket,action:'scan',device,recipient:await hash(auth)})
       return session(auth)
     },
-    async display(owner?:string) {
-      const auth=owner ?? await hash(random())
-      await send(owner?'offer':'request',auth)
+    async display(auth:string) {
+      await send('offer',auth)
       return session(auth)
     }}
 }
 
-export async function displayQR(owner?:string) {
-  return (await pairingQR('D2.'+(owner?'A':'W')+'.'+random())).display(owner)
+export async function displayQR(owner:string) {
+  return (await pairingQR('D2.A.'+random())).display(owner)
 }
 
 // The current key is used for every new write. Historical keys are only
