@@ -9,13 +9,15 @@ export async function hash(value:string) {
 // sent to the issuer. The public grant document contains its verifier.
 export const proofFor = (code:string) => hash('dementia/storage/v1/'+code)
 
-export async function issue(op:'claim'|'open'|'sign'|'publish'|'active', proof:string, fields:object={}) {
+type Operation = 'reserve'|'claim'|'open'|'sign'|'publish'|'active'|'release'|'delegate'|'qr'
+export async function issue(op:Operation, proof:string, fields:object={}) {
   const response = await fetch(endpoint+'/.dementia/v1/storage',{
     method:'POST',headers:{'Content-Type':'application/json'},
     credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
     signal:AbortSignal.timeout(15000),body:JSON.stringify({...fields,op,proof}),
   })
-  if(response.status===409) throw new Error(op==='claim'?'cloud-full':'access-conflict')
+  if(response.status===409) throw new Error(op==='claim'||op==='reserve'?'cloud-full':'access-conflict')
+  if(response.status===410) throw new Error('qr-expired')
   if(response.status===403) throw new Error('no-grant')
   if(response.status===429) throw new Error('cloud-busy')
   if(!response.ok) throw new Error('cloud-offline')

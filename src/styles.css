@@ -99,7 +99,8 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
 .row[aria-current=true] { background: var(--active) }
 .rows:focus-within .row[aria-current=true] { background: var(--blue); color: white }
 .rows:focus-within .row[aria-current=true] * { color: white }
-.empty { position: absolute; inset: 0 0 58px; display: grid; place-items: center; color: var(--muted); font-size: 16px; font-weight: 500 }
+.empty { position: absolute; inset: 0 0 58px; display: grid; place-items: center; align-content:center; color: var(--muted); font-size: 16px; font-weight: 500 }
+.empty button { color:var(--accent); min-height:44px; padding-inline:12px }
 .search { display: flex; align-items: center; gap: 6px; border-radius: 9px; padding: 0 8px; color: var(--secondary);
   height: 31px; border: 1px solid var(--line); width: min(212px, 19vw); min-width: 85px }
 .search svg { width: 15px; height: 15px; stroke-width: 2 }
@@ -424,3 +425,6 @@ dialog p { overflow-wrap: anywhere }
 .syncDialog pre { background:var(--sidebar); white-space:pre-wrap; overflow-wrap:anywhere; padding:8px; user-select:text }
 .syncDialog [role=alert] { color:#d04734; margin-top:12px }
 .syncDialog button { min-height:33px; padding-inline:12px }
+.syncDialog .pairing:not([hidden]) { display:block; margin:14px auto; width:min(100%,290px); aspect-ratio:1; object-fit:cover; border-radius:12px }
+.syncDialog canvas.pairing { image-rendering:pixelated }
+.syncDialog video.pairing { background:black }

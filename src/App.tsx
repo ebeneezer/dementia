@@ -613,7 +613,10 @@ export default function App({ store }: { store: Store }) {
             </button>
           </LibraryItem>)}
         {!visible.length && !visibleFolders.length &&
-          <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}</div>}
+          <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}
+            {!query && !trash && !sync.connection && !store.localOnly && sync.pristine &&
+              <button onClick={()=>setShowSync(true)}>Gerät verbinden</button>}
+          </div>}
         {visible.map((note, i) => {
           const label = section(note)
           return <div key={note.id}>

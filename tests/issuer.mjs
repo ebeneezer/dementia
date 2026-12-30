@@ -37,7 +37,7 @@ async function fixture(t) {
   }
   const api=storage({buckets,activityPath},signer)
   await api.load()
-  return {...api,activityPath,files}
+  return {...api,activityPath,files,restart:()=>storage({buckets,activityPath},signer)}
 }
 test('concurrent retries, hard capacity, restart and isolated scopes',async t=>{
   const {execute,load,files}=await fixture(t)
@@ -115,4 +115,94 @@ test('HTTP interface refuses unlisted origins and never caches credentials',asyn
   assert.equal(ok.headers.get('cache-control'),'no-store')
   assert.equal(ok.headers.get('access-control-allow-origin'),'tauri://localhost')
   assert.deepEqual(await ok.json(),{bucket:buckets[0]})
+})
+test('empty reservations survive restart without rights, release needs both proofs and is idempotent',async t=>{
+  const {execute,files,restart,activityPath}=await fixture(t)
+  const pending=random(), target=random(), third=random()
+  const held=await execute({op:'reserve',proof:pending})
+  assert.deepEqual(held,{bucket:buckets[0],provisional:true})
+  assert.equal(files.size,0)
+  assert(!readFileSync(activityPath+'.reservations','utf8').includes(pending))
+  const {execute:again}=restart()
+  assert.deepEqual(await again({op:'reserve',proof:pending}),held)
+  await assert.rejects(again({op:'open',proof:pending}),{status:403})
+  await assert.rejects(again({op:'sign',method:'GET',path:'/dementia/v1/access',bucket:held.bucket,proof:pending}),{status:403})
+  const {bucket}=await again({op:'claim',proof:target})
+  const release={op:'release',reservation:pending,proof:target}
+  await assert.rejects(again(release),{status:403})
+  await again({op:'publish',bucket,proof:target,base:null,data:manifest(target)})
+  await again({...release,reservation:random()})
+  await assert.rejects(again({op:'reserve',proof:third}),{status:409})
+  await again(release)
+  assert.deepEqual(await again({op:'reserve',proof:third}),held)
+  await again(release)
+  await assert.rejects(again({op:'reserve',proof:pending}),{status:409})
+  await again({op:'claim',proof:third},()=>assert.fail('promotion must not consume a second slot'))
+  await again({...release,reservation:third})
+  assert.deepEqual(await restart().execute({op:'open',proof:third}),{bucket:held.bucket})
+  assert.equal(files.size,3)
+})
+test('only an unclaimed reservation can expire after a calendar month',async t=>{
+  const {execute}=await fixture(t)
+  const now=Date.now
+  try {
+    Date.now=()=>Date.parse('2028-01-31T12:00:00Z')
+    const proof=random()
+    const {bucket}=await execute({op:'claim',proof})
+    const held=await execute({op:'reserve',proof:random()})
+    Date.now=()=>Date.parse('2028-02-29T11:59:59Z')
+    await assert.rejects(execute({op:'reserve',proof:random()}),{status:409})
+    Date.now=()=>Date.parse('2028-02-29T12:00:00Z')
+    assert.deepEqual(await execute({op:'reserve',proof:random()}),held)
+    assert.deepEqual(await execute({op:'open',proof}),{bucket})
+  } finally {Date.now=now}
+})
+test('QR delivery requires an active sender and a separate receiver, expires or cancels and is single-use',async t=>{
+  const {execute}=await fixture(t)
+  const proof=random(), recipient=random(), box='abcdefghijklmnop.'+random()
+  const op='qr', ticket=verifier(recipient)
+  const show={op,action:'show',ticket,proof,box}
+  const collect={op,action:'collect',ticket,proof:recipient}
+  await assert.rejects(execute(show),{status:403})
+  const {bucket}=await execute({op:'claim',proof})
+  await execute({op:'publish',proof,bucket,base:null,data:manifest(proof)})
+  await execute(show)
+  await assert.rejects(execute({...collect,proof:random()}),{status:403})
+  assert.deepEqual(await execute(collect),{box})
+  await assert.rejects(execute(collect),{status:410})
+  const request={op,action:'request',proof:random(),ticket}
+  await execute(request)
+  await assert.rejects(execute(collect),{status:403})
+  assert.deepEqual(await execute({...collect,proof:request.proof}),{})
+  await assert.rejects(execute({...show,action:'deliver',proof:random()}),{status:403})
+  await execute({...show,action:'deliver'})
+  await assert.rejects(execute({...show,action:'deliver'}),{status:403})
+  assert.deepEqual(await execute({...collect,proof:request.proof}),{box})
+  await execute(show)
+  await assert.rejects(execute({...collect,action:'cancel'}),{status:403})
+  await execute({...show,action:'cancel'})
+  await assert.rejects(execute(collect),{status:410})
+  await execute(show)
+  const now=Date.now
+  try {
+    Date.now=()=>now()+180001
+    await assert.rejects(execute(collect),{status:410})
+  } finally {Date.now=now}
+})
+test('a linked device can append an independent grant but cannot replace owner or peers',async t=>{
+  const {execute,restart}=await fixture(t)
+  const proof=random(), device=random(), child=random()
+  const {bucket}=await execute({op:'claim',proof})
+  const data=manifest(proof,device)
+  const {etag}=await execute({op:'publish',proof,bucket,base:null,data})
+  const parent=Object.keys(data.storage)[1]
+  const req={op:'delegate',proof:device,bucket,base:etag,id:randomUUID(),parent,
+    recipient:verifier(child),box:'abcdefghijklmnop.'+random(),envelope:'abcdefghijklmnop.'+random()}
+  await assert.rejects(execute({...req,parent:'owner'}),{status:403})
+  await assert.rejects(execute({...req,id:'owner'}),{status:400})
+  await assert.rejects(execute({...req,id:parent}),{status:400})
+  await assert.rejects(execute({...req,base:null}),{status:409})
+  await execute(req)
+  const api=restart()
+  for (const p of [proof,device,child]) assert.deepEqual(await api.execute({op:'open',proof:p}),{bucket})
 })

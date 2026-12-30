@@ -22,18 +22,28 @@ const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const status=p=>button(p,'Abgleich')
 const connected=p=>expect(status(p)).toHaveText('Abgeglichen',{timeout:14000})
 const issued=new Set()
-let lost=true, calls=0
+let lost=true, calls=0, releases=0, denyRead=false, lostRelease=true
 async function page() {
   const p=await browser.newPage({serviceWorkers:'block'})
+  p.setDefaultTimeout(12000)
   p.on('requestfailed',r=>console.log('Fehlgeschlagene Anfrage',r.method(),r.failure()?.errorText?.slice(0,95)))
   p.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.request().method(),r.status(),new URL(r.url()).pathname.split('/').at(-1)==='storage'?'Vergabe':'S3')})
   await p.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
     const data=route.request().postDataJSON()
     assert(!JSON.stringify(data).includes('D1.'))
+    assert(!JSON.stringify(data).includes('D2.'))
+    if(denyRead && data.op==='sign' && data.method==='GET' && data.path.includes('records/')) {
+      return route.abort()
+    }
     assert(!JSON.stringify(data).includes('Kichererbsen'))
     const res=await fetch(target,{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://localhost:4173'},body:JSON.stringify(data)})
     const body=await res.text()
-    if(data.op==='claim' && res.ok) {calls++;issued.add(JSON.parse(body).bucket)}
+    if(data.op==='claim' && res.ok) calls++
+    if(['claim','reserve'].includes(data.op) && res.ok) issued.add(JSON.parse(body).bucket)
+    if(data.op==='release' && res.ok) {
+      releases++
+      if(lostRelease) {lostRelease=false;return route.abort()}
+    }
     if(data.op==='publish' && res.ok && lost) {
       lost=false
       return route.abort()
@@ -43,8 +53,59 @@ async function page() {
   await p.goto('http://localhost:4173')
   return p
 }
+// Send the rendered QR pixels through the real decoder. Use a canvas video
+// stream in Chromium and a synthetic video frame on camera-less GTK WebKit.
+async function scan(p,source) {
+  const view=source.locator('canvas.pairing')
+  await expect(view).toBeVisible()
+  const pixels=await view.evaluate(c=>c.toDataURL())
+  await p.evaluate(async ({url,synthetic})=>{
+    const img=new Image()
+    img.src=url
+    await img.decode()
+    const c=document.createElement('canvas')
+    c.width=c.height=img.width
+    const draw=()=>c.getContext('2d').drawImage(img,0,0)
+    draw()
+    window.ended=false
+    const devices=navigator.mediaDevices ?? {}
+    if(!navigator.mediaDevices) Object.defineProperty(navigator,'mediaDevices',{value:devices})
+    devices.getUserMedia=async()=>{
+      if(!synthetic && c.captureStream) {
+        const stream=c.captureStream(10)
+        const track=stream.getVideoTracks()[0]
+        const timer=setInterval(()=>{
+          draw()
+          if(track.readyState==='ended') {window.ended=true;clearInterval(timer)}
+        },80)
+        return stream
+      }
+      window.frame=c
+      const proto=HTMLVideoElement.prototype
+      if(!window.syntheticFrame) {
+        const original=CanvasRenderingContext2D.prototype.drawImage
+        CanvasRenderingContext2D.prototype.drawImage=function(image,...rest) {
+          return original.call(this,image instanceof HTMLVideoElement?window.frame:image,...rest)
+        }
+        Object.defineProperties(proto,{
+          videoWidth:{get:()=>window.frame.width},videoHeight:{get:()=>window.frame.height},
+          readyState:{get:()=>4},srcObject:{set:()=>{}},play:{value:async()=>{}}
+        })
+        window.syntheticFrame=true
+      }
+      return {getTracks:()=>[{stop(){window.ended=true}}]}
+    }
+  },{url:pixels,synthetic:!!process.env.WEBKIT})
+  await button(p,'QR-Code scannen').click()
+  await p.waitForFunction(()=>window.ended)
+}
+
 try {
   const a=await page()
+  await expect(status(a)).toHaveText('Bereit',{timeout:15000})
+  assert.equal(calls,0)
+  await button(a,'Neue Notiz').click()
+  await a.keyboard.insertText('Kichererbsen')
   await expect(status(a)).toHaveText('Abgleich prüfen',{timeout:15000})
   assert(!lost)
   await a.reload()
@@ -52,9 +113,6 @@ try {
   assert.equal(issued.size,1)
   assert.equal(calls,2)
   console.log('Verlorene Antwort, Neustart und erneute Vergabe desselben Bestands geprüft.')
-  await button(a,'Neue Notiz').click()
-  await a.keyboard.insertText('Kichererbsen')
-  await connected(a)
   await status(a).click()
   await expect(a.getByText('Kein festes Speicherlimit',{exact:false})).toBeVisible()
   await expect(a.getByText(/4 Objekte/)).toBeVisible()
@@ -63,8 +121,9 @@ try {
   const invitation=await a.getByLabel('Gerätecode',{exact:true}).inputValue()
   await service.load()
   const b=await page()
-  await connected(b)
+  await expect(status(b)).toHaveText('Bereit')
   assert.equal(issued.size,2)
+  assert.equal(calls,2)
   await expect(b.locator('.row')).toHaveCount(0)
   const c=await page()
   await expect(status(c)).toHaveText('Abgleich prüfen')
@@ -76,17 +135,98 @@ try {
   await expect(c.locator('.ProseMirror')).toContainText('Offline trotz Vergabegrenze')
   console.log('Private Bestände getrennt, dritter Platz abgelehnt, lokales Schreiben weiterhin möglich.')
   await status(b).click()
+  denyRead=true
   await button(b,'Mit Code verbinden').click()
   await b.getByLabel('Geräte- oder Wiederherstellungscode').fill(invitation)
   await button(b,'Verbinden').click()
-  await expect(b.getByLabel('Gerätename')).toHaveCount(0)
+  await expect(b.getByRole('dialog').getByRole('alert')).toContainText('unterbrochen')
+  assert.equal(releases,0)
+  await button(b,'Abbrechen').click()
+  denyRead=false
+  await scan(b,a)
   await connected(b)
+  await expect.poll(()=>releases).toBe(2)
   await button(b,'Fertig').click()
   await expect(b.locator('.ProseMirror')).toContainText('Kichererbsen')
+  await button(a,'Fertig').click()
+  const d=await page()
+  await expect(status(d)).toHaveText('Bereit')
+  assert.equal(issued.size,2)
+  console.log('Erstabruf fehlgeschlagen, danach QR-Beitritt, Wiederholung nach Antwortverlust und erneute Platzvergabe geprüft.')
+  await status(b).click()
+  await status(c).click()
+  await button(c,'QR-Code zum Beitritt anzeigen').click()
+  await scan(b,c)
+  await expect(button(b,'Zugriff erlauben')).toBeVisible()
+  await expect(c.locator('canvas.pairing')).toBeVisible()
+  await button(b,'Zugriff erlauben').click()
+  await expect(b.getByText(/Freigabe an das andere/)).toBeVisible()
+  await expect(button(c,'Übernehmen')).toBeVisible()
+  await expect(a.getByRole('button',{name:'Freigabe entziehen für Web'})).toBeVisible()
+  await expect(a.locator('.row')).toHaveCount(1)
+  await button(c,'Übernehmen').click()
+  await connected(c)
+  await expect(a.locator('.folder').filter({hasText:'Übernommen'})).toContainText('1')
+  await expect(b.locator('.folder').filter({hasText:'Übernommen'})).toContainText('1')
+  await c.reload()
+  await expect(a.locator('.folder')).toHaveCount(2)
+  await connected(c)
+  await expect(c.locator('.folder').filter({hasText:'Übernommen'})).toContainText('1')
+  console.log('Web-Beitritt über ein verknüpftes Gerät, ausdrückliche Übernahme lokaler Notizen und Neustart geprüft.')
+  await d.setViewportSize({width:390,height:780})
+  await button(d,'Gerät verbinden').click()
+  await d.evaluate(()=>Object.defineProperty(navigator,'mediaDevices',{value:{
+    getUserMedia:()=>Promise.reject(new Error('denied'))}}))
+  await button(d,'QR-Code scannen').click()
+  await expect(d.getByText(/Kamera nicht verfügbar/)).toBeVisible()
+  await button(d,'Mit Code verbinden').click()
+  await button(d,'Abbrechen').click()
+  await button(d,'Schließen').click()
+  await d.setViewportSize({width:1180,height:760})
+  await button(d,'Neue Notiz').click()
+  await d.keyboard.insertText('Eigener Bestand')
+  await connected(d)
+  const before=releases
+  await status(d).click()
+  await button(d,'Mit Code verbinden').click()
+  await d.getByLabel('Geräte- oder Wiederherstellungscode').fill(invitation)
+  await button(d,'Verbinden').click()
+  await expect(button(d,'Übernehmen')).toBeVisible()
+  await button(d,'Abbrechen').click()
+  await button(d,'Fertig').click()
+  await d.reload()
+  await connected(d)
+  await expect(d.locator('.ProseMirror')).toContainText('Eigener Bestand')
+  assert.equal(releases,before)
+  await expect(a.locator('.folder').filter({hasText:'Übernommen'})).toContainText('1')
+  await status(d).click()
+  await button(d,'Mit Code verbinden').click()
+  await d.getByLabel('Geräte- oder Wiederherstellungscode').fill(invitation)
+  await button(d,'Verbinden').click()
+  const old=await d.getByLabel('Bisheriger Code').inputValue()
+  await button(d,'Übernehmen').click()
+  await connected(d)
+  await expect(a.locator('.folder')).toHaveCount(3)
+  assert.equal(releases,before)
+  const e=await page()
+  await expect(status(e)).toHaveText('Abgleich prüfen')
+  await status(e).click()
+  await button(e,'Mit Code verbinden').click()
+  await e.getByLabel('Geräte- oder Wiederherstellungscode').fill(old)
+  await button(e,'Verbinden').click()
+  await connected(e)
+  await button(e,'Fertig').click()
+  await expect(e.locator('.ProseMirror')).toContainText('Eigener Bestand')
+  await expect(e.locator('.folder')).toHaveCount(1)
+  console.log('Mobile Kameraablehnung, manueller Beitritt und Rückkehr zum unveränderten Altbestand geprüft.')
   await button(a,'Freigabe entziehen für Telefon').click()
   await button(a,'Freigabe entziehen').click()
   await expect(status(b)).toHaveText('Abgleich unterbrochen')
-  console.log('Kopplung mit einem Code, Notiz auf zweitem Gerät und Widerruf geprüft.')
+  await connected(c)
+  await button(a,'Freigabe entziehen für Web').click()
+  await button(a,'Freigabe entziehen').click()
+  await expect(status(c)).toHaveText('Abgleich unterbrochen')
+  console.log('Abbruch erhält den bisherigen Bestand. Telefon und Browser einzeln widerrufen.')
 } finally {
   await browser.close()
   api.close()

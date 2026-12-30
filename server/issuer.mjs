@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs'
 import { AwsClient } from 'aws4fetch'
+import { afterMonth } from './inactivity.mjs'
 
 const endpoint = 'https://dementia.mraus.de'
 const root = 'dementia/v1/'
@@ -25,6 +26,21 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   check(buckets.length && new Set(buckets).size===buckets.length &&
     buckets.every(b=>/^dementia-auto-[a-f0-9]{24}$/.test(b)))
   const accounts = new Map()
+  // A reserved slot has no S3 objects or signing rights. Serialize its
+  // transition with claim and publish. The S3 claim wins after a crash.
+  const file=activityPath && activityPath+'.reservations'
+  let reservations=file && existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) : {}
+  function reserve(bucket,owner) {
+    const next={...reservations}
+    if(owner) next[bucket]={owner,last:Date.now()}
+    else delete next[bucket]
+    if(file) {
+      writeFileSync(file+'.tmp',JSON.stringify(next),{mode:0o600,flush:true})
+      renameSync(file+'.tmp',file)
+    }
+    reservations=next
+  }
+  const tickets=new Map()
   const activity = activityPath && existsSync(activityPath) ? JSON.parse(readFileSync(activityPath,'utf8')) : {}
   function touch(bucket) {
     const now = Date.now()
@@ -73,7 +89,10 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
         grants:manifest ? validate(manifest.data) : claim.data}]
     }))
     accounts.clear()
-    for (const [bucket,entry] of entries) accounts.set(bucket,entry)
+    for (const [bucket,entry] of entries) {
+      accounts.set(bucket,entry)
+      if(entry && reservations[bucket]) reserve(bucket,null)
+    }
   }
   function find(verifier) {
     return [...accounts].find(([,a])=>a && Object.values(a.grants).includes(verifier))
@@ -84,19 +103,58 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   async function update(req,verifier,onNew) {
     if (!accounts.size) await load()
     const pair=find(verifier)
-    if (req.op==='claim' && !pair) {
+    if (req.op==='release') {
+      check(pair?.[1].etag && typeof req.reservation==='string' && hex.test(req.reservation),403)
+      const source=buckets.find(b=>reservations[b]?.owner===digest(req.reservation))
+      if(source && !accounts.get(source) && source!==pair[0]) reserve(source,null)
+      return {}
+    }
+    if ((req.op==='reserve'||req.op==='claim') && !pair) {
       check(![...accounts.values()].some(a=>a?.initial===verifier),403)
-      const bucket=buckets.find(b=>!accounts.get(b))
+      // Only unused reservations can lapse. A durable claim always wins.
+      for (const b of buckets) {
+        const last=reservations[b]?.last
+        if(!accounts.get(b) && Number.isSafeInteger(last) && afterMonth(last)<=Date.now()) reserve(b,null)
+      }
+      const held=buckets.find(b=>reservations[b]?.owner===verifier)
+      const bucket=held || buckets.find(b=>!accounts.get(b) && !reservations[b])
       check(bucket,409)
-      onNew()
+      if(!held) onNew()
+      if(req.op==='reserve') {
+        if(!held || Date.now()-reservations[bucket].last>=60000) reserve(bucket,verifier)
+        return {bucket,provisional:true}
+      }
       touch(bucket)
       await object(bucket,'claim',JSON.stringify({owner:verifier}))
       accounts.set(bucket,{initial:verifier,grants:{owner:verifier}})
+      if(held) reserve(bucket,null)
       return {bucket}
     }
     check(pair,403)
     const [bucket,account]=pair
-    if (req.op==='open' || req.op==='claim') return {bucket}
+    if (req.op==='open' || req.op==='claim' || req.op==='reserve') return {bucket}
+    if(req.op==='delegate') {
+      // An existing device may append exactly one child envelope. It cannot
+      // replace the owner's envelope or change any other recipient.
+      const {id,parent,box,envelope,recipient}=req
+      check(bucket===req.bucket && typeof parent==='string' && uuid.test(parent) &&
+        account.grants[parent]===verifier && account.etag,403)
+      check(typeof id==='string' && uuid.test(id) && !account.grants[id] &&
+        typeof recipient==='string' && hex.test(recipient) && !find(recipient) &&
+        typeof box==='string' && /^[\w-]{16}\.[\w-]{32,1400}$/.test(box))
+      const existing=await object(bucket,'access')
+      check(existing && existing.etag===req.base && existing.etag===account.etag,409)
+      const data=existing.data
+      data.envelopes[id]=envelope
+      data.storage[id]=recipient
+      data.sponsors={...data.sponsors,[id]:{parent,box}}
+      const grants=validate(data)
+      const body=JSON.stringify(data)
+      check(body.length<=262144,413)
+      const {etag}=await object(bucket,'access',body,existing.etag)
+      accounts.set(bucket,{initial:account.initial,grants,etag})
+      return {etag}
+    }
     check(bucket===req.bucket && account.grants.owner===verifier,403)
     const grants=validate(req.data)
     check(account.etag ? req.base===account.etag : req.base===null && grants.owner===verifier,409)
@@ -111,10 +169,10 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   async function execute(req,onNew=()=>{}) {
     check(typeof req?.proof==='string' && hex.test(req.proof))
     const verifier=digest(req.proof)
-    if (['claim','open','publish'].includes(req.op)) {
+    if (['reserve','release','claim','open','publish','delegate'].includes(req.op)) {
       const next=pending.then(()=>update(req,verifier,onNew))
       pending=next.catch(error=>{
-        if (!(error instanceof Failure) || error.status>=500 || req.op==='publish' && error.status===409) accounts.clear()
+        if (!(error instanceof Failure) || error.status>=500 || error.status===409 && ['publish','delegate','claim'].includes(req.op)) accounts.clear()
       })
       return next
     }
@@ -124,6 +182,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
       pending=reload.catch(()=>{})
       await reload
     }
+    if(req.op==='qr') return transfer(req,verifier)
     const {bucket,path,method}=req
     check(find(verifier)?.[0]===bucket && !!bucket,403)
     if (req.op==='active') { touch(bucket); return {} }
@@ -149,6 +208,46 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     }
     const signed=await client.sign(endpoint+'/'+bucket+path,{method,headers})
     return {headers:Object.fromEntries(signed.headers)}
+  }
+  // Only short-lived, end-to-end encrypted codes are relayed. A browser
+  // request has a private collection secret separate from the displayed QR.
+  function transfer(req,verifier) {
+    const {ticket,action,box}=req
+    check(typeof ticket==='string' && hex.test(ticket))
+    const now=Date.now()
+    for(const [key,item] of tickets) if(item.until<=now) tickets.delete(key)
+    const item=tickets.get(ticket)
+    const validBox=typeof box==='string' && /^[\w-]{16}\.[\w-]{32,256}$/.test(box)
+    if(action==='pending') {
+      check(!item || item.creator===verifier,403)
+      return {pending:!!item}
+    }
+    if(action==='show' || action==='request') {
+      check(!item && tickets.size<256,429)
+      const sender=action==='show'
+      if(sender) check(find(verifier)?.[1].etag && validBox,403)
+      tickets.set(ticket,{creator:verifier,receiver:sender?ticket:verifier,box:sender?box:null,until:now+180000})
+      return {}
+    }
+    if(action==='cancel') {
+      if(!item) return {}
+      check(item.creator===verifier,403)
+      tickets.delete(ticket)
+      return {}
+    }
+    check(item,410)
+    if(action==='collect') {
+      check(item.receiver===verifier,403)
+      if(!item.box) return {}
+      tickets.delete(ticket)
+      return {box:item.box}
+    }
+    check((action==='inspect'||action==='deliver') && !item.box && find(verifier)?.[1].etag,403)
+    if(action==='deliver') {
+      check(validBox)
+      item.box=box
+    }
+    return {}
   }
   return {load,execute}
 }

@@ -1,11 +1,17 @@
 import { changeDevice, createAccount, createCodec, parse, recovery, resetOwner, unlock, type Connection, type Grant } from './access'
-import { allocate, issue } from './cloud'
-import { Gateway, RgwStore, type Access } from './rgw'
+import { allocate, issue, proofFor } from './cloud'
+import { Gateway, RgwStore, type Access, type RemoteRecord } from './rgw'
+import { hierarchy, upgrade } from './model'
 import { Replica, type Conflict } from './replica'
 import type { Writer } from './storage'
 
 export function explanation(error: unknown) {
   const reason = String(error)
+  if (reason.includes('already-joined')) return 'Dieses Gerät ist bereits das Hauptgerät dieses Bestands.'
+  if (reason.includes('qr-expired')) return 'Dieser QR-Code ist abgelaufen oder wurde schon verwendet. Bitte einen neuen anzeigen.'
+  if (reason.includes('invalid-qr')) return 'Das ist kein gültiger Dementia-QR-Code.'
+  if (reason.includes('qr-source')) return 'Bitte mit einem bereits verbundenen Gerät scannen.'
+  if (reason.includes('invalid-folder-tree')) return 'Der Zielbestand ist unvollständig. Bitte zuerst das andere Gerät abgleichen.'
   if (reason.includes('cloud-full')) return 'Alle Plätze sind vergeben. Ihre Notizen bleiben lokal. Sie können einen Gerätecode verwenden.'
   if (reason.includes('cloud-busy')) return 'Die Vergabe ist ausgelastet. Dementia versucht es später erneut.'
   if (reason.includes('cloud-quota')) return 'Das Speicherkontingent ist ausgeschöpft. Lokale Änderungen bleiben erhalten.'
@@ -31,13 +37,14 @@ export class Sync {
   problem = ''
   ready = false
   enrolling = false
+  reserved = false
   usage?: {bytes:number; objects:number}
   private onChange = () => {}
   subscribe = (listener:()=>void) => {
     this.onChange = listener
     return () => {this.onChange = () => {}}
   }
-  snapshot = () => JSON.stringify([this.status,this.problem,this.devices,this.connection?.generation,this.enrolling,this.usage,
+  snapshot = () => JSON.stringify([this.status,this.problem,this.devices,this.connection?.generation,this.enrolling,this.reserved,this.usage,
     this.replica?.blocked.size,Array.from(this.replica?.conflicts.values() ?? [],c => [c.etag,c.local.revision])])
   private gateway?: Gateway
   private remote?: RgwStore
@@ -52,11 +59,13 @@ export class Sync {
   private retrySetup?: ReturnType<typeof setTimeout>
   private setupCode?: string
   private lastRead = 0
+  private initial?: Map<string,RemoteRecord>
 
   constructor(readonly writer: Writer) {}
 
   get status() {
     if (this.enrolling) return 'Speicher wird verbunden …'
+    if (this.reserved && !this.problem) return 'Bereit'
     if (!this.connection) return this.problem ? 'Abgleich prüfen' : 'Abgleich einrichten'
     if (this.problem) return 'Abgleich unterbrochen'
     if (this.replica?.conflicts.size) return 'Konflikt prüfen'
@@ -91,7 +100,7 @@ export class Sync {
     clearTimeout(this.retrySetup)
     window.removeEventListener('online',this.retry)
   }
-  async automatic() {
+  async automatic(promote=false) {
     if (this.connection || this.enrolling) return
     this.cancelSetup()
     this.enrolling=true
@@ -107,6 +116,17 @@ export class Sync {
         this.setupCode=pending
       }
       if (!navigator.onLine) throw new Error('cloud-offline')
+      if (!promote && this.pristine) {
+        const {provisional}=await issue('reserve',await proofFor(this.setupCode))
+        if (provisional && this.pristine) {
+          this.reserved=true
+          this.writer.onCommit=()=>queueMicrotask(()=>{
+            if (this.reserved && !this.pristine && !this.backoff) void this.automatic(true)
+          })
+          this.backoff=0
+          return
+        }
+      }
       const access=await allocate(this.setupCode,true)
       await this.connect(access,this.setupCode,true)
     } catch (error) {
@@ -122,9 +142,80 @@ export class Sync {
     }
   }
 
-  async pair(code:string) {
+  async pair(code:string,consent=false) {
     parse(code)
-    await this.connect(await allocate(code,false),code,false)
+    if(this.enrolling || this.writer.dirty) throw new Error('not-clean')
+    this.enrolling=true
+    this.cancelSetup()
+    this.onChange()
+    try {
+      const access=await allocate(code,false)
+      const gateway=new Gateway(access)
+      const same=this.connection?.access.bucket===access.bucket
+      const {grant,etag}=await unlock(gateway,code,same?this.connection:undefined)
+      if(same) {
+        if(this.connection && parse(this.connection.code).id==='owner' && parse(code).id!=='owner') {
+          throw new Error('already-joined')
+        }
+        await this.connect(access,code,false)
+        return 'joined'
+      }
+      if(this.connection && !this.connection.access.proof) throw new Error('other-account')
+      if((!this.pristine || this.connection) && !consent) return 'confirm'
+      if(this.connection) await this.flush()
+      await this.pause()
+      await this.writer.store.alone?.()
+      if(this.connection && (!this.ready || this.problem || !this.clean)) throw new Error('not-clean')
+      // Check the whole remote copy while the old account is still intact.
+      // Reuse only records whose ETags still match on the first sync.
+      const codec=await createCodec(grant.keys)
+      const initial=new Map<string,RemoteRecord>()
+      const imports:NonNullable<Connection['imports']>=[]
+      try {
+        const remote=new RgwStore(access,codec)
+        for await(const {id} of gateway.list(1000,true)) {
+          if(id==='claim' || id==='account') continue
+          if(this.writer.saved.has(id)) throw new Error('other-account')
+          initial.set(id,await remote.read(id))
+        }
+        const entries=Array.from(initial.values(),r=>upgrade(r.entry))
+        const tree=hierarchy(entries.filter(e=>e.kind==='directory'))
+        if(!tree.live.length || entries.some(e=>e.kind==='document' && !tree.byId.has(e.folder))) {
+          throw new Error('invalid-folder-tree')
+        }
+        if(!this.pristine) {
+          const names=new Set(tree.live.filter(e=>!e.depth).map(e=>e.folder.name))
+          for(const local of this.writer.saved.values()) {
+            if(local.kind!=='directory' || local.parent || local.trashed || !names.has(local.name)) continue
+            const base=local.name==='Notizen'?'Übernommen':local.name+' (übernommen)'
+            let to=base
+            for(let i=2;names.has(to);i++) to=base+' '+i
+            names.add(to)
+            imports.push({id:local.id,from:local.name,to})
+          }
+        }
+        if((await gateway.access()).etag!==etag) throw new Error('access-conflict')
+      } finally {codec.close()}
+      if(this.writer.dirty || !this.writer.canReceive()) throw new Error('not-clean')
+      if(!this.pristine && !consent) return 'confirm'
+      const connection:Connection={access,code,account:grant.account,generation:grant.generation,
+        imports:imports.length ? imports : undefined,
+        placeholder:this.pristine ? this.writer.saved.keys().next().value : this.connection?.placeholder,
+        release:this.setupCode ? await proofFor(this.setupCode) : this.connection?.release}
+      await this.writer.store.writeState('account',JSON.stringify(connection))
+      await this.activate(connection,initial)
+      await this.flush()
+      return 'joined'
+    } finally {
+      this.enrolling=false
+      if(this.stopped) this.resume()
+      if(this.setupCode && !this.reserved && this.backoff) this.retrySetup=setTimeout(this.retry,this.backoff)
+      this.onChange()
+    }
+  }
+
+  private get clean() {
+    return !this.writer.dirty && !this.replica?.pending.size && !this.replica?.conflicts.size && !this.replica?.blocked.size
   }
 
   noteRead() {
@@ -135,9 +226,7 @@ export class Sync {
   }
 
   async connect(access:Access, code:string, create:boolean) {
-    if (this.enrolling && code!==this.setupCode) throw new Error('not-clean')
-    this.cancelSetup()
-    if (this.writer.dirty) throw new Error('not-clean')
+    if (this.writer.dirty && !create) throw new Error('not-clean')
     await this.writer.store.alone?.()
     const gateway = new Gateway(access)
     const switching = !!this.connection && this.connection.access.bucket!==access.bucket
@@ -147,7 +236,8 @@ export class Sync {
     const first = this.writer.saved.values().next().value
     const empty = !create && this.pristine
     const connection:Connection = {access,code,account:grant.account,generation:grant.generation,
-      placeholder:this.connection?.placeholder ?? (empty ? first?.id : undefined)}
+      placeholder:this.connection?.placeholder ?? (empty ? first?.id : undefined),
+      release:this.connection?.release}
     await this.pause()
     try {
       if (switching && (!this.pristine || this.writer.dirty)) throw new Error('other-account')
@@ -159,8 +249,10 @@ export class Sync {
     }
   }
 
-  private async activate(connection:Connection) {
+  private async activate(connection:Connection,initial?:Map<string,RemoteRecord>) {
     this.cancelSetup()
+    this.reserved=false
+    this.initial=initial
     this.setupCode=undefined
     this.usage=undefined
     this.lastRead=0
@@ -204,6 +296,18 @@ export class Sync {
   }
 
   private async round() {
+    // Rename colliding roots only on the new account. Persist this small
+    // migration with the switch so a restart cannot send two "Notizen" roots.
+    if(this.connection!.imports) {
+      for(const {id,from,to} of this.connection!.imports!) {
+        const folder=this.writer.saved.get(id)
+        if(folder?.kind==='directory' && folder.name===from &&
+            !await this.writer.receive(folder,{...folder,name:to})) throw new Error('not-clean')
+      }
+      const next={...this.connection!,imports:undefined}
+      await this.writer.store.writeState('account',JSON.stringify(next))
+      this.connection=next
+    }
     // Never publish edits made after we started checking the grant. An
     // intervening revocation may require a new key for those edits.
     const candidates = this.replica!.pending
@@ -221,7 +325,18 @@ export class Sync {
     }
     index.delete('account')
     index.delete('claim')
-    await this.replica!.round(this.remote!,index,candidates)
+    await this.replica!.round(this.remote!,index,candidates,this.initial)
+    this.initial=undefined
+    const connection=this.connection!
+    if(connection.release && this.gateway!.cloud && this.clean && [...index.keys()].some(id=>{
+      const folder=this.writer.saved.get(id)
+      return folder?.kind==='directory' && !folder.parent && !folder.trashed
+    })) {
+      await issue('release',this.gateway!.cloud.proof,{reservation:connection.release})
+      const next={...connection,release:undefined}
+      await this.writer.store.writeState('account',JSON.stringify(next))
+      this.connection=next
+    }
   }
 
   private schedule(ms:number) {
@@ -265,6 +380,12 @@ export class Sync {
     this.wake()
   }
   async manage(operation:{add:string}|{remove:string}) {
+    if(this.reserved) await this.automatic(true)
+    if(!this.connection) throw new Error('cloud-offline')
+    if('add' in operation && this.gateway?.cloud) {
+      await this.flush()
+      if(!this.ready || this.problem || !this.clean) throw new Error('not-clean')
+    }
     await this.pause()
     try { return await changeDevice(this.connection!,operation) }
     finally { this.resume() }

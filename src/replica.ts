@@ -153,7 +153,7 @@ export class Replica {
     if (this.conflicts.has(local.id)) throw new Error('conflict-changed')
   }
 
-  async round(remote: RgwStore, index?: Map<string,string>, candidates = this.pending) {
+  async round(remote: RgwStore, index?: Map<string,string>, candidates = this.pending, initial?:Map<string,RemoteRecord>) {
     this.blocked.clear()
     if (index) {
       const downloads = new Map<string,Entry>()
@@ -164,7 +164,8 @@ export class Replica {
         }
         const conflict = this.conflicts.get(id)
         if (conflict?.etag === etag && conflict.local === this.writer.saved.get(id)) continue
-        const result = await remote.read(id)
+        const cached=initial?.get(id)
+        const result = cached?.etag===etag ? cached : await remote.read(id)
         downloads.set(id,upgrade(result.entry))
         index.set(id,result.etag)
       }
