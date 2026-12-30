@@ -10,8 +10,8 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:icon="@mipmap/dementia_launcher"
+        android:roundIcon="@mipmap/dementia_launcher"
         android:label="@string/app_name"
         android:theme="@style/Theme.dementia"
         android:usesCleartextTraffic="${usesCleartextTraffic}">

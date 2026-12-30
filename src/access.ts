@@ -169,7 +169,7 @@ export async function changeDevice(connection: Connection, operation: {add:strin
 // QR pixels carry a fresh encryption key, never a reusable device code.
 // A browser requesting access keeps a separate, undisplayed collection proof.
 export async function pairingQR(value:string) {
-  if (!/^D2\.[IW]\.[\w-]{43}$/.test(value)) throw new Error('invalid-qr')
+  if (!/^D2\.[AIW]\.[\w-]{43}$/.test(value)) throw new Error('invalid-qr')
   const [,kind,secret]=value.split('.')
   if (encode(decode(secret))!==secret) throw new Error('invalid-qr')
   const proof=await hash('dementia/qr/v1/'+value)
@@ -184,19 +184,28 @@ export async function pairingQR(value:string) {
   }
   const deliver=async (credential:string,code:string) => {
     if(parse(code).id==='owner') throw new Error('invalid-qr')
-    await send(kind==='I'?'show':'deliver',credential,await seal('dementia/qr/'+kind,ticket,secret,code))
+    await send('deliver',credential,await seal('dementia/qr/'+kind,ticket,secret,code))
+  }
+  function session(auth:string) {
+    return {value,collect:()=>collect(auth),pending:()=>send('pending',auth),cancel:()=>send('cancel',auth).catch(()=>{})}
   }
   return {value,kind,deliver,collect:()=>collect(proof),inspect:(auth:string)=>send('inspect',auth),
-    async display(invite?:{auth:string;code:string}) {
-      const auth=invite?.auth ?? await hash(random())
-      if(invite) await deliver(auth,invite.code)
-      else await send('request',auth)
-      return {value,collect:()=>collect(auth),pending:()=>send('pending',auth),cancel:()=>send('cancel',auth).catch(()=>{})}
+    async scan() {
+      // Only the first scanner can collect the grant, even if a second
+      // device subsequently photographs the same screen.
+      const auth=await hash(random())
+      await issue('qr',proof,{ticket,action:'scan',recipient:await hash(auth)})
+      return session(auth)
+    },
+    async display(owner?:string) {
+      const auth=owner ?? await hash(random())
+      await send(owner?'offer':'request',auth)
+      return session(auth)
     }}
 }
 
-export async function displayQR(invite?:{auth:string;code:string}) {
-  return (await pairingQR('D2.'+(invite?'I':'W')+'.'+random())).display(invite)
+export async function displayQR(owner?:string) {
+  return (await pairingQR('D2.'+(owner?'A':'W')+'.'+random())).display(owner)
 }
 
 // The current key is used for every new write. Historical keys are only

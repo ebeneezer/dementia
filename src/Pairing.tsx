@@ -1,16 +1,20 @@
 import {useEffect, useRef, useState} from 'react'
-import {displayQR} from './access'
+import {displayQR, pairingQR} from './access'
 import {explanation} from './sync'
 
 interface DisplayProps {
-  invite?: {auth:string;code:string}
+  owner?:string
+  scanned?:string
   received:(code:string)=>void
+  approve:(value:string)=>void
 }
 
-export function DisplayQR({invite,received}:DisplayProps) {
+export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
   const canvas=useRef<HTMLCanvasElement>(null)
-  const [message,setMessage]=useState('QR-Code wird vorbereitet …')
-  const {auth,code}=invite ?? {}
+  const [message,setMessage]=useState(scanned?'Verbindung wird vorbereitet …':'QR-Code wird vorbereitet …')
+  const [attempt,setAttempt]=useState(0)
+  const [failed,setFailed]=useState(false)
+  const [waiting,setWaiting]=useState('')
   useEffect(()=>{
     let closed=false
     let ticket:Awaited<ReturnType<typeof displayQR>> | undefined
@@ -22,47 +26,71 @@ export function DisplayQR({invite,received}:DisplayProps) {
       clearTimeout(expires)
       void ticket?.cancel()
     }
-    function failed(error:unknown) {
-      if(!closed) setMessage(explanation(error))
+    function fail(error:unknown) {
+      if(!closed) {
+        setWaiting('')
+        setFailed(true)
+        setMessage(explanation(error))
+      }
       stop()
     }
     async function poll() {
-      if (closed) return
-      if(code) {
-        const {pending}=await ticket!.pending()
+      if(closed) return
+      if(owner) {
+        const state=await ticket!.pending()
         if(closed) return
-        if(!pending) {
-          setMessage('QR-Code nicht mehr aktiv. Prüfen Sie den Abgleich auf dem anderen Gerät.')
-          stop()
-        } else timer=setTimeout(()=>void poll().catch(failed),2000)
-        return
+        if(!state.pending) throw new Error('qr-expired')
+        if(state.scanned) {
+          setWaiting(ticket!.value)
+          return
+        }
+      } else {
+        const result=await ticket!.collect()
+        if(closed) return
+        if(result) {
+          clearTimeout(expires)
+          received(result)
+          return
+        }
       }
-      const result=await ticket!.collect()
-      if (closed) return
-      if (result) {
-        setMessage('Gerät wird verbunden …')
-        received(result)
-      } else timer=setTimeout(()=>void poll().catch(failed),1000)
+      timer=setTimeout(()=>void poll().catch(fail),850)
     }
     async function show() {
-      const qr=await import('qrcode')
-      if(closed) return
-      ticket=await displayQR(auth && code ? {auth,code} : undefined)
+      setFailed(false)
+      setMessage(scanned?'Warte auf Freigabe am anderen Gerät …':'QR-Code wird vorbereitet …')
+      ticket=scanned ? await (await pairingQR(scanned)).scan() : await displayQR(owner)
       if(closed) return stop()
-      expires=setTimeout(()=>failed(new Error('qr-expired')),180000)
-      await qr.toCanvas(canvas.current!,ticket.value,{scale:10,margin:4,errorCorrectionLevel:'M'})
-      if(closed) return
-      setMessage('')
+      expires=setTimeout(()=>fail(new Error('qr-expired')),180000)
+      if(!scanned) {
+        const qr=await import('qrcode')
+        if(closed) return
+        const target=canvas.current!
+        await qr.toCanvas(target,ticket.value,{scale:10,margin:4,errorCorrectionLevel:'M'})
+        // Keep the high-resolution bitmap. Remove the renderer's fixed
+        // inline dimensions so the dialog can scale and center it.
+        target.style.removeProperty('width')
+        target.style.removeProperty('height')
+        if(closed) return
+        setMessage('')
+      }
       await poll()
     }
-    void show().catch(failed)
+    void show().catch(fail)
     return stop
-  },[auth,code])
+  },[owner,scanned,attempt])
+  if(waiting) return <Approval submit={()=>approve(waiting)}/>
   return <>
-    <p>{invite ? 'Auf dem neuen Gerät „Abgleich“ öffnen und diesen QR-Code scannen.' :
-      'Auf einem bereits verbundenen Gerät „QR-Code scannen“ wählen und die Freigabe bestätigen.'}</p>
+    {!scanned && !failed && <p>Öffnen Sie auf dem Telefon in Dementia „Gerät verbinden“ und scannen Sie diesen QR-Code.</p>}
     <canvas className="pairing" hidden={!!message} aria-label="QR-Code" ref={canvas}/>
     <p role="status">{message || 'Einmal gültig für drei Minuten. Nur auf Ihren eigenen Geräten verwenden.'}</p>
+    {failed && !scanned && <button className="wide" onClick={()=>setAttempt(n=>n+1)}>Neuen QR-Code anzeigen</button>}
+  </>
+}
+
+export function Approval({submit}:{submit:()=>void}) {
+  return <>
+    <p>Das andere Gerät kann alle Notizen lesen, ändern und weitere Geräte verbinden. Erlauben Sie das nur auf einem eigenen Gerät.</p>
+    <button className="wide primary" onClick={submit}>Zugriff erlauben</button>
   </>
 }
 
@@ -115,7 +143,7 @@ export function Scanner({scanned}:{scanned:(text:string)=>void}) {
     return stop
   },[])
   return <>
-    <p>{message || 'Richten Sie die Kamera auf den QR-Code im Abgleich des anderen Geräts.'}</p>
+    <p>{message || 'Öffnen Sie auf dem anderen Gerät „Gerät verbinden“ und scannen Sie den dort angezeigten QR-Code.'}</p>
     <video className="pairing" ref={video} hidden={!!message} playsInline muted autoPlay/>
   </>
 }

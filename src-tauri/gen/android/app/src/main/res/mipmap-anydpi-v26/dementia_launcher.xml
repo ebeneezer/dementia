@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The launcher shows the central 72 dp of each 108 dp layer.
+         Match Dementia.icon/Assets/Graphite.svg within that area. -->
+    <background>
+        <shape android:shape="rectangle">
+            <gradient android:type="radial" android:centerX="0.5" android:centerY="0.4667"
+                android:gradientRadius="35.33%" android:startColor="#424242" android:endColor="#212121" />
+        </shape>
+    </background>
+    <foreground>
+        <inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="18%" />
+    </foreground>
+</adaptive-icon>

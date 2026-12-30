@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Cloud, KeyRound, Smartphone, Trash2 } from 'lucide-react'
 import { pairingQR, recovery } from './access'
-import { DisplayQR, Scanner } from './Pairing'
+import { Approval, DisplayQR, Scanner } from './Pairing'
 import { explanation, type Sync } from './sync'
 import { plain, titleOf, type Entry } from './model'
 
@@ -22,11 +22,14 @@ function Code({value,label}:{value:string; label:string}) {
     onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()}/></label>
 }
 
-export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
+const firstStep=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'scan' : 'request'
+
+export function SyncDialog({sync,close,pair}:{sync:Sync; close:()=>void;pair:boolean}) {
   const ref = useRef<HTMLDialogElement>(null)
   const current = sync.connection
   const [mode,setMode] = useState<'home'|'join'|'pair'|'create'|'logout'|'remove'|'renew'|
-    'scan'|'show'|'request'|'approve'|'transfer'|'sent'>('home')
+    'scan'|'wait'|'request'|'connecting'|'approve'|'transfer'|'sent'|'linked'|'manual'>(
+      pair?firstStep:'home')
   const [device,setDevice] = useState({id:'',name:''})
   const [invitation,setInvitation] = useState('')
   const [code,setCode] = useState('')
@@ -56,15 +59,19 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
   async function join(input:string,consent=false) {
     setCode(input)
     if(await sync.pair(input,consent)==='confirm') setMode('transfer')
-    else home()
+    else if(mode==='pair') home()
+    else setMode('linked')
   }
   function scanned(value:string) {
-    setMode('pair')
+    setMode('connecting')
     void run(async()=>{
       const qr=await pairingQR(value)
-      if(qr.kind==='W') {
-        if(!access?.proof) throw new Error('qr-source')
-        await qr.inspect(access.proof)
+      if(qr.kind==='A') {
+        setRequest(value)
+        setMode('wait')
+      } else if(qr.kind==='W') {
+        if(access?.proof) await qr.inspect(access.proof)
+        else if(!sync.reserved) throw new Error('qr-source')
         setRequest(value)
         setMode('approve')
       } else {
@@ -76,11 +83,23 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
   }
   const cancel = <button type="button" onClick={home}>Abbrechen</button>
   const finish = <button type="button" className="primary" onClick={close}>Fertig</button>
-  const pairing=<>
-    <button className="wide primary" disabled={sync.enrolling} onClick={()=>setMode('scan')}>QR-Code scannen</button>
-    <button className="wide" disabled={sync.enrolling} onClick={()=>setMode('request')}>QR-Code zum Beitritt anzeigen</button>
-    <button className="wide" disabled={sync.enrolling} onClick={()=>setMode('pair')}>Mit Code verbinden</button>
-  </>
+  function approve(value:string) {
+    void run(async()=>{
+      const qr=await pairingQR(value)
+      if(sync.reserved) await sync.automatic(true)
+      const proof=sync.connection?.access.proof
+      if(!proof) throw new Error('qr-source')
+      await qr.inspect(proof)
+      const label=qr.kind==='A'?'Telefon':'Computer'
+      let name=label
+      for(let i=2;sync.devices?.some(d=>d.name===name);i++) name=label+' '+i
+      const invitation=await sync.manage({add:name})
+      await qr.deliver(proof,invitation)
+      setMode('sent')
+    })
+  }
+  const pairing=<button className="wide primary" disabled={sync.enrolling}
+    onClick={()=>setMode(firstStep)}>Gerät verbinden</button>
   const invite=<form onSubmit={event => {
     event.preventDefault()
     const form=event.currentTarget
@@ -88,7 +107,6 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
     void run(async()=>{
       setInvitation(await sync.manage({add:name}))
       form.reset()
-      if(managed || sync.connection?.access.proof) setMode('show')
     })
   }}>
     <label>Gerätename<input name="name" required={!managed && !sync.reserved} maxLength={80}
@@ -97,14 +115,14 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
   </form>
   return <dialog className="syncDialog" aria-label="Abgleich" ref={ref}
     onCancel={e => { if (busy) e.preventDefault(); else close() }}>
-    <h2><Cloud/> Abgleich</h2>
+    <h2><Cloud/> {['request','scan','wait','approve','connecting'].includes(mode)?'Gerät verbinden':'Abgleich'}</h2>
     <fieldset disabled={busy}>
       {mode === 'home' && (!current ? <>
         <p>{sync.reserved ? 'Bereit für Ihre erste Notiz. Haben Sie Dementia schon auf einem anderen Gerät?' :
           'Ihre Notizen liegen auf diesem Gerät. Sie können den Bestand verschlüsselt mit Ihren anderen Geräten abgleichen.'}</p>
         {sync.problem && <p role="alert">{sync.problem}</p>}
         {pairing}
-        {sync.reserved ? <><h3>Anderes Gerät hinzufügen</h3>{invite}</> :
+        {!sync.reserved &&
           <button className="wide" disabled={sync.enrolling} onClick={() => void run(()=>sync.automatic())}>
             {sync.enrolling ? sync.status : 'Dementia Cloud verbinden'}</button>}
         <details><summary>Eigener S3-Speicher</summary>
@@ -114,10 +132,7 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
         <div><button onClick={close}>Schließen</button></div>
       </> : <>
         <strong role="status">{sync.status}</strong>
-        {managed && <>
-          {sync.devices && <><h3>Anderes Gerät hinzufügen</h3>{invite}</>}
-          {pairing}
-        </>}
+        {managed && pairing}
         {managed ? <>
           <p>Dementia Cloud · Oldfire, Deutschland<br/>Kein festes Speicherlimit</p>
           {sync.usage && <p>{new Intl.NumberFormat('de-DE',{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} MB belegt · {sync.usage.objects} Objekte</p>}
@@ -148,7 +163,7 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
               onClick={() => {setDevice(d);setMode('remove')}}><Trash2/></button>
           </div>)}
           {!managed && invite}
-          {invitation && <>
+          {!managed && invitation && <>
             <Code label="Gerätecode" value={invitation}/>
             <p>Vertraulich übertragen. Wer den Code{managed ? '' : ' und S3-Zugang'} hat, kann Ihre Notizen öffnen.</p>
           </>}
@@ -162,37 +177,46 @@ export function SyncDialog({sync,close}:{sync:Sync; close:()=>void}) {
         {!managed && <button className="wide" onClick={() => setMode('join')}>Zugang erneuern</button>}
         <div>{sync.writer.store.logout && <button className="danger" onClick={() => setMode('logout')}>Abmelden …</button>}{finish}</div>
       </>)}
-      {mode==='scan' && <>
-        <Scanner scanned={scanned}/>
-        <div>{cancel}<button onClick={()=>setMode('pair')}>Mit Code verbinden</button></div>
+      {(mode==='scan'||mode==='request'||mode==='wait') && <>
+        {mode==='scan' ? <Scanner scanned={scanned}/> :
+          <DisplayQR owner={mode==='request' && !sync.revoked ? access?.proof : undefined}
+            scanned={mode==='wait'?request:undefined} approve={approve}
+            received={input=>{setMode('connecting');void run(()=>join(input))}}/>}
+        {mode!=='wait' && <details>
+          <summary>Andere Möglichkeiten</summary>
+          <button className="wide" onClick={()=>{setProblem('');setMode(mode==='scan'?'request':'scan')}}>
+            {mode==='scan'?'Hier einen QR-Code anzeigen':'Mit diesem Gerät scannen'}</button>
+          <button className="wide" onClick={()=>{setProblem('');setMode('manual')}}>Ohne Kamera verbinden</button>
+        </details>}
+        <div>{cancel}</div>
       </>}
-      {(mode==='show'||mode==='request') && <>
-        <h3>{mode==='show'?'Anderes Gerät hinzufügen':'Diesem Gerät Zugriff geben'}</h3>
-        <DisplayQR invite={mode==='show'?{auth:access!.proof!,code:invitation}:undefined}
-          received={input=>{setMode('pair');void run(()=>join(input))}}/>
-        {mode==='show' && <>
-          <Code label="Gerätecode" value={invitation}/>
-          <p>Der manuelle Gerätecode bleibt bis zum Widerruf gültig. Halten Sie ihn geheim.</p>
+      {mode==='manual' && <>
+        <button className="wide" onClick={()=>setMode('pair')}>Mit Code verbinden</button>
+        {(sync.reserved || managed && !sync.revoked) && <>
+          <h3>Code für das andere Gerät erstellen</h3>
+          {invite}
+          {invitation && <>
+            <Code label="Gerätecode" value={invitation}/>
+            <p>Halten Sie diesen Code geheim. Er gilt bis zum Widerruf.</p>
+          </>}
         </>}
-        <div>{mode==='show'?<button onClick={home}>Fertig</button>:cancel}</div>
+        <div>{cancel}</div>
       </>}
-      {mode==='approve' && <form onSubmit={event=>{
-        event.preventDefault()
-        const name=String(new FormData(event.currentTarget).get('name')).trim() || 'Web'
-        void run(async()=>{
-          const qr=await pairingQR(request)
-          await qr.inspect(access!.proof!)
-          const invitation=await sync.manage({add:name})
-          await qr.deliver(access!.proof!,invitation)
-          setMode('sent')
-        })
-      }}>
-        <h3>Anderes Gerät freigeben?</h3>
-        <p>Bestätigen Sie nur einen QR-Code von Ihrem eigenen Bildschirm. Das Gerät erhält Zugriff auf alle Notizen und kann weitere Geräte freigeben.</p>
-        <label>Gerätename<input name="name" maxLength={80} placeholder="Web" autoComplete="off"/></label>
-        <div>{cancel}<button className="primary">Zugriff erlauben</button></div>
-      </form>}
+      {mode==='connecting' && (busy
+        ? <p role="status">Verbindung wird geprüft …</p>
+        : <div>{cancel}{code
+          ? <button onClick={()=>void run(()=>join(code))}>Erneut versuchen</button>
+          : <button onClick={()=>{setProblem('');setMode('scan')}}>Erneut scannen</button>}
+        </div>)}
+      {mode==='approve' && <>
+        <Approval submit={()=>approve(request)}/>
+        <div>{cancel}</div>
+      </>}
       {mode==='sent' && <><p>Freigabe an das andere Gerät gesendet.</p><div>{finish}</div></>}
+      {mode==='linked' && <>
+        <p role="status">{sync.problem || 'Gerät verbunden.'}</p>
+        <div>{finish}</div>
+      </>}
       {mode==='transfer' && <>
         <h3>Diesem Bestand beitreten?</h3>
         <p>Alle lokalen Notizen und Ordner einschließlich Papierkorb werden für die anderen Geräte dieses Bestands sichtbar.</p>

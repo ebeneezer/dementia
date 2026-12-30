@@ -220,7 +220,13 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     const validBox=typeof box==='string' && /^[\w-]{16}\.[\w-]{32,256}$/.test(box)
     if(action==='pending') {
       check(!item || item.creator===verifier,403)
-      return {pending:!!item}
+      return {pending:!!item,scanned:item?.offer ? !!item.receiver : undefined}
+    }
+    if(action==='offer') {
+      check(find(verifier)?.[1].etag,403)
+      check(!item && tickets.size<256,429)
+      tickets.set(ticket,{creator:verifier,offer:true,receiver:null,box:null,until:now+180000})
+      return {}
     }
     if(action==='show' || action==='request') {
       check(!item && tickets.size<256,429)
@@ -231,11 +237,20 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     }
     if(action==='cancel') {
       if(!item) return {}
-      check(item.creator===verifier,403)
+      check(item.creator===verifier || item.offer && item.receiver===verifier,403)
+      // The approving screen can close immediately after delivery. Keep
+      // the sealed code until the waiting scanner collects it or it expires.
+      if(item.offer && item.creator===verifier && item.box) return {}
       tickets.delete(ticket)
       return {}
     }
     check(item,410)
+    if(action==='scan') {
+      check(item.offer && verifier===ticket && typeof req.recipient==='string' && hex.test(req.recipient),403)
+      check(!item.receiver || item.receiver===req.recipient,410)
+      item.receiver=req.recipient
+      return {}
+    }
     if(action==='collect') {
       check(item.receiver===verifier,403)
       if(!item.box) return {}
@@ -243,6 +258,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
       return {box:item.box}
     }
     check((action==='inspect'||action==='deliver') && !item.box && find(verifier)?.[1].etag,403)
+    if(item.offer) check(item.creator===verifier && item.receiver,403)
     if(action==='deliver') {
       check(validBox)
       item.box=box

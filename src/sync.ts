@@ -38,6 +38,7 @@ export class Sync {
   ready = false
   enrolling = false
   reserved = false
+  revoked = false
   usage?: {bytes:number; objects:number}
   private onChange = () => {}
   subscribe = (listener:()=>void) => {
@@ -252,6 +253,7 @@ export class Sync {
   private async activate(connection:Connection,initial?:Map<string,RemoteRecord>) {
     this.cancelSetup()
     this.reserved=false
+    this.revoked=false
     this.initial=initial
     this.setupCode=undefined
     this.usage=undefined
@@ -356,10 +358,12 @@ export class Sync {
     this.timer = undefined
     this.running = this.round().then(() => {
       this.problem = ''
+      this.revoked=false
       this.backoff = 0
       this.ready = true
     },error => {
-      this.problem = explanation(error)
+      if(this.gateway?.cloud && String(error).includes('no-grant')) this.revoked=true
+      this.problem = this.revoked ? 'Freigabe entzogen. Verbinden Sie dieses Gerät erneut mit demselben Bestand.' : explanation(error)
       this.backoff = Math.min(60000,this.backoff * 2 || 1000)
     }).finally(() => {
       this.running = undefined

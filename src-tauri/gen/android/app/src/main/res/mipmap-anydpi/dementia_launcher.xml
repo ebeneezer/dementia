@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 uses a static icon. Supply its own graphite tile. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient android:type="radial" android:centerX="0.5" android:centerY="0.45"
+                android:gradientRadius="53%" android:startColor="#424242" android:endColor="#212121" />
+        </shape>
+    </item>
+    <item android:drawable="@mipmap/ic_launcher_foreground" />
+</layer-list>

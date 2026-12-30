@@ -379,6 +379,49 @@ test('D-06 · nach Verlust des Hauptgeräts alle alten Codes sperren',async ({pa
   } finally {await b.close()}
 })
 
+test.describe('QR-Kopplung',()=>{
+  test.use({serviceWorkers:'block'})
+  test('QR-Beitritt bleibt zentriert und zeigt nach Ablauf kein Codefeld',async ({page}) => {
+    let expired=false
+    await page.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
+      const data=route.request().postDataJSON()
+      const headers={'access-control-allow-origin':'http://localhost:4173'}
+      if(data.action==='collect' && expired) {
+        return route.fulfill({status:410,headers,json:{}})
+      }
+      return route.fulfill({headers,json:{}})
+    })
+    await page.emulateMedia({colorScheme:'dark'})
+    await page.goto('/')
+    await status(page).click()
+    await button(page,'Gerät verbinden').click()
+    const qr=page.locator('canvas.pairing')
+    await expect(qr).toBeVisible()
+    for(const [width,height] of [[1180,780],[375,460],[320,590]]) {
+      await page.setViewportSize({width,height})
+      const layout=await qr.evaluate(el=>{
+        const d=el.closest('dialog')!
+        const box=el.getBoundingClientRect()
+        const parent=el.parentElement!.getBoundingClientRect()
+        return {overflow:d.scrollWidth-d.clientWidth,offset:box.left-parent.left-(parent.right-box.right),
+          width:box.width,height:box.height}
+      })
+      expect(layout.overflow).toBe(0)
+      expect(Math.abs(layout.offset)).toBeLessThan(1)
+      expect(layout.width).toBe(layout.height)
+      expect(layout.width).toBeGreaterThan(180)
+      expect(layout.width).toBeLessThanOrEqual(290)
+    }
+    expired=true
+    await expect(page.getByText(/QR-Code ist abgelaufen/)).toBeVisible()
+    await expect(field(page,'Geräte- oder Wiederherstellungscode')).toHaveCount(0)
+    await page.getByText('Andere Möglichkeiten').click()
+    await button(page,'Ohne Kamera verbinden').click()
+    await button(page,'Mit Code verbinden').click()
+    await expect(field(page,'Geräte- oder Wiederherstellungscode')).toBeVisible()
+  })
+})
+
 test('D-07 · im schmalen Fenster einrichten, Meldung bei falschem Code, kein Upload',async ({page,s3}) => {
   await page.setViewportSize({width:320,height:590})
   await page.goto('/')

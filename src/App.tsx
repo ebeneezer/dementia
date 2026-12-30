@@ -56,7 +56,7 @@ const pinnedFirst = (sort: Sort) => (a: Note, b: Note) =>
 export default function App({ store }: { store: Store }) {
   const [writer] = useState(() => new Writer(store))
   const [sync] = useState(() => new Sync(writer))
-  const [showSync,setShowSync] = useState(false)
+  const [showSync,setShowSync] = useState<'home'|'pair'>()
   useSyncExternalStore(sync.subscribe, sync.snapshot)
   const [problem, setProblem] = useState('')
   const [folders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
@@ -568,7 +568,7 @@ export default function App({ store }: { store: Store }) {
           <Trash2/><span>Papierkorb</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
         </button>
       </div>
-      <button className="syncButton" aria-label="Abgleich" onClick={() => setShowSync(true)}>
+      <button className="syncButton" aria-label="Abgleich" onClick={() => setShowSync('home')}>
         <Cloud/>{sync.status}
       </button>
     </section>
@@ -615,7 +615,7 @@ export default function App({ store }: { store: Store }) {
         {!visible.length && !visibleFolders.length &&
           <div className="empty">{query ? 'Keine Treffer' : trash ? 'Papierkorb ist leer' : 'Keine Notizen'}
             {!query && !trash && !sync.connection && !store.localOnly && sync.pristine &&
-              <button onClick={()=>setShowSync(true)}>Gerät verbinden</button>}
+              <button disabled={sync.enrolling} onClick={()=>setShowSync('pair')}>Gerät verbinden</button>}
           </div>}
         {visible.map((note, i) => {
           const label = section(note)
@@ -667,7 +667,7 @@ export default function App({ store }: { store: Store }) {
       {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current} mobile={mobile}/>}
       {mobile && !trash && (formatPanel || <footer>{toolsBar}<span className="spacer" />{newAction}</footer>)}
     </section>
-    {showSync && <SyncDialog sync={sync} close={() => setShowSync(false)}/>}
+    {showSync && <SyncDialog sync={sync} pair={showSync==='pair'} close={() => setShowSync(undefined)}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}

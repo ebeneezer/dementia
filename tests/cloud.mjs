@@ -23,9 +23,19 @@ const status=p=>button(p,'Abgleich')
 const connected=p=>expect(status(p)).toHaveText('Abgeglichen',{timeout:14000})
 const issued=new Set()
 let lost=true, calls=0, releases=0, denyRead=false, lostRelease=true
-async function page() {
-  const p=await browser.newPage({serviceWorkers:'block'})
+async function page(phone=false) {
+  const p=await browser.newPage({serviceWorkers:'block',userAgent:phone?'Mozilla/5.0 (Linux; Android 15)':undefined})
   p.setDefaultTimeout(12000)
+  await p.addInitScript(()=>{
+    // Neither headless test runner has a camera. Only scan() below
+    // supplies a stream, including when switching to the manual fallback.
+    Object.defineProperty(navigator,'mediaDevices',{value:{
+      getUserMedia:()=>Promise.reject(new Error('denied'))},configurable:true})
+    // A code field must never receive focus while the camera flow is running.
+    document.addEventListener('focusin',event=>{
+      if(event.target.placeholder==='D1.…') window.codePrompt=true
+    })
+  })
   p.on('requestfailed',r=>console.log('Fehlgeschlagene Anfrage',r.method(),r.failure()?.errorText?.slice(0,95)))
   p.on('response',r=>{if(r.status()>=400)console.log('HTTP',r.request().method(),r.status(),new URL(r.url()).pathname.split('/').at(-1)==='storage'?'Vergabe':'S3')})
   await p.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
@@ -53,12 +63,18 @@ async function page() {
   await p.goto('http://localhost:4173')
   return p
 }
+async function manual(p,fromScanner=false) {
+  if(!fromScanner) await button(p.getByRole('dialog'),'Gerät verbinden').click()
+  await p.getByText('Andere Möglichkeiten').click()
+  await button(p,'Ohne Kamera verbinden').click()
+}
 // Send the rendered QR pixels through the real decoder. Use a canvas video
 // stream in Chromium and a synthetic video frame on camera-less GTK WebKit.
 async function scan(p,source) {
   const view=source.locator('canvas.pairing')
   await expect(view).toBeVisible()
-  const pixels=await view.evaluate(c=>c.toDataURL())
+  // Capture what fits on screen, not the underlying high-resolution bitmap.
+  const pixels='data:image/png;base64,'+(await view.screenshot()).toString('base64')
   await p.evaluate(async ({url,synthetic})=>{
     const img=new Image()
     img.src=url
@@ -96,11 +112,34 @@ async function scan(p,source) {
       return {getTracks:()=>[{stop(){window.ended=true}}]}
     }
   },{url:pixels,synthetic:!!process.env.WEBKIT})
-  await button(p,'QR-Code scannen').click()
+  await button(await p.locator('dialog').count()?p.getByRole('dialog'):p,'Gerät verbinden').click()
   await p.waitForFunction(()=>window.ended)
 }
 
-try {
+async function freshPair() {
+  lost=false
+  lostRelease=false
+  const mac=await page(), android=await page(true)
+  await expect(status(mac)).toHaveText('Bereit')
+  await expect(status(android)).toHaveText('Bereit')
+  await button(mac,'Gerät verbinden').click()
+  await android.setViewportSize({width:390,height:780})
+  await scan(android,mac)
+  await expect(button(android,'Zugriff erlauben')).toBeVisible()
+  assert.equal(calls,0)
+  await button(android,'Zugriff erlauben').click()
+  await connected(mac)
+  for(const p of [mac,android]) assert(!await p.evaluate(()=>window.codePrompt))
+  assert.equal(calls,1)
+  assert.equal(releases,1)
+  await button(mac,'Fertig').click()
+  await button(mac,'Neue Notiz').click()
+  await mac.keyboard.insertText('Erste gemeinsame Notiz')
+  await expect(android.locator('.row')).toContainText('Erste gemeinsame Notiz')
+  console.log('Zwei leere Geräte per QR verbunden, ohne Eingabe, mit einer Freigabe und einer zurückgegebenen Reservierung.')
+}
+
+async function existingPair() {
   const a=await page()
   await expect(status(a)).toHaveText('Bereit',{timeout:15000})
   assert.equal(calls,0)
@@ -116,11 +155,13 @@ try {
   await status(a).click()
   await expect(a.getByText('Kein festes Speicherlimit',{exact:false})).toBeVisible()
   await expect(a.getByText(/4 Objekte/)).toBeVisible()
-  await a.getByLabel('Gerätename').fill('Telefon')
+  await manual(a)
+  await a.getByLabel('Gerätename').fill('Testzugang')
   await button(a,'Gerät freigeben').click()
   const invitation=await a.getByLabel('Gerätecode',{exact:true}).inputValue()
+  await button(a,'Abbrechen').click()
   await service.load()
-  const b=await page()
+  const b=await page(true)
   await expect(status(b)).toHaveText('Bereit')
   assert.equal(issued.size,2)
   assert.equal(calls,2)
@@ -136,6 +177,7 @@ try {
   console.log('Private Bestände getrennt, dritter Platz abgelehnt, lokales Schreiben weiterhin möglich.')
   await status(b).click()
   denyRead=true
+  await manual(b)
   await button(b,'Mit Code verbinden').click()
   await b.getByLabel('Geräte- oder Wiederherstellungscode').fill(invitation)
   await button(b,'Verbinden').click()
@@ -143,26 +185,30 @@ try {
   assert.equal(releases,0)
   await button(b,'Abbrechen').click()
   denyRead=false
+  await button(a,'Gerät verbinden').click()
   await scan(b,a)
+  await expect(button(a,'Zugriff erlauben')).toBeVisible()
+  await button(a,'Zugriff erlauben').click()
   await connected(b)
   await expect.poll(()=>releases).toBe(2)
   await button(b,'Fertig').click()
   await expect(b.locator('.ProseMirror')).toContainText('Kichererbsen')
   await button(a,'Fertig').click()
-  const d=await page()
+  const d=await page(true)
   await expect(status(d)).toHaveText('Bereit')
   assert.equal(issued.size,2)
   console.log('Erstabruf fehlgeschlagen, danach QR-Beitritt, Wiederholung nach Antwortverlust und erneute Platzvergabe geprüft.')
   await status(b).click()
   await status(c).click()
-  await button(c,'QR-Code zum Beitritt anzeigen').click()
+  await button(c,'Gerät verbinden').click()
   await scan(b,c)
   await expect(button(b,'Zugriff erlauben')).toBeVisible()
   await expect(c.locator('canvas.pairing')).toBeVisible()
   await button(b,'Zugriff erlauben').click()
   await expect(b.getByText(/Freigabe an das andere/)).toBeVisible()
   await expect(button(c,'Übernehmen')).toBeVisible()
-  await expect(a.getByRole('button',{name:'Freigabe entziehen für Web'})).toBeVisible()
+  await status(a).click()
+  await expect(a.getByRole('button',{name:'Freigabe entziehen für Computer'})).toBeVisible()
   await expect(a.locator('.row')).toHaveCount(1)
   await button(c,'Übernehmen').click()
   await connected(c)
@@ -175,10 +221,8 @@ try {
   console.log('Web-Beitritt über ein verknüpftes Gerät, ausdrückliche Übernahme lokaler Notizen und Neustart geprüft.')
   await d.setViewportSize({width:390,height:780})
   await button(d,'Gerät verbinden').click()
-  await d.evaluate(()=>Object.defineProperty(navigator,'mediaDevices',{value:{
-    getUserMedia:()=>Promise.reject(new Error('denied'))}}))
-  await button(d,'QR-Code scannen').click()
   await expect(d.getByText(/Kamera nicht verfügbar/)).toBeVisible()
+  await manual(d,true)
   await button(d,'Mit Code verbinden').click()
   await button(d,'Abbrechen').click()
   await button(d,'Schließen').click()
@@ -188,6 +232,7 @@ try {
   await connected(d)
   const before=releases
   await status(d).click()
+  await manual(d)
   await button(d,'Mit Code verbinden').click()
   await d.getByLabel('Geräte- oder Wiederherstellungscode').fill(invitation)
   await button(d,'Verbinden').click()
@@ -200,6 +245,7 @@ try {
   assert.equal(releases,before)
   await expect(a.locator('.folder').filter({hasText:'Übernommen'})).toContainText('1')
   await status(d).click()
+  await manual(d)
   await button(d,'Mit Code verbinden').click()
   await d.getByLabel('Geräte- oder Wiederherstellungscode').fill(invitation)
   await button(d,'Verbinden').click()
@@ -211,6 +257,7 @@ try {
   const e=await page()
   await expect(status(e)).toHaveText('Abgleich prüfen')
   await status(e).click()
+  await manual(e)
   await button(e,'Mit Code verbinden').click()
   await e.getByLabel('Geräte- oder Wiederherstellungscode').fill(old)
   await button(e,'Verbinden').click()
@@ -222,11 +269,34 @@ try {
   await button(a,'Freigabe entziehen für Telefon').click()
   await button(a,'Freigabe entziehen').click()
   await expect(status(b)).toHaveText('Abgleich unterbrochen')
+  await button(b,'Fertig').click()
+  await status(b).click()
+  await button(a,'Gerät verbinden').click()
+  await scan(b,a)
+  await button(a,'Zugriff erlauben').click()
+  await connected(b)
+  await button(a,'Fertig').click()
+  await status(a).click()
+  await expect(a.locator('.folder')).toHaveCount(3)
   await connected(c)
-  await button(a,'Freigabe entziehen für Web').click()
+  console.log('Telefon nach Widerruf erneut per QR mit demselben Bestand verbunden.')
+  await button(a,'Freigabe entziehen für Computer').click()
   await button(a,'Freigabe entziehen').click()
   await expect(status(c)).toHaveText('Abgleich unterbrochen')
-  console.log('Abbruch erhält den bisherigen Bestand. Telefon und Browser einzeln widerrufen.')
+  await button(b,'Fertig').click()
+  await status(b).click()
+  await status(c).click()
+  await button(c,'Gerät verbinden').click()
+  await scan(b,c)
+  await button(b,'Zugriff erlauben').click()
+  await connected(c)
+  await expect(c.locator('.folder')).toHaveCount(3)
+  console.log('Computer nach Widerruf erneut per QR mit demselben Bestand verbunden.')
+}
+
+try {
+  if(process.env.DEMENTIA_PAIR_FRESH) await freshPair()
+  else await existingPair()
 } finally {
   await browser.close()
   api.close()
