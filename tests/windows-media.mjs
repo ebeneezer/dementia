@@ -30,7 +30,7 @@ export async function saveDialog(pid,name) {
   await expect.poll(saved,{timeout:10000}).toBeTruthy()
   const file=saved()
   console.log('Gespeichert',file)
-  if(name===archive) copyFileSync(file,path(archive))
+  if(name===archive || name==='original.png') copyFileSync(file,path(name))
   return readFileSync(file)
 }
 
@@ -109,6 +109,7 @@ export async function restore(page,save) {
   await expect(rows(page)).toContainText('Papierkorb-Test')
   await page.locator('.folders .folder').first().click()
   await write(page,'Anlage')
+  assert(image.equals(readFileSync(path('original.png'))))
   const target=await note(page).locator('p').last().boundingBox()
   const cdp=await page.context().newCDPSession(page)
   const data={items:[],files:[path('original.png')],dragOperationsMask:1}
@@ -183,7 +184,9 @@ export async function capture(page) {
   await expect(page.locator('body')).toHaveAttribute('data-encoded','yes',{timeout:15000})
   await action(page,'Aufnahme beenden').click()
   await action(page,'Einfügen').click()
-  await expect(cell.locator('.attachment.video canvas')).toHaveJSProperty('width',640,{timeout:10000})
+  const poster=cell.locator('.attachment.video canvas')
+  await expect(poster).toHaveJSProperty('width',640,{timeout:10000})
+  assert(await poster.evaluate(canvas=>canvas.getContext('2d').getImageData(5,5,1,1).data[0]>200),'Video poster is blank')
   await attach(page,'Audio aufnehmen')
   await action(page,'Abbrechen').click()
   await expect(note(page)).toBeFocused()
