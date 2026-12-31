@@ -66,6 +66,15 @@ test.afterEach(async({page})=>{
   expect(await page.evaluate(()=>(window as any).cam.videoRequests)).toBe(0)
 })
 
+test('Mac – Dateiablage auf freier Notizfläche bei verlorenem Fokus',async({page})=>{
+  await page.locator('.tiptap').blur()
+  await page.locator('.page').drop({files:'public/192x192.png'})
+  const card=page.locator('.attachment')
+  await expect(card.locator('canvas')).toBeVisible()
+  expect(await card.evaluate(el=>[el.previousSibling?.textContent,el.nextSibling?.textContent]))
+    .toEqual(['Links','Rechts'])
+})
+
 test('Mac – kompakte Vorschau, neu aufnehmen und Original am Cursor einfügen',async({page})=>{
   await capture(page)
   const panel=page.locator('.macCapture')

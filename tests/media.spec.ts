@@ -168,6 +168,81 @@ test('D-37 · erste unterstützte Sprache, Offline-Wechsel und unveränderter No
   await expect(page.locator('html')).toHaveAttribute('lang','en')
 })
 
+test('D-12 · Dateiablage am Datum fügt mehrere Originale am Tabellencursor ein',async({page})=>{
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Anlagen')
+  await button(page,'Tabelle einfügen').click()
+  await page.keyboard.insertText('LinksRechts')
+  for(let i=0;i<6;i++) await page.keyboard.press('ArrowLeft')
+  const cell=page.locator('.tiptap td').first()
+  const cards=cell.locator('.attachment')
+  const files=[
+    {name:'Messung.xyz',mimeType:'application/octet-stream',buffer:Buffer.from([0,255,42])},
+    {name:'Zweite.txt',mimeType:'text/plain',buffer:Buffer.from('Zweite')},
+  ]
+  await page.locator('.page time').drop({files})
+  await expect(cards).toHaveCount(2)
+  await expect(cards).toContainText(['Messung.xyz','Zweite.txt'])
+  await expect(page.locator('.fileDrop,.fileWait')).toHaveCount(0)
+  await page.keyboard.insertText('!')
+  expect(await cards.evaluateAll(els=>[els[0].previousSibling?.textContent,els[1].nextSibling?.textContent]))
+    .toEqual(['Links','!Rechts'])
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await page.reload()
+  await cards.first().click()
+  const saved=await download(page,()=>button(page,'Original sichern').click())
+  expect(saved).toEqual({name:files[0].name,buffer:files[0].buffer})
+})
+
+test('D-12 · Dateiablage über anderem Text und Abbruch lassen die Schreibposition bestehen',async({page})=>{
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Titel')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('Hier')
+  const paper=page.locator('.page')
+  await paper.evaluate(el=>{
+    const data=new DataTransfer()
+    data.items.add(new File(['A'],'A.txt'))
+    el.dispatchEvent(Object.assign(new Event('dragover',{cancelable:true}),{dataTransfer:data}))
+  })
+  await expect(paper).toHaveClass(/fileDrop/)
+  await paper.dispatchEvent('dragleave')
+  await expect(paper).not.toHaveClass(/fileDrop/)
+  await expect(page.locator('.attachment,.fileWait')).toHaveCount(0)
+  await page.locator('.tiptap p').first().drop({files:['public/192x192.png','public/192x192.png']})
+  await expect(page.locator('.tiptap p').last().locator('.attachment canvas')).toHaveCount(2)
+  await button(page,'Rückgängig').click()
+  await expect(page.locator('.attachment')).toHaveCount(0)
+  await expect(page.locator('.tiptap p').last()).toHaveText('Hier')
+})
+
+test('D-12 · Dateiablage lässt Textbewegungen und Papierkorb in Ruhe',async({page})=>{
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Archiv')
+  const date=page.locator('.page time')
+  const drag=()=>date.evaluate(el=>{
+    const data=new DataTransfer()
+    data.items.add('Auswahl','text/plain')
+    const over=()=>el.dispatchEvent(Object.assign(new Event('dragover',{bubbles:true,cancelable:true}),{dataTransfer:data}))
+    const text=over()
+    data.items.add(new File(['A'],'A.txt'))
+    const file=over()
+    return [text,file,el.closest('.page')?.classList.contains('fileDrop')]
+  })
+  expect(await drag()).toEqual([true,false,true])
+  await page.locator('.row').click({button:'right'})
+  await page.getByRole('menuitem',{name:'In den Papierkorb'}).click()
+  await page.locator('.trash').click()
+  await expect(page.locator('.restoreBar')).toBeVisible()
+  expect(await drag()).toEqual([true,false,false])
+  await date.drop({files:'public/192x192.png'})
+  await expect(page.locator('.attachment,.fileWait')).toHaveCount(0)
+  await expect(page.locator('.tiptap')).toHaveText('Archiv')
+})
+
 test('D-12 · Datei ziehen, umbenennen, entfernen und rückgängig machen',async({page})=>{
   await open(page)
   await button(page,'Neue Notiz').click()
