@@ -172,7 +172,7 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 
 ### Restliche Klärungen
 
-**D-18 · Cloud-Angebot und Kosten.** In der letzten Tranche entscheiden, welche Leistungen kostenlos bleiben und wie lange die Cloud-Kopie aufbewahrt wird. In der Vorschau wird sie nach einem Kalendermonat ohne Lese- oder Schreibzugriff eines verbundenen Geräts gelöscht. Lokale Kopien bleiben erhalten.
+**D-18 · Cloud-Angebot und Kosten.** In der letzten Tranche entscheiden, welche Leistungen kostenlos bleiben und wie lange die Cloud-Kopie aufbewahrt wird. In der Vorschau wird sie nach 30 Tagen ohne Lese- oder Schreibzugriff eines verbundenen Geräts gelöscht. Lokale Kopien bleiben erhalten.
 
 - Die aktuelle Regelung mit zwei Vorschlägen vergleichen. Beim ersten entfällt die Inaktivitätsfrist gegen einen kleinen Beitrag. Beim zweiten erhält jeder Bestand ein kostenloses S3-Kontingent ohne diese Frist. Zusätzlicher Speicher könnte kostenpflichtig sein. **100 MB sind ein Rechenbeispiel.**
 - Anhand von Textnotizen, Bildern, Scans und Videos die Kosten für Speicher, Übertragung und Sicherungen abschätzen. Festlegen, welche Daten zum Kontingent zählen und wie sich ein volles Kontingent oder ein Tarifwechsel auf den Abgleich auswirkt.

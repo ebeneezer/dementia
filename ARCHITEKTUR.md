@@ -35,7 +35,7 @@ Die Geräte bearbeiten ihre verschlüsselte Arbeitskopie auch offline und gleich
 
 Die Objektdaten liegen auf Erasure Coding 4+2. Der Bucket-Index und die Verwaltungsdaten für mehrteilige Übertragungen nutzen dreifache Replikation. Die physische Trennung ist für die Clients unsichtbar.
 
-Die Gateways bedienen die [Vorschau](referenzen/Tranche-2-Pruefstand.md). Die zehn privaten Plätze und die isolierten Laborbestände sind getrennt. Im LXC 109 laufen zwei Docker-Container. Der Vergabedienst erfasst die Nutzung, sperrt nach einem Kalendermonat Inaktivität den gesamten Bestand und stellt einen dauerhaften Auftrag aus. Der getrennte Wartungsdienst prüft die Zuordnung sowie alle Objekte und leert den Bucket. Erst nach bestätigter Leerung wird der Platz neu vergeben. Die lokalen Kopien überdauern die Löschung. Einzelheiten im [Betriebsplan](server/README.md#inaktivität).
+Die [Vorschau](referenzen/Tranche-3-Pruefstand.md) nutzt getrennte Labor- und Vorschauzugänge. Im LXC 109 laufen zwei Container. Der Vergabedienst ordnet einem neuen Bestand bei Aktivierung einen geprüften freien Bucket zu oder lässt vom Wartungsdienst einen neuen anlegen. Nach 30 Tagen ohne gemeldete Nutzung sperrt die Vergabe den Bestand. Der Wartungsdienst prüft und löscht die Objekte und den Bucket. Lokale Kopien bleiben erhalten. Einzelheiten im [Betriebsplan](server/README.md#inaktivität).
 
 ### Abgleich und Freigabe in der ersten Vorschau
 

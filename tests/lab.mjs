@@ -56,7 +56,7 @@ export async function lab(path) {
       assert.equal(result.finished,queued.waiting)
       assert.equal(result.waiting,0)
       await empty()
-      console.log('Monatswechsel simuliert, echte Labordaten entfernt und leere Buckets bestätigt:',result.finished)
+      console.log('Fristablauf simuliert, echte Labordaten entfernt und leere Buckets bestätigt:',result.finished)
       rmSync(dir,{recursive:true})
     } finally {Date.now=original}
   }
