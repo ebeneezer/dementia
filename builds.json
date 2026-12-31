@@ -1,0 +1,26 @@
+{
+  "android": {
+    "build": 4001,
+    "name": "Dementia-4001.apk",
+    "size": 35390900,
+    "sha256": "49acc6e37439718229e917d8446bf84d6438484aa2a9a6fa0334fc3b98719ac6"
+  },
+  "mac": {
+    "build": 4001,
+    "name": "Dementia-4001-Mac.zip",
+    "size": 9804987,
+    "sha256": "a897943b7683e1ccda17901195e09da9f75f0739bd490c374518d0ca4dc86188"
+  },
+  "windows": {
+    "build": 4001,
+    "name": "Dementia-4001-Windows-x64.exe",
+    "size": 4911925,
+    "sha256": "b07362d5d9ad0f47f2897632656c32bda85f74e466b8e716f590ecc0c859e8d2"
+  },
+  "web": {
+    "build": 4001,
+    "name": "Dementia-4001-Web.zip",
+    "size": 3582879,
+    "sha256": "5aaef0b14789ec0547306bbb07bc2b643542aa34cef18819202994ed7415cdf3"
+  }
+}

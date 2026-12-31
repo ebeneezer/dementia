@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f6f5f2">
+<title>Dementia · Downloads</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--paper:#f6f5f2;--ink:#221f19;--card:white;--line:#e4e0d8;--dim:#625f57;--gold:#ffcc4b}
+@media(prefers-color-scheme:dark){:root{--paper:#111110;--ink:#f6f5f2;--card:#1f1f1e;--line:#343431;--dim:#bebbb4}}
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(24px,8vh,84px) 18px 30px;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,sans-serif;max-width:570px}
+header,section,a,button{display:flex;align-items:center}
+header{gap:15px;margin-bottom:26px}
+img{border-radius:16px}
+h1{font-size:clamp(26px,7vw,34px);line-height:1.15;letter-spacing:-.04em;margin:0}
+small,section,p,details{font-size:14px;color:var(--dim)}
+section{justify-content:space-between;margin:0 2px 6px}
+button{color:inherit;border:none;background:none;cursor:pointer;min-height:44px;padding:0 4px 0 14px}
+svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+main{display:grid;gap:10px}
+a{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px 18px;gap:8px;color:inherit;text-decoration:none}
+a:active{transform:scale(.99)}
+a:hover,button:hover{outline:2px solid #d59a11}
+a span{flex:1}
+strong{font-size:18px;display:block;letter-spacing:-.02em}
+a small{display:block;font-variant-numeric:tabular-nums}
+a i{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--paper)}
+a.here{order:-1;border-color:var(--gold);background:var(--gold);color:#251b03}
+a.here small{color:#523a00}
+a.here i{color:#ffda75;background:#251b03}
+p,details{margin:19px 3px 0}
+summary{cursor:pointer}
+code{display:block;overflow-wrap:anywhere;font-size:12px;margin:6px 0 12px;user-select:all}
+</style>
+<header><img alt="" src="icon.png" width="60" height="60"><div><h1>Dementia</h1><small>Downloads · Vorschau</small></div></header>
+<section><span role="status">Suche nach Builds …</span><button aria-label="Aktualisieren"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M20 11a8 8 0 1 0-1.6 6"/></svg></button></section>
+<main></main>
+<noscript>Bitte aktivieren Sie JavaScript, um die aktuellen Builds abzurufen.</noscript>
+<p>Als Update installieren und die vorhandenen App-Daten behalten. Verwenden Sie für die Vorschau Testdaten.</p>
+<details><summary>Prüfsummen · SHA-256</summary><div></div></details>
+<template><a><span><strong></strong><small></small></span><i><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></i></a></template>
+<script>
+const files={
+ android:['Android','ARM64 · APK','.apk'],
+ mac:['Mac','Apple Silicon · ZIP','-Mac.zip'],
+ windows:['Windows','x64 · EXE','-Windows-x64.exe'],
+ web:['Web','ZIP','-Web.zip']
+}
+const ua=navigator.userAgent
+const here=/Android/.test(ua)?'android':/Windows/.test(ua)?'windows':/Macintosh/.test(ua)&&navigator.maxTouchPoints<2?'mac':''
+const statusLine=document.querySelector('[role=status]')
+const list=document.querySelector('main')
+const hashes=document.querySelector('details div')
+const source='https://raw.githubusercontent.com/ebeneezer/dementia/gh-pages/builds.json'
+let current={},busy=false
+function render(data){
+ const rows=[],sums=[]
+ for(const [key,[title,description,suffix]] of Object.entries(files)){
+  const {name,build,sha256,size}=data[key]
+  const old=current[key]
+  if(!Number.isSafeInteger(build)||build<1||name!=='Dementia-'+build+suffix||
+     !Number.isSafeInteger(size)||size<=0||!/^[a-f0-9]{64}$/.test(sha256)||
+     old&&(build<old.build||build===old.build&&sha256!==old.sha256))throw Error()
+  const a=document.querySelector('template').content.firstElementChild.cloneNode(true)
+  a.href='https://github.com/ebeneezer/dementia/releases/download/builds/'+name
+  a.title=name
+  if(key===here)a.className='here'
+  a.querySelector('strong').textContent=title+' · Build '+build
+  a.querySelector('small').textContent=description+' · '+(size/1e6).toFixed(1).replace('.',',')+' MB'
+  rows.push(a)
+  const code=document.createElement('code')
+  code.textContent=sha256
+  sums.push(name,code)
+ }
+ if(JSON.stringify(data)===JSON.stringify(current))return
+ list.replaceChildren(...rows)
+ hashes.replaceChildren(...sums)
+ current=data
+}
+async function refresh(){
+ if(busy||document.hidden)return
+ busy=true
+ try{
+  for(const url of [source,'builds.json']){
+   const controller=new AbortController()
+   const timer=setTimeout(()=>controller.abort(),5000)
+   try{
+    const reply=await fetch(url+'?v='+Date.now(),{cache:'no-store',credentials:'omit',signal:controller.signal})
+    if(!reply.ok)continue
+    render(await reply.json())
+    statusLine.textContent=url===source?'Stand geprüft um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'Letzter veröffentlichter Stand'
+    return
+   }catch{}finally{clearTimeout(timer)}
+  }
+  statusLine.textContent=list.childElementCount?'Stand nicht aktualisierbar':'Abruf fehlgeschlagen. Bitte erneut laden.'
+ }finally{busy=false}
+}
+document.querySelector('button').onclick=refresh
+addEventListener('pageshow',refresh)
+document.addEventListener('visibilitychange',refresh)
+setInterval(refresh,30000)
+refresh()
+</script>
+</html>
