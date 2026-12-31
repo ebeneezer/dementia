@@ -25,8 +25,7 @@ async function firstFrame(blob:Blob) {
   const url=URL.createObjectURL(blob)
   video.muted=true
   video.playsInline=true
-  // Use the browser's default for a single frame. Forcing 'auto' can
-  // stall Chromium at HAVE_METADATA on recordings of unknown duration.
+  video.preload='auto'
   let timer:ReturnType<typeof setTimeout>|undefined
   try {
     await new Promise<void>((resolve,reject)=>{
