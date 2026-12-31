@@ -9,7 +9,7 @@
     "build": "npm run wasm && tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview",
     "test": "cargo test -p dementia-core && npm run build && node tests/interop.mjs && playwright test",
-    "test:sharing": "npm run wasm && cargo test -p dementia-core --test sharing && node --test tests/issuer.mjs tests/retention.mjs tests/sharing-service.mjs && node tests/sharing-client.mjs",
+    "test:sharing": "npm run wasm && cargo test -p dementia-core --test sharing && node --test tests/issuer.mjs tests/pool.mjs tests/retention.mjs tests/sharing-service.mjs && node tests/sharing-client.mjs",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -47,6 +47,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "saxes": "6.0.0",
     "typescript": "5.9",
     "vite": "^8.4.6"
   }
