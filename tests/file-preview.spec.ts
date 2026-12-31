@@ -160,6 +160,23 @@ test('D-12 · Bild lässt sich weiterhin mit Doppelklick und Tastatur vergröße
   await expect.poll(width).toBeCloseTo(initial,0)
 })
 
+test('D-12 · Audio zeigt in Notiz und Liste das Wiedergabesymbol auch offline ohne Decoder',async({page,context})=>{
+  await page.addInitScript(()=>{HTMLMediaElement.prototype.canPlayType=()=>''})
+  await attach(page,[file('Aufnahme.webm','Ton','audio/webm'),file('Interview.MP3','Ton'),file('Bericht.txt','Text')])
+  await expect(page.locator('.attachment .audioPlay')).toHaveCount(2)
+  await expect(page.locator('.attachment').last().locator('b')).toHaveText('TXT')
+  await context.setOffline(true)
+  await page.reload()
+  for(const [selector,size] of [['.attachment','38px'],['.row .thumbnail','20px']]) {
+    const icon=page.locator(selector+' .audioPlay').first()
+    await expect(icon).toBeVisible()
+    await expect(icon).toHaveCSS('width',size)
+    expect(await icon.evaluate(el=>getComputedStyle(el,'::after').clipPath)).toMatch(/^polygon/)
+  }
+  await expect(page.locator('.attachment').first()).toContainText('Aufnahme.webm')
+  await expect(page.locator('audio,video')).toHaveCount(0)
+})
+
 test('D-12 · Binärdateien, defektes PDF und Medien ohne Decoder lassen sich unverändert sichern',async({page})=>{
   await page.addInitScript(()=>{HTMLMediaElement.prototype.canPlayType=()=>''})
   const samples=[file('Messung.bin',Buffer.from([0,255,10])),file('kaputt.pdf','%PDF-1.6\ninvalid'),

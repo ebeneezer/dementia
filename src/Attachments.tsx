@@ -132,8 +132,10 @@ export function fileNode(actions:FileActions) {
         dom.title=file.name
         const caption=document.createElement('span')
         const type=previewType(file)
-        const badge=document.createElement('b')
-        badge.textContent=(file.name.includes('.')?file.name.split('.').at(-1)!:'FILE').toUpperCase().slice(0,5)
+        const audio=dialogType(file)==='audio'
+        const badge=document.createElement(audio?'span':'b')
+        if(audio) badge.className='audioPlay'
+        else badge.textContent=(file.name.includes('.')?file.name.split('.').at(-1)!:'FILE').toUpperCase().slice(0,5)
         const name=document.createElement('strong')
         name.textContent=file.name
         const size=document.createElement('small')
@@ -330,6 +332,8 @@ export function Thumbnail({file,store}:{file:Attachment;store:Store}) {
     window.addEventListener('media-ready',ready)
     return ()=>{active=false;observer.disconnect();window.removeEventListener('media-ready',ready)}
   },[store,file.id,file.mime,file.name])
+  if(dialogType(file)==='audio')
+    return <span key="audio" className="thumbnail" aria-hidden="true"><span className="audioPlay"/></span>
   return <span className={previewType(file)==='video'?'thumbnail video':'thumbnail'} ref={ref} aria-hidden="true"><Paperclip/></span>
 }
 
