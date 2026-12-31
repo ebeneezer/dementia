@@ -1,8 +1,31 @@
 import {chromium,expect} from '@playwright/test'
+import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {setTimeout as wait} from 'node:timers/promises'
 import assert from 'node:assert/strict'
+
+// Capture only synthetic editor scenarios in this disposable user account.
+async function observe(page,step) {
+  const snapshot=await page.locator('.ProseMirror').evaluate(editor=>{
+    const selection=window.getSelection()
+    const lines=[...editor.querySelectorAll('p')]
+    const point=(node,offset)=>[lines.findIndex(p=>p.contains(node)),offset]
+    return {
+      dark:matchMedia('(prefers-color-scheme: dark)').matches,
+      focus:document.activeElement===editor?'editor':document.activeElement.className,
+      anchor:point(selection.anchorNode,selection.anchorOffset),
+      head:point(selection.focusNode,selection.focusOffset),
+      selected:selection.toString(),
+      lines:lines.map(p=>[p.textContent,p.dataset.style,p.dataset.kind]),
+      tools:[...document.querySelectorAll('.editor header button')].filter(el=>el.offsetWidth).map(el=>el.ariaLabel)
+    }
+  })
+  mkdirSync('evidence',{recursive:true})
+  writeFileSync('evidence/'+step+'.json',JSON.stringify(snapshot,null,2))
+  await page.screenshot({path:'evidence/'+step+'.png'})
+  console.log(step,snapshot.focus,snapshot.anchor,snapshot.head,snapshot.selected)
+}
 
 const [exe,phase]=process.argv.slice(2)
 assert(process.platform==='win32' && process.env.RUNNER_ENVIRONMENT==='github-hosted' && process.env.DEMENTIA_LOCAL_ONLY==='1')
@@ -35,8 +58,14 @@ try {
     if(phase==='shoppingList'){
       await desktop.action(page,'Neuer Ordner').click()
       await desktop.nameItem(page,'Dementia UX')
+      await desktop.shoppingList(page,false,step=>observe(page,step))
+      await desktop.note(page).click()
+      await expect(desktop.note(page)).toBeFocused()
+      await observe(page,'11-return')
+    } else {
+      await desktop[phase](page)
+      await observe(page,phase)
     }
-    await desktop[phase](page)
     if(phase==='findApples'){
       await expect(desktop.action(page,'Neue Notiz')).toBeVisible()
       await expect(desktop.note(page)).toBeVisible()
@@ -47,6 +76,9 @@ try {
       console.log('Offline restart, accessible names and regional date OK',formatted)
     }
     await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  } else if(phase==='pairing'){
+    const {pairing}=await import('./windows-pairing.mjs')
+    await pairing(page)
   } else if(['media','restore','capture','ocr','offlineOCR'].includes(phase)){
     const features=await import('./windows-media.mjs')
     if(phase==='offlineOCR' || phase==='ocr') await features.ocr(page,phase==='offlineOCR')

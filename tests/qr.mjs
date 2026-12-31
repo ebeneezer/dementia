@@ -7,6 +7,10 @@ export async function scan(p,source) {
   await expect(view).toBeVisible()
   // Capture what fits on screen, not the underlying high-resolution bitmap.
   const pixels='data:image/png;base64,'+(await view.screenshot()).toString('base64')
+  return scanPixels(p,pixels)
+}
+
+export async function scanPixels(p,pixels) {
   await p.evaluate(async ({url,synthetic})=>{
     const img=new Image()
     img.src=url

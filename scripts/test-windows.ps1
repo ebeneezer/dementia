@@ -67,7 +67,7 @@ try {
         node tests/windows.mjs $exe addApples
         node tests/windows.mjs $exe findApples
     } catch { $failed += 'shoppingList' }
-    foreach ($phase in 'project','media','capture','ocr') {
+    foreach ($phase in 'project','pairing','media','capture','ocr') {
         if (Test-Path $records) { Move-Item $records "$env:RUNNER_TEMP\before-$phase" }
         try {
             node tests/windows.mjs $exe $phase
