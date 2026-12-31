@@ -27,7 +27,9 @@ Nach einer Änderung gilt die neue Vorgabe spätestens beim nächsten Öffnen. M
 
 Auf dem Desktop stehen Ordner, Notizenliste und geöffnete Notiz nebeneinander. Wechselt der Fokus von der Liste in den Editor, bleibt die Notiz ausgewählt. In der [Mac-Referenz](APPLE-NOTIZEN-VERGLEICH.md) wechselt die Markierung dabei von Blau zu Grau. Im leeren Ordner sind die Bearbeitungswerkzeuge deaktiviert.
 
-Auf dem Telefon führt der Weg vom Ordner über die Liste zur Notiz. Beim Zurückgehen bleibt die Position in der Liste erhalten.
+Auf dem Telefon startet Dementia in der obersten Ordnerübersicht. Von dort führt der Weg über die Notizenliste zur Notiz. Beim Zurückgehen bleibt die Position in der Liste erhalten.
+
+Ab Build 3002 grenzt das Suchfeld in der Ordnerübersicht die Liste auf Hauptordner mit passenden Notizen ein. Die Trefferzahl umfasst Unterordner. Erst beim Öffnen eines Hauptordners erscheinen die passenden Notizen des gesamten Zweigs mit ihrem Ordnerpfad. Beim Zurückgehen bleibt die Suche aktiv. Leeren des Suchfelds stellt die normale Ordneransicht und die ungefilterte Notizenliste wieder her. Zuvor eingeklappte Ordner bleiben eingeklappt.
 
 Eine neue Notiz öffnet sich im aktuellen Ordner mit aktivem Cursor. Die erste Zeile dient als Titel. Nach der Eingabetaste folgt Fließtext. Titel und Vorschau in der Liste aktualisieren sich beim Schreiben. Dementia speichert automatisch. Die Werkzeugleiste bietet direkten Zugriff auf Format, Checkliste, Tabelle und Anhänge. Weitere Optionen erscheinen dort, wo sie gebraucht werden.
 

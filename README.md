@@ -4,7 +4,7 @@ Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem versc
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3 · Build 3001 (0.3.1) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Ältere Clients können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 3 · Build 3002 (0.3.2) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
@@ -81,7 +81,13 @@ Die angezeigte localhost-Adresse in einem normalen Browserprofil öffnen. Für d
 
 Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für diese IP vertrauen. Wer die Zertifikatswarnung nur überspringt, kann unter Umständen Notizen bearbeiten, während der Browser den Service Worker für den Offline-Start blockiert. Nach der Zertifikatsprüfung im selben Browserprofil dieselbe Adresse einschließlich Port erneut öffnen. Website-Daten und Schlüssel beibehalten.
 
-**Neue Notiz** setzt die Einfügemarke in die Titelzeile. Nach der Eingabetaste beginnt der Text. Ein Bindestrich mit Leerzeichen startet eine Liste. Eine leere Listenzeile mit der Eingabetaste verlassen. Die Checkliste ist über die Werkzeugleiste erreichbar. Das Menü über der Notizenliste steuert, ob erledigte Punkte nach unten rücken. Die Suche umfasst alle lokalen Ordner.
+**Neue Notiz** setzt die Einfügemarke in die Titelzeile. Nach der Eingabetaste beginnt der Text. Ein Bindestrich mit Leerzeichen startet eine Liste. Eine leere Listenzeile mit der Eingabetaste verlassen. Die Checkliste ist über die Werkzeugleiste erreichbar. Das Menü über der Notizenliste steuert, ob erledigte Punkte nach unten rücken.
+
+## Ordner durchsuchen
+
+Beim Start sehen Sie die Ordnerübersicht. Auf großen Bildschirmen stehen Notizenliste und Editor daneben. Geben Sie unter **Ordner** einen Suchbegriff ein. Die Liste zeigt nur Hauptordner mit passenden Notizen. Die Trefferzahl schließt Unterordner ein. Der Papierkorb bleibt während der Ordnersuche ausgeblendet.
+
+Öffnen Sie einen Hauptordner, um seine Treffer und die seiner Unterordner zu sehen. Bei jeder Notiz steht der Ordnerpfad. Beim Zurückgehen bleibt der Filter erhalten. Leeren Sie das Suchfeld oder wählen Sie **×**, um die vollständige Ordnerliste und alle direkten Notizen des geöffneten Ordners wieder anzuzeigen. Die separate Notizensuche durchsucht ohne Ordnerfilter alle aktiven Ordner. Beide Suchen funktionieren offline.
 
 ## Arbeiten mit der Vorschau
 
@@ -113,7 +119,7 @@ rustup target add aarch64-linux-android
 CARGO_PROFILE_DEV_DEBUG=0 npm run tauri -- android build --debug --apk --target aarch64 --split-per-abi --ci
 ```
 
-Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.3.1 (Build 3001) verwendet dieselbe Debug-Signatur wie 0.2.6 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
+Nach jedem erfolgreichen ARM64-Debug-Build ersetzt Gradle `artifacts/Dementia.apk` in einem Schritt. Der Vorschau-Server liefert diese Datei unter dem festen Pfad `/Dementia.apk` ohne Versionszusatz aus. Die Android-Vorschau 0.3.2 (Build 3002) verwendet dieselbe Debug-Signatur wie 0.3.1 und 0.2.6 auf diesem Entwicklungshost. Als Update installieren, damit die lokalen Testnotizen erhalten bleiben.
 
 Das normale und das runde Android-Symbol verwenden den Graphitverlauf der Mac-App.
 
@@ -121,7 +127,7 @@ Das normale und das runde Android-Symbol verwenden den Graphitverlauf der Mac-Ap
 
 Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
 
-Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3001` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3002` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
 
 [Die GitHub-Veröffentlichung](scripts/github_preview.py) lädt die drei Pakete unter gleichbleibenden Namen mit SHA-256-Prüfsummen in einen Entwurf für `build-<Nummer>`. Die Commit-ID stammt aus dem Mac-Protokoll. Erst nach der Prüfung aller Dateien und der Dev-Vorschau wird der Release als „Latest“ veröffentlicht. Der Titel kennzeichnet die Vorschau. Die [festen GitHub-Links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) folgen diesem Release. Der nächste Build benötigt eine höhere Nummer.
 
