@@ -2,14 +2,46 @@ name: Dementia Android-Start
 on:
   push:
     branches: [ci/macos-tranche-1-5]
-    paths: [.github/android-test.json]
+    paths: [.github/android-test.json, .github/workflows/android-start.yml]
 permissions:
   contents: read
 
 jobs:
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # GitHub requires push access even for reading an unpublished draft.
+    # This job only reads assets. No repository code runs with this token.
+    permissions:
+      contents: write
+    steps:
+      - name: Geprüfte Pakete aus dem privaten Repository laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/android-test.json?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > packages.json
+          for name in previous candidate; do
+            id=$(jq -er --arg key "$name" '.[$key].id | numbers' packages.json)
+            digest=$(jq -er --arg key "$name" '.[$key].sha256' packages.json)
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > "$name.apk"
+            echo "$digest  $name.apk" | sha256sum --check
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: apks
+          path: '*.apk'
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
   emulator:
+    needs: packages
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -18,17 +50,10 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Geprüfte Pakete aus dem privaten Repository laden
+      - name: APKs für den Test übernehmen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          for name in previous candidate; do
-            id=$(jq -er --arg key "$name" '.[$key].id | numbers' .github/android-test.json)
-            digest=$(jq -er --arg key "$name" '.[$key].sha256' .github/android-test.json)
-            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > "$name.apk"
-            echo "$digest  $name.apk" | sha256sum --check
-          done
+        run: gh run download "$GITHUB_RUN_ID" -n apks
       - name: Android 15 mit ARM64-Unterstützung
         run: |
           set -euo pipefail
