@@ -15,6 +15,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 import github_preview
+import publish_downloads
 
 
 def check(ok, message):
@@ -65,6 +66,8 @@ android = json.loads(proof.read_text())
 check(android.get('sha256') == sha(apk.read_bytes()) and android.get('build') == build and
       android.get('starts') == 2 and 0 < android.get('previous', 0) < build,
       'Kein passender Android-Starttest für dieses APK')
+if build >= 4002:
+    check(android.get('nativeLock') is True, 'Nativen Sperrdialog im installierten APK prüfen')
 if build >= 3006:
     check(all(android.get(k) is True for k in ('gallery', 'ocr', 'cameraRetry')),
           'Android-Galerie, Kameraneustart und Texterkennung vor der Freigabe prüfen')
@@ -80,15 +83,7 @@ with zipfile.ZipFile(mac) as z:
         check('Mac-Signatur für Kamera und Audioeingang geprüft.' in log, 'Mac-Aufnahmerechte fehlen')
     check(sha(mac.read_bytes())+'  artifacts/Dementia-Mac.zip' in log, 'Mac-Prüfsumme')
     check(any(name.encode() in binary for name in re.findall(r'dist/assets/(index-[\w-]+\.js)', log)), 'Mac-Webdateien')
-html = (web/'index.html').read_text()
-js = web/re.search('src="/(assets/index-[\\w-]+.js)"', html).group(1)
-check(f'`Build `,`{build}`' in js.read_text(), 'Web-Buildnummer')
-files = {p.relative_to(web).as_posix():p for p in web.rglob('*') if p.is_file()}
-assets = json.loads(re.search(r'^const assets = (.+)$', (web/'sw.js').read_text(), re.M).group(1))
-check(set(assets) == {'/'+f for f in files if f!='sw.js'}, 'Offline-Dateiliste')
-with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as z:
-    for name,file in files.items():
-        z.write(file,name)
+files = publish_downloads.web_archive(web, archive, build)
 downloads = [mac, archive, apk]
 if windows:
     downloads.append(windows)
@@ -125,4 +120,8 @@ with tempfile.TemporaryDirectory(dir='artifacts') as directory:
             exchange(source,target)
         raise
     github_preview.publish(*github)
+    packages = {'android': apk, 'mac': mac, 'web': archive}
+    if windows:
+        packages['windows'] = windows
+    publish_downloads.publish(build, packages)
 print('Build',build,'über HTTPS geprüft,',len(files),'Webdateien sowie Startseite, Mac-ZIP und Android-APK')

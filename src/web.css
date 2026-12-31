@@ -1,0 +1,100 @@
+/* Desktop browser. Folders and notes share the same column unless pinned. */
+.web {
+  --accent: #b47a00;
+  --gold: #f5bc00;
+  --button: var(--accent);
+  --divider: var(--line);
+  --bar-height: clamp(52px, 4.5vw, 65px);
+  --step: clamp(34px, 3.2vw, 46px);
+  --list-size: clamp(15px, 1.3vw, 18px);
+}
+@media (prefers-color-scheme: dark) {
+  .web {
+    --accent: var(--gold);
+    --canvas: #1d1d1f;
+    --sidebar: #212123;
+    --active: #3d3d40;
+    --selected: #404043;
+    --secondary: #b6b6ba;
+    --divider: #000;
+  }
+}
+.web.collapsed { grid-template-columns: clamp(252px, 27.85vw, 400px) minmax(0, 1fr) }
+.web.collapsed[data-pane=folders] .folders { display: flex }
+.web.collapsed[data-pane=folders] .notes { display: none }
+.web :is(.folders,.notes) { border-color: var(--divider) }
+.web .action .shareIcon { color: inherit }
+.web .action[aria-pressed=true] { background: color-mix(in srgb, var(--gold) 16%, transparent) }
+.web :is(.editor,.notes) > header { height: var(--bar-height); min-height: 0; padding: 0 7px }
+.web :is(.editor,.notes) > header .action { width: var(--step); height: var(--step) }
+.web :is(.editor,.notes) > header .action svg { width: 58%; height: 58%; stroke-width: 1.65 }
+.web .editor > header {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 0; padding-inline: calc(var(--step) * .16);
+}
+.web .editActions { display: flex; align-items: center }
+.web .editActions:last-child { justify-self: end }
+.web .aa { font-size: calc(var(--step) * .46); font-weight: 400 }
+.web .editActions .lucide-table { transform: scaleX(1.16) scaleY(.88) }
+.web .editor > .formatPanel { left: 50%; transform: translateX(-50%); top: calc(var(--bar-height) - 5px); max-height: calc(100% - var(--bar-height) - 5px) }
+.web .attachTool .menu { top: 100%; right: 0; left: auto; transform: none }
+.web .editor .check[aria-checked=true]::before { background: var(--gold); border-color: var(--gold) }
+.web .editor .check[aria-checked=true]::after { border-color: #222 }
+.web .editor .check::before { width: 1.18em; height: 1.18em; border-width: 2px; border-color: color-mix(in srgb, var(--ink) 32%, transparent) }
+.web .editor .tiptap { caret-color: var(--accent); padding-inline: max(26px, 3.6%) }
+
+/* Keep the folder title centered between the back button and list options. */
+.web .notes > header { gap: 0 }
+.web .notes > header > .spacer { display: none }
+.web .listTitle { flex: 1; padding-left: 6px }
+.web.collapsed .listTitle { text-align: center; padding: 0 }
+.web.collapsed .listTitle strong { font-size: calc(var(--list-size) + 2px) }
+.web.collapsed .listTitle .lockIcon { width: 1em; height: 1em; vertical-align: -.1em; color: var(--accent); margin-right: .25em }
+.web.collapsed .listTitle small, .web .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.web :is(.notes,.folders) > .search {
+  width: auto; flex: none; height: 2.15em; margin: 0 10px 10px; padding-inline: .65em; gap: .45em;
+  font-size: var(--list-size); background: color-mix(in srgb, var(--ink) 10%, transparent); border: none;
+}
+.web .search input::placeholder { color: var(--secondary) }
+.web .search svg { width: 1.05em; height: 1.05em }
+.web .folders > .search { margin-top: 10px; margin-bottom: 0 }
+.web :is(.folders,.notes) > footer { min-height: 40px; padding: 0 10px }
+.web .notes .syncButton { flex: 1; width: auto; min-width: 0; padding: 4px; min-height: 34px; border: 0; border-radius: 7px; font-size: 12px }
+.web .folders .syncButton { justify-content: center; padding: 0; gap: 0; border: 0; border-radius: 8px; width: 33px; min-height: 32px; font-size: 0 }
+.web .folderRows { padding-top: 10px }
+.web .folderRows :is(.folder,.trash,.allNotes,.folderDraft) {
+  width: 100%; justify-content: start; padding-inline: 24px 10px; gap: .65em; height: 2.15em;
+  border-radius: 10px; font-size: var(--list-size)
+}
+.web .folderRows :is(.folder,.trash,.allNotes,.folderDraft) svg { width: 1.25em; height: 1.25em; color: var(--accent); stroke-width: 1.6 }
+.web .folderRows .folder[data-drop] svg { color: inherit }
+.web .allNotes span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.web .allNotes[aria-current=true] { background: var(--selected) }
+.web .allNotes:not([aria-current=true]):hover { background: var(--hover) }
+.web .branch { width: 24px; color: var(--secondary) }
+.web .branch svg { width: 17px; height: 17px }
+.web .folderRows .libraryItem:has(.folderDraft) :is(.branch,.more) { top: calc(var(--list-size) * 1.075) }
+.web .folderRows .libraryItem:is(:hover,:focus-within) .folder { padding-right: 30px }
+.web .newFolder { color: var(--accent); gap: 5px; font-weight: 600; min-height: 36px; font-size: var(--list-size) }
+.web .newFolder svg { width: 1.1em; height: 1.1em }
+.web .newFolder:active { opacity: .6 }
+
+.web .rows .row[aria-current=true] { background: var(--active); color: var(--ink) }
+.web .rows .row[aria-current=true] :is(span,small,small svg) { color: var(--secondary) }
+.web .rows .row[aria-current=true] :is(strong,time) { color: var(--ink) }
+.web .rows .row[aria-current=true] strong svg { color: var(--accent) }
+.web .rows .row::after { display: none }
+.web.collapsed .row { display: flow-root; font-size: var(--list-size); line-height: 1.32; padding-block: .72em; padding-left: 2.15em }
+.web.collapsed .row strong { font-size: 1.14em }
+.web.collapsed .row :is(span,small) { font-size: 1em }
+.web.collapsed .row small svg { width: 1.2em; height: 1.2em; margin-right: .25em; vertical-align: -.2em }
+.web.collapsed .row .thumbnail { width: 3.7em; height: 3.7em }
+.web.collapsed .row:has(small) .thumbnail { width: 4.2em; height: 4.2em }
+
+@media (max-width: 1070px) {
+  .web:not(.collapsed) { --list-size: 14px; --step: 30px }
+  .web:not(.collapsed) .folders > footer { padding-inline: 6px; gap: 0 }
+  .web:not(.collapsed) .newFolder { font-size: 13px; gap: 3px }
+  .web:not(.collapsed) .folders .action { width: 28px }
+  .web:not(.collapsed) .allNotes { padding-right: 4px }
+  .web.collapsed .folders > footer { gap: 0 }
+}

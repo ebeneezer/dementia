@@ -1,4 +1,5 @@
 import {test, expect, type Page} from '@playwright/test'
+import {pinFolders} from './sidebar'
 
 const action=(p:Page,name:string)=>p.getByRole('button',{name,exact:true})
 const folder=(p:Page,name:string)=>p.locator('.folders .folder').filter({hasText:name})
@@ -29,6 +30,7 @@ async function create(p:Page,name:string,parent?:string) {
 
 test.beforeEach(async({page})=>{
   await page.goto('/')
+  await pinFolders(page)
   await write(page,'Wochenplan','Montag')
   await write(page,'Markt','Butter')
   await create(page,'Rezepte','Notizen')

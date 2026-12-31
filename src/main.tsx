@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { openStore } from './storage'
 import './styles.css'
+import './web.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function start() {

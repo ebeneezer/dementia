@@ -60,8 +60,10 @@ async function restore(p,archive) {
   if(wait) assert(original.equals(readFileSync(await (await wait).path())))
   else await expect.poll(()=>output?.buffer.equals(original)).toBe(true)
   await button(p,'Fertig').click()
+  if(p!==installed) await button(p,'Ordner').click()
   await p.locator('.trash').click()
   await expect(p.locator('.row')).toContainText('Archiviert')
+  if(p!==installed) await button(p,'Ordner').click()
   await p.locator('.folder').first().click()
 }
 let installed

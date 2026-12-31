@@ -6,11 +6,13 @@ Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optiona
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 4 · Build 4001 (0.4.1) · [Prüfstand](referenzen/Sperren-4001.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor der ersten Sperre aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+## [Dementia herunterladen](https://ebeneezer.github.io/dementia/)
 
-**Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
+Speichern Sie diese Seite einmal im normalen Browser. Für Android, Mac, Windows und Web bleibt es dieselbe Adresse. Die Buildnummer steht direkt am Download und im Dateinamen. Die Seite aktualisiert sich beim Zurückkehren und alle 30 Sekunden, solange sie sichtbar ist. Die Dateien kommen direkt von GitHub. Eine Anmeldung ist nicht erforderlich.
 
-Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das unsignierte Windows-Setup benötigt WebView2. Die [separate Windows-Vorschau](https://github.com/ebeneezer/dementia/releases/tag/windows-preview) kann zwischen gemeinsamen Veröffentlichungen aktualisiert werden. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
+Installieren Sie die Vorschau als Update und behalten Sie Ihre App-Daten und Schlüssel. Verwenden Sie Testdaten. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand. Das Web-ZIP ist für einen HTTPS-Server bestimmt. Das unsignierte Windows-Setup benötigt WebView2.
+
+Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die [gemeinsame Veröffentlichung](https://github.com/ebeneezer/dementia/releases/latest) folgt nach allen Plattformprüfungen. Vor der ersten Sperre alle gekoppelten Geräte aktualisieren. [Hinweise zu Sperren ab Build 4003](referenzen/Sperren-4003.md)
 
 ## Eine Notiz oder einen Ordner sperren
 
@@ -129,13 +131,15 @@ Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für 
 
 ## Ordner durchsuchen
 
-Beim Start sehen Sie die Ordnerübersicht. Auf großen Bildschirmen stehen Notizenliste und Editor daneben. Geben Sie unter **Ordner** einen Suchbegriff ein. Die Liste zeigt nur Hauptordner mit passenden Notizen. Die Trefferzahl schließt Unterordner ein. Der Papierkorb bleibt während der Ordnersuche ausgeblendet.
+Im breiten Browserfenster führt der **Pfeil links über der Notizenliste** zu den Ordnern. **Alle Notizen** zeigt die Notizen aller aktiven Ordner mit ihrer Herkunft. Unten links legen Sie einen **neuen Ordner** an. Die Lupe unten öffnet die Ordnersuche. Mit **Ordnerleiste fixieren** daneben bleiben Ordner und Notizenliste gleichzeitig sichtbar. Der Browser merkt sich diese Wahl.
+
+Auf dem Telefon öffnet sich die Ordnerübersicht beim Start. In den Desktop-Apps steht sie links neben der Notizenliste. Geben Sie in der Ordnersuche einen Suchbegriff ein. Die Liste zeigt nur Hauptordner mit passenden Notizen. Die Trefferzahl schließt Unterordner ein. Der Papierkorb bleibt während der Ordnersuche ausgeblendet.
 
 Öffnen Sie einen Hauptordner, um seine Treffer und die seiner Unterordner zu sehen. Bei jeder Notiz steht der Ordnerpfad. Beim Zurückgehen bleibt der Filter erhalten. Leeren Sie das Suchfeld oder wählen Sie **×**, um die vollständige Ordnerliste und alle direkten Notizen des geöffneten Ordners wieder anzuzeigen. Die separate Notizensuche durchsucht ohne Ordnerfilter alle aktiven Ordner. Beide Suchen funktionieren offline.
 
 ## Arbeiten mit der Vorschau
 
-Die Notizenübersicht zeigt die Buildnummer links unten an. Alle vier Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
+Die Buildnummer steht am unteren Rand der Notizenliste. Alle vier Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **… → Nach Datum gruppieren → Aus** blendet die Datumsüberschriften im aktuellen Ordner aus. **Standard** übernimmt wieder die Einstellung „Alle Ordner gruppieren“. Ordner mit eigener Wahl behalten sie. Angeheftete Notizen bleiben oben. Bei Titelsortierung pausiert die Gruppierung. Die App merkt sich beides auf dem Gerät.
 - **Unterordner am Desktop** direkt in der Seitenleiste benennen und mit der Eingabetaste bestätigen. Esc bricht ab. Eine Notiz lässt sich aus der Liste auf den Zielordner ziehen. Nach dem Duplizieren steht die Einfügemarke am Titelanfang der Kopie.
@@ -183,15 +187,29 @@ Der [Starttest](tests/android-start.mjs) legt beim ersten Aufruf eine lokale Tes
 
 Für die Prüfung mit Hardwarebeschleunigung gibt es den [Android-Lauf](.github/workflows/android-start.yml) auf dem öffentlichen CI-Zweig. Die kurzzeitig verfügbaren Testpakete können noch Fehler enthalten. Für die Installation die oben verlinkte, geprüfte Vorschau verwenden. Den unveröffentlichten GitHub-Entwurf `build-<Nummer>` auf dem Commit des Mac-Builds anlegen und die Kandidatendatei als `Dementia.apk` hochladen. Für `previous` die letzte startfähige Vorschau und für `candidate` den Entwurf wählen. Nur bei einem Startabsturz wie in 3003 die betroffene Zwischenversion zusätzlich als `intermediate` angeben. Dann muss diese Version mit der Testnotiz auf dem Gerät abstürzen, bevor das Update getestet wird. Den Eintrag für spätere reguläre Updates wieder entfernen. Jeweils die GitHub-Datei-ID und die lokal berechnete SHA-256-Prüfsumme ohne Präfix in [.github/android-test.json](.github/android-test.json) eintragen und auf `ci/macos-tranche-1-5` übertragen. Nur der getrennte Downloadjob benötigt Schreibrechte, um den Entwurf zu lesen. Der eigentliche Test läuft mit Leserechten.
 
-Nach dem erfolgreichen Lauf `gh run download <Laufnummer> -n android-start -D artifacts/Tranche-3-Build-<Nummer>` ausführen. Die Freigabe ergänzt die übrigen Pakete im selben Entwurf. Die festen Downloadlinks wechseln erst nach erfolgreicher Prüfung.
+Nach dem erfolgreichen Lauf `gh run download <Laufnummer> -n android-start -D artifacts/Tranche-3-Build-<Nummer>` ausführen. Die Freigabe ergänzt die übrigen Pakete im selben Entwurf. Die bisherigen GitHub-Links unter `releases/latest/download` wechseln erst mit der gemeinsamen Veröffentlichung.
 
 ### Aufnahmerechte auf dem Mac
 
 Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerechte](src-tauri/Entitlements.plist) in die Signatur ein. Die [Info.plist](src-tauri/Info.plist) enthält die Texte der Systemabfragen. Der [Mac-Test](scripts/test-macos.sh) prüft beide Texte und liest mit `codesign` die Kamera- und Audioeingangsrechte direkt aus der signierten App. Der [native Auswahltest](tests/mac-camera.m) prüft sechs Reihenfolgen mit einer internen und zwei simulierten USB-Kameras. Die [Oberflächentests](tests/mac-camera.spec.ts) prüfen Einfügen, Wiederholen, Abbrechen und den Fehlerfall ohne eingebaute Kamera. Die endgültige Prüfung der installierten App mit Bild und Ton bleibt Teil der Geräteprüfung.
 
+### Einzelne geprüfte Builds bereitstellen
+
+Für freigegebene Testpakete die [feste Downloadseite](https://ebeneezer.github.io/dementia/) verwenden. Das Werkzeug [publish_downloads.py](scripts/publish_downloads.py) übernimmt Android nach dem Update-Test im Emulator, Mac nach dem erfolgreichen App-Test und Windows aus der geprüften Windows-Vorschau. Beim Webpaket prüft es die Offline-Dateiliste und den Wechsel vom letzten gemeinsamen Build mit einer lokalen Testnotiz. Die Browserprüfungen des neuen Builds vorab ausführen. Die folgenden Aufrufe sind unabhängig voneinander möglich.
+
+```sh
+source .android.local
+python3 -B scripts/publish_downloads.py --android-run "$ANDROID_RUN" "$BUILD_DIR/Dementia.apk"
+python3 -B scripts/publish_downloads.py --mac-run "$MAC_RUN"
+python3 -B scripts/publish_downloads.py --windows
+python3 -B scripts/publish_downloads.py --web "$BUILD_DIR"
+```
+
+Die Nummern stammen aus den jeweiligen GitHub-Actions-Läufen. Für Android ab 4002 muss der Test auch den nativen Sperrdialog nachweisen. Der Veröffentlichungsbefehl lädt jedes Paket unter einem neuen Namen in den separaten GitHub-Bereich `builds` und vergleicht den öffentlichen Download byteweise mit der geprüften Datei. Erst dann aktualisiert er `builds.json` im Zweig `gh-pages`. Ein älterer Lauf kann einen neueren Stand nicht zurücksetzen. Bei abweichendem Inhalt derselben Nummer wird die Veröffentlichung abgebrochen. Auf der Seite muss die erwartete Nummer sichtbar sein, bevor ein Build gemeldet wird. Bei verzögerter Bereitstellung lässt sich derselbe Aufruf wiederholen. Die [Seitenvorlage](downloads/index.html) wird nur bei Änderungen an der Oberfläche als `index.html` nach `gh-pages` übernommen. Beim Austausch der Vorlage die aktuelle Buildliste behalten.
+
 ### Gemeinsame Veröffentlichung auf GitHub und Dev
 
-Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
+Die gemeinsame Freigabe aktualisiert auch die feste Downloadseite. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
 
 Für eine gemeinsame GitHub-Veröffentlichung den geprüften Windows-Installer in `windows/Dementia-Windows-x64.exe` unterhalb des Build-Verzeichnisses ablegen. Mit `--windows` prüft das Werkzeug Version, abgeschlossenen Installationstest, gemeinsamen Quellstand und Prüfsumme gegen die separate Windows-Vorschau.
 
