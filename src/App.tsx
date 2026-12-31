@@ -1,6 +1,7 @@
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
 import {android} from './platform'
+import {macCamera} from './macCamera'
 import {t,locale} from './language'
 import {Backup} from './Backup'
 import {saveFile} from './files'
@@ -771,11 +772,14 @@ export default function App({ store }: { store: Store }) {
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
-    {capture && <Capture mode={capture.mode} close={result=>{
+    {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)
       if(history.state?.capture) history.back()
-      if(!result) return
       const {editor:ed,pos}=capture
+      if(!result) {
+        if(macCamera) requestAnimationFrame(()=>{if(ed===editor.current && !ed.isDestroyed) ed.view.focus()})
+        return
+      }
       if(ed!==editor.current || ed.isDestroyed || !ed.isEditable) {
         setFileError(t('Einfügestelle nicht mehr vorhanden. Bitte erneut anhängen.'))
       } else if(typeof result==='string') {

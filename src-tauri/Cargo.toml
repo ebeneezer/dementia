@@ -1,6 +1,6 @@
 [package]
 name = "dementia"
-version = "0.3.6"
+version = "0.3.7"
 edition = "2021"
 publish = false
 
@@ -9,6 +9,7 @@ name = "dementia_app"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]

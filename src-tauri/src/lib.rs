@@ -166,6 +166,9 @@ fn open_remote(key: Vec<u8>, id: String, bytes: Vec<u8>) -> Result<Record> {
     vault.open(id.parse().map_err(|_| "invalid-id")?, &bytes)
 }
 
+#[cfg(target_os = "macos")]
+mod camera;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -184,6 +187,12 @@ pub fn run() {
             save_export,
             #[cfg(target_os = "macos")]
             languages,
+            #[cfg(target_os = "macos")]
+            camera::camera_open,
+            #[cfg(target_os = "macos")]
+            camera::camera_frame,
+            #[cfg(target_os = "macos")]
+            camera::camera_close,
             merge_records,
             seal_remote,
             open_remote

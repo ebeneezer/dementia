@@ -594,9 +594,10 @@ dependencies = [
 
 [[package]]
 name = "dementia"
-version = "0.3.6"
+version = "0.3.7"
 dependencies = [
  "base64 0.22.1",
+ "cc",
  "dementia-core",
  "getrandom 0.2.17",
  "objc2-foundation",

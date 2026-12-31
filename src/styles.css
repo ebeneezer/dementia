@@ -598,3 +598,43 @@ dialog.capture[open] {
   .attachTool .menu { position:fixed; bottom:54px; left:50%; transform:translateX(-50%) }
   dialog.capture[open] { width:100vw; height:100dvh; max-height:100dvh; border:0; border-radius:0 }
 }
+
+/* Mac camera popover. The transparent modal backdrop keeps the note visible
+   and prevents the dismissing click from changing the insertion point. */
+dialog.capture.macCapture[open] {
+  position:fixed; inset:auto; margin:0; width:min(374px,100vw - 20px); height:min(292px,100dvh - 90px);
+  border:1px solid var(--line); border-radius:14px; padding:0 10px; overflow:visible;
+  background:var(--sidebar); box-shadow:0 4px 12px #0001,0 12px 38px #0003; font-size:13px
+}
+dialog.macCapture[open]:has(.scanEdges,textarea) { height:min(458px,100dvh - 90px) }
+dialog.macCapture[open]:has(.captureFrame [role=alert]) { height:168px }
+.macCapture::backdrop { background:transparent }
+.macCapture::before {
+  position:absolute; left:var(--anchor); width:14px; height:14px; background:var(--sidebar);
+  border:solid var(--line); border-width:1px 0 0 1px
+}
+.macCapture[data-arrow=top]::before { content:''; top:-8px; transform:translateX(-50%) rotate(45deg) }
+.macCapture[data-arrow=bottom]::before { content:''; bottom:-8px; transform:translateX(-50%) rotate(225deg) }
+.macCapture::after {
+  content:''; position:fixed; pointer-events:none; left:var(--caret-x); top:var(--caret-y);
+  width:2px; height:var(--caret-height); background:var(--gold); z-index:-1
+}
+.macCapture header { padding:0; height:39px }
+.macCapture header span { width:28px }
+.macCapture h2 { font-size:13px; font-weight:600 }
+.macCapture button { min-width:28px; min-height:28px; padding:0 5px; border-radius:6px; font-size:13px; gap:4px }
+.macCapture button svg { width:17px; height:17px }
+.macCapture header button { color:var(--secondary) }
+.macCapture button:enabled:hover { background:var(--hover) }
+.macCapture footer { min-height:53px; height:53px; padding:0; gap:1px; position:relative }
+.macCapture footer:has(:only-child) { justify-content:center }
+.macCapture button.shutter { width:37px; height:37px; position:absolute; left:50%; transform:translateX(-50%) }
+.macCapture button.shutter svg { width:19px; height:19px }
+.macCapture footer:has(.shutter) button:last-child:not(.shutter) { margin-left:auto }
+.macCapture .captureFrame,.macCapture textarea { overflow:hidden; border-radius:8px; background:var(--canvas) }
+.macCapture .captureFrame:has(canvas:not([hidden]),video) { background:#111 }
+.macCapture canvas { width:100%; height:100%; object-fit:contain }
+.macCapture p,.macCapture .captureFrame p { font-size:12px; padding:6px 10px; margin:0 }
+.macCapture .captureFrame p[role=alert] { color:var(--ink); background:none; text-wrap:balance }
+.macCapture textarea { overflow:auto }
+.macCapture .scanSheet:not(:has(.scanEdges)) img { max-width:100cqw; max-height:100cqh }

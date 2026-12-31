@@ -1,6 +1,8 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Camera,Check,Circle,FilePlus2,ImagePlus,RotateCw,Scan,ScanText,Square,SwitchCamera,Undo2,X} from 'lucide-react'
+import type {Editor} from '@tiptap/core'
 import {t} from './language'
+import {macCamera,openBuiltInCamera} from './macCamera'
 import {convex,detectPage,fullPage,jpeg,pixels,scanPdf,straighten,type Corners} from './scan'
 import {recognize} from './recognize'
 
@@ -12,56 +14,28 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
   const film=mode==='video'
   const scan=mode==='text'||mode==='document'
   const view=useRef<HTMLVideoElement>(null)
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const photo=useRef<()=>Promise<Blob>>(null)
+  const source=useRef<MediaStream>(null)
   const input=useRef<HTMLInputElement>(null)
+  const fail=useRef<()=>void>(null)
   const recorder=useRef<MediaRecorder>(null)
   const [front,setFront]=useState(false)
   const [attempt,setAttempt]=useState(0)
   const [ready,setReady]=useState(false)
   const [recording,setRecording]=useState(false)
   const [error,setError]=useState(false)
-  const [timedOut,setTimedOut]=useState(false)
+  const [reason,setReason]=useState('')
   useEffect(()=>{
-    let closed=false
-    let stream:MediaStream|undefined
-    const video=view.current!
+    const controller=new AbortController()
+    const {signal}=controller
+    const video=view.current
     setReady(false)
+    setRecording(false)
     setError(false)
-    setTimedOut(false)
-    const stop=()=>stream?.getTracks().forEach(track=>track.stop())
-    // Both getUserMedia and play can remain pending indefinitely. A late
-    // grant belongs to this attempt only, never to a subsequent retry.
-    const timer=setTimeout(()=>{
-      closed=true
-      stop()
-      video.srcObject=null
-      setTimedOut(true)
-      setError(true)
-    },15000)
-    async function open() {
-      try {
-        stream=await navigator.mediaDevices.getUserMedia({audio:film,video:{
-          facingMode:{ideal:front?'user':'environment'},width:{ideal:film?1280:2160},height:{ideal:film?720:1620},
-        }})
-        if(closed) {stop();return}
-        video.srcObject=stream
-        stream.getVideoTracks()[0].onended=()=>{
-          if(closed) return
-          closed=true
-          clearTimeout(timer)
-          setReady(false)
-          setError(true)
-          stop()
-        }
-        await video.play()
-        if(!closed) setReady(true)
-      } catch {
-        stop()
-        if(!closed) setError(true)
-      } finally {clearTimeout(timer)}
-    }
-    void open()
-    return ()=>{
-      closed=true
+    setReason('')
+    function stop() {
+      controller.abort()
       clearTimeout(timer)
       const current=recorder.current
       if(current) {
@@ -69,24 +43,64 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
         if(current.state!=='inactive') current.stop()
         recorder.current=null
       }
-      stop()
-      video.srcObject=null
+      photo.current=null
+      source.current?.getTracks().forEach(track=>track.stop())
+      source.current=null
+      if(video) video.srcObject=null
     }
+    function failed(reason?:unknown) {
+      if(signal.aborted) return
+      stop()
+      setRecording(false)
+      setReady(false)
+      setError(true)
+      setReason(reason==='timeout'?t('Die Kamera antwortet nicht. Bitte erneut versuchen.'):
+        reason==='camera-missing'?t('Keine eingebaute Kamera verfügbar.'):
+        reason==='camera-denied'?t('Erlauben Sie den Kamerazugriff in den Systemeinstellungen.'):'')
+    }
+    fail.current=failed
+    const timer=setTimeout(()=>failed('timeout'),15000)
+    async function open() {
+      let stream:MediaStream|undefined
+      if(macCamera) {
+        const camera=await openBuiltInCamera(canvas.current!,signal,failed,film)
+        if(film) stream=await camera.recordStream()
+        else if(!signal.aborted) photo.current=camera.photo
+      } else {
+        stream=await navigator.mediaDevices.getUserMedia({audio:film,video:{
+          facingMode:{ideal:front?'user':'environment'},width:{ideal:film?1280:2160},height:{ideal:film?720:1620},
+        }})
+      }
+      if(signal.aborted) {stream?.getTracks().forEach(track=>track.stop());return}
+      if(stream) {
+        source.current=stream
+        stream.getVideoTracks()[0].onended=failed
+        if(video) {
+          video.srcObject=stream
+          await video.play()
+        }
+      }
+      clearTimeout(timer)
+      if(!signal.aborted) setReady(true)
+    }
+    void open().catch(failed)
+    return stop
   },[front,film,attempt])
 
   async function shutter() {
     try {
       if(!film) {
         setReady(false)
-        const blob=await jpeg(pixels(view.current!))
-        if(view.current) shoot(new File([blob],t('Foto.jpg'),{type:blob.type}))
+        const blob=macCamera?await photo.current!():await jpeg(pixels(view.current!))
+        if(!blob.size) throw Error()
+        if(view.current || canvas.current) shoot(new File([blob],t('Foto.jpg'),{type:blob.type}))
         return
       }
       if(recording) {
         if(recorder.current?.state==='recording') recorder.current.stop()
         return
       }
-      const stream=view.current!.srcObject as MediaStream
+      const stream=source.current!
       const mimeType=['video/webm;codecs=vp8,opus','video/mp4']
         .find(m=>MediaRecorder.isTypeSupported(m))
       const video=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:4_000_000})
@@ -100,19 +114,20 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
       video.onerror=()=>{failed=true}
       video.onstop=()=>{
         setRecording(false)
-        if(failed || !size) {setError(true);setReady(false);return}
+        if(failed || !size) {fail.current?.();return}
         const type=(video.mimeType||chunks[0].type).split(';')[0]
         shoot(new File(chunks,type==='video/mp4'?'Video.mp4':'Video.webm',{type}))
       }
       video.start(1000)
       setRecording(true)
-    } catch {setError(true);setReady(false)}
+    } catch {fail.current?.()}
   }
   return <>
     <div className="captureFrame">
-      <video ref={view} playsInline muted autoPlay aria-label={t('Kamera')}/>
+      {macCamera?<canvas ref={canvas} aria-label={t('Kamera')} hidden={error}/>:
+        <video ref={view} playsInline muted autoPlay aria-label={t('Kamera')}/>}
       {!ready && <p role={error?'alert':'status'}>{error ?
-        timedOut?t('Die Kamera antwortet nicht. Bitte erneut versuchen.'):
+        reason?reason:
         film?t('Kamera und Mikrofon nicht verfügbar. Bitte den Zugriff prüfen.'):
           scan?t('Keine Kamera verfügbar. Wählen Sie ein Bild oder erlauben Sie den Kamerazugriff.'):
             t('Kamera nicht verfügbar. Bitte den Zugriff prüfen.') : t('Kamera wird geöffnet …')}</p>}
@@ -132,7 +147,7 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
           aria-label={recording?t('Aufnahme beenden'):film?t('Aufnahme starten'):t('Auslösen')}>
           {recording?<Square/>:film?<Circle/>:<Camera/>}
         </button>}
-      {!recording && !error && <button aria-label={t('Kamera wechseln')} title={t('Kamera wechseln')}
+      {!macCamera && !recording && !error && <button aria-label={t('Kamera wechseln')} title={t('Kamera wechseln')}
         onClick={()=>setFront(!front)}><SwitchCamera/></button>}
       {save && <button onClick={save}>{t('Sichern')}</button>}
     </footer>
@@ -165,7 +180,49 @@ function Edges({points,change}:{points:Corners;change:(points:Corners)=>void}) {
   </div>
 }
 
-export function Capture({mode,close}:{mode:CaptureMode;close:(result?:File|string)=>void}) {
+// Keep the anchor and insertion point in view as the toolbar moves between
+// the top and bottom of the window, or a scan changes the panel height.
+function anchorCamera(panel:HTMLDialogElement,editor:Editor,pos:number) {
+  panel.focus({preventScroll:true})
+  function place() {
+    const button=document.querySelector('.attachTool button.action')?.getBoundingClientRect()
+    if(!button || editor.isDestroyed) return
+    const above=button.top>innerHeight/2
+    const x=button.left+button.width/2
+    const edge=above?button.top-10:button.bottom+10
+    panel.style.maxHeight=(above?edge:innerHeight-edge)-10+'px'
+    const {width,height}=panel.getBoundingClientRect()
+    const caret=editor.view.coordsAtPos(pos)
+    const clamp=(left:number)=>Math.max(10,Math.min(innerWidth-width-10,left))
+    let left=clamp(x-width/2)
+    let top=above?edge-height:edge
+    if(caret.bottom>=top && caret.top<=top+height && caret.left>=left-12 && caret.left<=left+width+12) {
+      left=clamp(caret.left<x?Math.min(x-22,caret.left+54):Math.max(x+22,caret.left-54)-width)
+      if(caret.left>=left-4 && caret.left<=left+width+4) {
+        if(caret.bottom+height+20<innerHeight) top=caret.bottom+10
+        else if(caret.top>height+20) top=caret.top-height-10
+      }
+    }
+    panel.style.left=left+'px'
+    panel.style.top=top+'px'
+    panel.style.setProperty('--anchor',x-left+'px')
+    panel.dataset.arrow=top===(above?edge-height:edge)?(above?'bottom':'top'):''
+    panel.style.setProperty('--caret-x',caret.left+'px')
+    panel.style.setProperty('--caret-y',caret.top+'px')
+    panel.style.setProperty('--caret-height',caret.bottom-caret.top+'px')
+  }
+  const observer=new ResizeObserver(place)
+  observer.observe(panel)
+  observer.observe(editor.view.dom)
+  window.addEventListener('resize',place)
+  place()
+  return ()=>{
+    observer.disconnect()
+    window.removeEventListener('resize',place)
+  }
+}
+
+export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;pos:number;close:(result?:File|string)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
   const image=useRef<HTMLImageElement>(null)
   const [shot,setShot]=useState<File>()
@@ -180,8 +237,9 @@ export function Capture({mode,close}:{mode:CaptureMode;close:(result?:File|strin
   const failed=t('Aufnahme konnte nicht verarbeitet werden.')
   useLayoutEffect(()=>{
     dialog.current!.showModal()
-    return ()=>session.current?.abort()
-  },[])
+    const release=macCamera?anchorCamera(dialog.current!,editor,pos):undefined
+    return ()=>{release?.();session.current?.abort()}
+  },[editor,pos])
   useLayoutEffect(()=>{
     if(!shot) return
     const src=URL.createObjectURL(shot)
@@ -231,7 +289,12 @@ export function Capture({mode,close}:{mode:CaptureMode;close:(result?:File|strin
     }
   }
   const editing=text!==undefined
-  return <dialog ref={dialog} className="capture" aria-label={t(titles[mode])} onCancel={e=>{e.preventDefault();close()}}>
+  return <dialog ref={dialog} className={macCamera?'capture macCapture':'capture'} aria-label={t(titles[mode])}
+    onCancel={e=>{e.preventDefault();close()}} onClick={e=>{
+      if(!macCamera || e.target!==e.currentTarget) return
+      const r=e.currentTarget.getBoundingClientRect()
+      if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) close()
+    }}>
     <header>
       <button aria-label={t('Abbrechen')} title={t('Abbrechen')} onClick={()=>close()}><X/></button>
       <h2>{t(titles[mode])}{doc && pages.length>0 && ' · '+(pages.length+(shot?1:0))}</h2>

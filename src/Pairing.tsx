@@ -1,4 +1,5 @@
 import {t} from './language'
+import {macCamera,openBuiltInCamera} from './macCamera'
 import {useEffect, useRef, useState} from 'react'
 import {displayQR, pairingQR} from './access'
 import {explanation} from './sync'
@@ -99,9 +100,12 @@ export function Approval({name,submit}:{name?:string;submit:()=>void}) {
 
 export function Scanner({scanned}:{scanned:(text:string)=>void}) {
   const video=useRef<HTMLVideoElement>(null)
+  const preview=useRef<HTMLCanvasElement>(null)
   const [message,setMessage]=useState('')
   useEffect(()=>{
-    const player=video.current!
+    const player=video.current
+    const controller=new AbortController()
+    const timeout=macCamera?setTimeout(failed,15000):undefined
     const canvas=document.createElement('canvas')
     const ctx=canvas.getContext('2d',{willReadFrequently:true})!
     let stream:MediaStream | undefined
@@ -111,25 +115,34 @@ export function Scanner({scanned}:{scanned:(text:string)=>void}) {
       closed=true
       clearTimeout(timer)
       stream?.getTracks().forEach(track=>track.stop())
-      player.srcObject=null
+      controller.abort()
+      clearTimeout(timeout)
+      if(player) player.srcObject=null
     }
     function failed() {
       if(!closed) setMessage(t('Kamera nicht verfügbar. Erlauben Sie den Kamerazugriff oder verwenden Sie den Gerätecode.'))
       stop()
     }
     async function start() {
-      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
-      if(closed) return stop()
-      player.srcObject=stream
-      await player.play()
+      if(player) {
+        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false})
+        if(closed) return stop()
+        player.srcObject=stream
+        await player.play()
+      } else {
+        await openBuiltInCamera(preview.current!,controller.signal,failed)
+        clearTimeout(timeout)
+      }
       const {default:decode}=await import('jsqr')
       function read() {
         if(closed) return
         try {
-          if(player.readyState>=2 && player.videoWidth && player.videoHeight) {
-            const size=Math.min(player.videoWidth,player.videoHeight)
+          const w=player?player.videoWidth:preview.current!.width
+          const h=player?player.videoHeight:preview.current!.height
+          if((!player || player.readyState>=2) && w && h) {
+            const size=Math.min(w,h)
             const width=canvas.width=canvas.height=Math.min(800,size)
-            ctx.drawImage(player,(player.videoWidth-size)/2,(player.videoHeight-size)/2,size,size,0,0,width,width)
+            ctx.drawImage(player??preview.current!,(w-size)/2,(h-size)/2,size,size,0,0,width,width)
             const found=decode(ctx.getImageData(0,0,width,width).data,width,width,{inversionAttempts:'dontInvert'})
             if(found) {
               stop()
@@ -147,6 +160,7 @@ export function Scanner({scanned}:{scanned:(text:string)=>void}) {
   },[])
   return <>
     <p>{message || t('Wählen Sie auf dem anderen Gerät „Gerät hinzufügen“ und scannen Sie dessen QR-Code.')}</p>
-    <video className="pairing" ref={video} hidden={!!message} playsInline muted autoPlay/>
+    {macCamera?<canvas className="pairing" ref={preview} hidden={!!message}/>:
+      <video className="pairing" ref={video} hidden={!!message} playsInline muted autoPlay/>}
   </>
 }

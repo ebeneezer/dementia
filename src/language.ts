@@ -44,6 +44,8 @@ const english = {
   "Einfügen": "Insert",
   "Bild auswählen": "Choose Image",
   "Kamera wechseln": "Switch Camera",
+  "Keine eingebaute Kamera verfügbar.": "No built-in camera available.",
+  "Erlauben Sie den Kamerazugriff in den Systemeinstellungen.": "Allow camera access in System Settings.",
   "Die Kamera antwortet nicht. Bitte erneut versuchen.": "The camera is not responding. Please try again.",
   "Kamera wird geöffnet …": "Opening camera…",
   "Kamera nicht verfügbar. Bitte den Zugriff prüfen.": "Camera unavailable. Check access permissions.",

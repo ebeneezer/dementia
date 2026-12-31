@@ -22,6 +22,11 @@ for usage in NSCameraUsageDescription NSMicrophoneUsageDescription; do
 done
 echo 'Mac-Signatur für Kamera und Audioeingang geprüft.'
 
+xcrun clang -fobjc-arc -fblocks tests/mac-camera.m -framework AVFoundation -framework Foundation \
+  -framework CoreImage -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework ImageIO \
+  -o "$RUNNER_TEMP/mac-camera"
+"$RUNNER_TEMP/mac-camera"
+
 icon=src-tauri/icons/Dementia.icon
 cmp assets/Dementia-App-Icon-Transparent-1024.png "$icon/Assets/Note.png"
 test -s "$app/Contents/Resources/Assets.car"
@@ -84,4 +89,4 @@ for lang in deu eng fra spa; do
   curl -fsSL --retry 3 --max-time 60 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$lang.traineddata" -o "$OCR_TEST_DIR/$lang.traineddata"
 done
 npx playwright install webkit
-npx playwright test tests/capture.spec.ts --browser=webkit --workers=1
+npx playwright test tests/capture.spec.ts tests/mac-camera.spec.ts --browser=webkit --workers=1
