@@ -153,7 +153,7 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 |---|---|---|
 | 4 | **Vertrauliche Inhalte schützen.** Notiz und Ordner getrennt sperren. Beim Gerätewechsel, in der Suche und in Vorschauen bleibt der geschützte Inhalt verborgen. | D-14 bis D-15 |
 | 5 | **OneNote schrittweise verlassen.** Einen ausgewählten Abschnitt als Kopie übernehmen, am zweiten Gerät bearbeiten und den Import wiederholen. Fehlende Inhalte müssen erkennbar sein. Es dürfen keine Dubletten entstehen. | D-16 bis D-17 |
-| Abschluss | **[Restliche Klärungen](#restliche-klärungen).** Umfang der kostenlosen Nutzung, Speichergrenze und Aufbewahrung der Cloud-Kopie entscheiden. | D-18 |
+| Abschluss | **[Restliche Klärungen](#restliche-klärungen).** Kostenlose Cloud-Nutzung, Veröffentlichung in den App-Stores und eine mögliche Windows-Version klären. | D-18, D-41 bis D-43 |
 
 **Praxistest für den Umstieg.** Zwei Wochen lang neue Alltagsnotizen in Dementia führen. Bei jeder Rückkehr zu OneNote den konkreten Anlass festhalten. Wiederkehrende Hindernisse bestimmen die nächste Tranche. Die Originale bleiben unangetastet.
 
@@ -164,6 +164,12 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 - Die aktuelle Regelung mit zwei Vorschlägen vergleichen. Beim ersten entfällt die Inaktivitätsfrist gegen einen kleinen Beitrag. Beim zweiten erhält jeder Bestand ein kostenloses S3-Kontingent ohne diese Frist. Zusätzlicher Speicher könnte kostenpflichtig sein. **100 MB sind ein Rechenbeispiel.**
 - Anhand von Textnotizen, Bildern, Scans und Videos die Kosten für Speicher, Übertragung und Sicherungen abschätzen. Festlegen, welche Daten zum Kontingent zählen und wie sich ein volles Kontingent oder ein Tarifwechsel auf den Abgleich auswirkt.
 - Die Entscheidung mit den Folgen für bestehende Bestände, lokale Nutzung, Export und Wiederherstellung festhalten. Bis dahin bleiben Preis, Kontingent und Änderungen der Frist offen.
+
+**D-41 · Google Play.** Den Weg zur Veröffentlichung der Android-App im Google Play Store klären. Kontovoraussetzungen, Signierung, Testphase, Kosten und Updates bestehender Installationen prüfen.
+
+**D-42 · Apple App Store.** Die Zielplattformen und den Weg in den App Store klären. Entwicklerkonto, Signierung, benötigte App-Rechte, Prüfung und Kosten mit dem bisherigen Mac-Direktdownload vergleichen.
+
+**D-43 · Windows-Version.** Entscheiden, ob Dementia für Windows erscheinen soll. Bedarf, Nutzen gegenüber der Web-App und Aufwand für Entwicklung, Schlüsselspeicher, Tests, Updates und laufende Pflege bewerten.
 
 ## Leitplanken
 

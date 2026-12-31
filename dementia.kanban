@@ -66,6 +66,33 @@
           "comments": []
         },
         {
+          "id": "88e9c435-39ce-4be0-bf77-7e77398e7269",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-41 · Google Play",
+          "description": "Letzte Tranche – Restliche Klärungen. Den Weg zur Veröffentlichung der Android-App im Google Play Store klären. Kontovoraussetzungen, Signierung, Testphase, Kosten und Updates bestehender Installationen prüfen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "9e22be95-a1ca-4b56-a2d9-08fe731c5428",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-42 · Apple App Store",
+          "description": "Letzte Tranche – Restliche Klärungen. Die Zielplattformen und den Weg in den App Store klären. Entwicklerkonto, Signierung, benötigte App-Rechte, Prüfung und Kosten mit dem bisherigen Mac-Direktdownload vergleichen.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "81186e65-cbcc-45af-89ca-716cdb45bc20",
+          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
+          "title": "D-43 · Windows-Version",
+          "description": "Letzte Tranche – Restliche Klärungen. Entscheiden, ob Dementia für Windows erscheinen soll. Bedarf, Nutzen gegenüber der Web-App und Aufwand für Entwicklung, Schlüsselspeicher, Tests, Updates und laufende Pflege bewerten.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
           "id": "36bee3cb-0a9a-4964-af1f-355578b143b8",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-19 · Aus Apple Notizen umziehen",
