@@ -67,13 +67,26 @@ export async function insertFiles(editor:Editor,actions:FileActions,files:File[]
 // selection. Text and internal drags still belong to the editor.
 export function watchFileDrops(page:HTMLElement,editor:Editor|null,actions:FileActions) {
   const clear=()=>page.classList.remove('fileDrop')
+  const canDrop=()=>!page.closest('[inert]') &&
+    (matchMedia('(any-pointer: fine)').matches || !navigator.maxTouchPoints)
+  // Switching to Finder or Explorer can blur the editor before the browser
+  // delivers the last selectionchange. Preserve that last visible caret.
+  const rememberCaret=()=>{
+    if(!editor || editor.isDestroyed || !editor.isEditable || !canDrop()) return
+    const {view,state}=editor
+    const selection=document.getSelection()
+    if(view.composing || !state.selection.empty || !selection?.isCollapsed ||
+      !selection.anchorNode || !view.dom.contains(selection.anchorNode)) return
+    const pos=view.posAtDOM(selection.anchorNode,selection.anchorOffset)
+    if(pos!==state.selection.from && state.doc.resolve(pos).parent.inlineContent)
+      view.dispatch(state.tr.setSelection(TextSelection.create(state.doc,pos)))
+  }
   const handle=(event:DragEvent)=>{
     const data=event.dataTransfer
     if(!data || !(data.types.includes('Files') || data.files.length)) return
     event.preventDefault()
     event.stopPropagation()
-    const allowed=editor?.isEditable && !editor.isDestroyed && !page.closest('[inert]') &&
-      (matchMedia('(any-pointer: fine)').matches || !navigator.maxTouchPoints)
+    const allowed=editor?.isEditable && !editor.isDestroyed && canDrop()
     if(event.type==='drop') {
       clear()
       if(allowed) void insertFiles(editor,actions,Array.from(data.files))
@@ -87,6 +100,7 @@ export function watchFileDrops(page:HTMLElement,editor:Editor|null,actions:FileA
   }
   const listeners=new AbortController()
   const options={capture:true,signal:listeners.signal}
+  editor?.view.dom.addEventListener('blur',rememberCaret,options)
   page.addEventListener('dragenter',handle,options)
   page.addEventListener('dragover',handle,options)
   page.addEventListener('drop',handle,options)
