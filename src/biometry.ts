@@ -55,19 +55,30 @@ async function web(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>) {
   return base64(new Uint8Array(data))
 }
 
-export async function biometric(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>):Promise<string> {
+// A delayed Android response (for example after cancellation) must never
+// consume the callback of a later operation or expose its key.
+const waiting=new Map<string,(result:string)=>void>()
+if(port) port.onmessage=e=>{
+  try {
+    const {token,result}=JSON.parse(e.data)
+    if(typeof result==='string') waiting.get(token)?.(result)
+  } catch { /* Ignore malformed replies. */ }
+}
+
+export async function biometric(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>,reason?:string):Promise<string> {
   if(!isTauri()) return web(action,salt,key)
-  const args={action,salt,data:key?base64(key):'',reason:t('Geschützten Inhalt in Dementia öffnen')}
+  const args={action,salt,data:key?base64(key):'',reason:reason??t('Geschützten Inhalt in Dementia öffnen')}
   if(port) return new Promise((resolve,reject)=>{
     const token=crypto.randomUUID()
-    const timer=setTimeout(()=>reject(Error('timeout')),90000)
-    port.onmessage=e=>{
-      const response=JSON.parse(e.data)
-      if(response.token!==token) return
+    const timer=setTimeout(()=>{waiting.delete(token);reject(Error('timeout'))},action==='status'?2000:90000)
+    waiting.set(token,result=>{
       clearTimeout(timer)
-      resolve(response.result)
-    }
-    port.postMessage(JSON.stringify({...args,token}))
+      waiting.delete(token)
+      resolve(result)
+    })
+    try {port.postMessage(JSON.stringify({...args,token,
+      fallback:reason===t('Sperrcode anzeigen') || action==='save' && !reason?t('Abbrechen'):t('Passwort verwenden')}))}
+    catch(e) {clearTimeout(timer);waiting.delete(token);reject(e)}
   })
   if(macApp || windowsApp) return invoke('biometric',args)
   return ''

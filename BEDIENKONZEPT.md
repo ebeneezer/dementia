@@ -70,10 +70,10 @@ Für die erste Auswahl sind folgende Varianten vorgeschlagen.
 Ordner können Unterordner enthalten. Ein Rechtsklick oder langes Drücken öffnet das Kontextmenü einer Notiz oder eines Ordners.
 
 - **Farbe** markiert die Notiz oder den Ordner in der Liste. Die Markierung ist unabhängig von Papierfarbe, Textfarbe und Textmarker im Editor.
-- **Sperren** schützt eine einzelne Notiz oder einen ganzen Ordner einschließlich seiner Unterordner und Anhänge. Zum Öffnen dient die verfügbare Systembiometrie oder ein Passwort.
-- **Jetzt sperren** schließt den geschützten Bereich sofort. Gesperrte Inhalte bleiben auch in Vorschauen, Suchtreffern und zuletzt geöffneten Notizen verborgen.
-
-Für verschachtelte Sperren empfiehlt sich eine zusätzliche Schutzregel. Eine separat gesperrte Notiz bleibt beim Entsperren ihres Ordners geschlossen.
+- **Sperren** schützt eine Notiz oder einen Ordner einschließlich aller Unterordner und Anhänge. Im Menü der Notiz steht **Notiz sperren** unter **Anheften**. Die Listenoptionen enthalten **Ordner sperren**.
+- **Entsperren** öffnet den Eintrag mit seinem Passwort. Bei der Eingabe lässt sich die Systemfreigabe für diese Sperre auf diesem Gerät aktivieren oder deaktivieren. Bei Abbruch bleibt die Passworteingabe verfügbar. Eine separat gesperrte Notiz bleibt beim Öffnen ihres Ordners geschlossen.
+- **Jetzt sperren** schließt alle geöffneten Sperren auf diesem Gerät. In [Build 4000](referenzen/Tranche-4-Pruefstand.md) geschieht das auch beim Ausblenden der Seite und nach fünf Minuten ohne Eingabe. Titel, Dateivorschauen, Suchtreffer und der zuletzt bearbeitete Inhalt bleiben verborgen.
+- **Sperre entfernen …** erfordert das Passwort. Die Änderung erreicht die übrigen Geräte beim nächsten Abgleich.
 
 ## Sicherung des gesamten Bestands
 

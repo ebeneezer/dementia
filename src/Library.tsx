@@ -4,7 +4,7 @@ import {LockKeyhole,LockKeyholeOpen,FileText,FileDown,Check, ChevronRight, Copy,
 import {titleOf, type Folder, type Note, type hierarchy} from './model'
 
 export type Item = Folder | Note
-export type Task = 'lock' | 'unlock' | 'close' | 'unprotect' | 'share' | 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
+export type Task = 'code' | 'lock' | 'unlock' | 'close' | 'unprotect' | 'share' | 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
 export type Context = {item: Item; x:number; y:number; editor?:boolean}
 export type Prompt = {item?:Item; task:Task}
 type Tree = ReturnType<typeof hierarchy>
@@ -82,9 +82,9 @@ export function DateGrouping({options,folderId,close,contextMenu=false}: {
   </>
 }
 
-export function ContextMenu({context, close, run, purge, inTrash, grouping, share, guarded, opened}: {
+export function ContextMenu({context, close, run, purge, inTrash, grouping, share, guarded, opened, deviceCode}: {
   context:Context; close:()=>void; run:(task:Task)=>void; purge:boolean; inTrash:boolean
-  share?:string;guarded:boolean;opened:boolean
+  share?:string;guarded:boolean;opened:boolean;deviceCode:boolean
   grouping:GroupOptions
 }) {
   const {item,x,y} = context
@@ -126,6 +126,7 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
       {!inTrash && item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
       {!inTrash && !opened && option('lock',context.editor?t('Notiz sperren'):t('Sperren'),<LockKeyhole/>)}
       {guarded && option('close',t('Jetzt sperren'),<LockKeyhole/>)}
+      {deviceCode && option('code',t('Sperrcode anzeigen'),<LockKeyholeOpen/>)}
       {opened && option('unprotect',t('Sperre entfernen …'),<LockKeyholeOpen/>)}
       {(!inTrash || guarded) && <hr/>}
       {inTrash ? <>

@@ -260,8 +260,9 @@ test('D-15 · Passkey nur mit PRF, Abbruch, erneutes Entsperren',async({page:p,b
   await expect(paper(p)).toContainText(title)
   await menu(p,row(p),'Jetzt sperren')
   await row(p).click()
-  await button(p,'Passkey').click()
-  await expect(p.getByRole('alert')).toContainText('abgebrochen')
+  // The first get() is automatic. A cancelled request shows only the fallback.
+  await expect(p.getByLabel('Passwort',{exact:true})).toBeVisible()
+  await expect(p.getByRole('alert')).toHaveCount(0)
   await hidden(p)
   await button(p,'Passkey').click()
   await expect(paper(p)).toContainText(title)

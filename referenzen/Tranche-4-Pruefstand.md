@@ -1,0 +1,68 @@
+# Tranche 4 · Schutz von Notizen und Ordnern
+
+31. Dezember 2026 · [Vorschau **4000 (0.4.0)**](https://github.com/ebeneezer/dementia/releases/tag/build-4000) · D-14 und D-15 in **Doing**
+
+Die [Web-App](https://dev.ts.mraus.de:4174/) und die vier [GitHub-Downloads](https://github.com/ebeneezer/dementia/releases/tag/build-4000) sind veröffentlicht. Alle vier Pakete stimmten byteweise mit den geprüften Dateien und den [SHA-256-Prüfsummen](https://github.com/ebeneezer/dementia/releases/download/build-4000/SHA256SUMS) überein. Auf Dev wurden die Startseite, alle 23 Webdateien und beide App-Downloads über HTTPS geprüft. Die Protokolle liegen lokal in `artifacts/Tranche-4-Build-4000/`.
+
+Beim Web-Update von 3010 auf 4000 blieb die Testnotiz auf Dev nach dem Offline-Neustart erhalten. Sie ließ sich anschließend offline sperren, war nach einem erneuten Start verborgen und ließ sich wieder öffnen. Auch nach dem Entfernen der Sperre und einem weiteren Neustart war der Text vollständig.
+
+**Ausschließlich mit einem getrennten Testbestand prüfen.** Vor der ersten Sperre alle beteiligten Clients aktualisieren. Build 4000 liest die bisherigen Einträge. Build 3010 kann Einträge der Version 4 weder öffnen noch zuverlässig abgleichen. Auch bei einer Rückkehr zur alten App gilt diese Grenze.
+
+## Bedienung und Schutzumfang
+
+- **Notiz sperren** bzw. **Ordner sperren** vergibt je Sperre ein Passwort ab zwölf Zeichen. Weder der Gerätecode noch die Wiederherstellung des Bestands ersetzt das Passwort. Es lässt sich nicht zurücksetzen.
+- Die Ordnersperre umfasst Unterordner, Notizen und Anhänge. Eine zusätzliche Notizsperre bleibt nach dem Öffnen des Ordners bestehen. Gesperrte Einträge erscheinen ohne Namen, Text und Dateivorschau. Die Suche und die Rückkehr zum letzten Editor zeigen keinen geschützten Inhalt.
+- **Jetzt sperren** schließt alle auf diesem Gerät geöffneten Sperren. Die App schließt sie außerdem nach fünf Minuten ohne Eingabe sowie bei `pagehide` oder einer vom System als verborgen gemeldeten Seite. Ob eine native WebView beim App-Wechsel rechtzeitig reagiert, gehört zur Geräteprüfung.
+- Das Öffnen gilt lokal. **Sperre entfernen …** erfordert das Passwort und wird abgeglichen. Der Abgleich überträgt den Ordner und seine Kinder einzeln. Auf einem getrennten Gerät wirken Änderungen erst bei Empfang.
+- Vor dem Sperren bestehende Freigaben beenden und fehlende Originale herunterladen. Geschützte Inhalte sind von der Zusammenarbeit ausgeschlossen. Vor einem Wechsel über die Ordnergrenze die betroffene Sperre entfernen. Einzelne Markdown- und PDF-Exporte aus einer geöffneten Notiz sind ungeschützt. Die verschlüsselte Bestandssicherung erhält die Sperren.
+
+## Automatische Prüfungen
+
+| Prüfgebiet | Ergebnis |
+|---|---|
+| Web | Produktionsbuild einschließlich TypeScript und WASM erfolgreich. Chromium 112 von 112 Tests im Gesamtlauf und ein ergänzender Test zur automatischen Sperre im Papierkorb bestanden. |
+| WebKit | 61 Tests mit dem entpackten Web-ZIP bestanden, darunter neun Sperrtests. Fünf Aufnahmetests und die Passkey-Simulation liefen nur in Chromium. Zusätzlich bestanden drei Tests zum Schließen des Tabs. |
+| Zeitablauf | Mit simulierter Uhr in beiden Browsern geprüft. Ein Klick nach vier Minuten verlängert die Sitzung. Nach weiteren fünf Minuten ohne Eingabe verschwindet auch die Vorschau im Papierkorb. Beim Wiederherstellen bleibt die Sperre erhalten. |
+| Zwei Browserprofile mit lokalem S3-Testdienst | Empfang schließt den offenen Editor. Keine Schlüsselübernahme. Offline entstandene Notiz, Konflikt nach Neustart und zwei gleichzeitig vergebene Passwörter geprüft. |
+| Anhänge und Sicherung | Verschachtelte Sperren, Dateivorschau, Rücksicherung im getrennten Profil und bytegleicher Bildinhalt nach Entsperren geprüft. |
+| Rust | 21 Tests bestanden. Zusätzlich Schreibfehler bei vollem Datenträger auf isoliertem tmpfs geprüft. Rust und WASM lesen die Dokumentversionen 1 bis 3 gegenseitig. Version 4 über den nativen Testspeicher geprüft. |
+| Freigaben und Dienste | 31 Diensttests und Freigabeabläufe mit drei Profilen bestanden. |
+| [Android](https://github.com/ebeneezer/dementia/actions/runs/52986246441) | Die ARM64-APK hat die gleiche Signatur wie 3010. Im Android-15-Emulator blieb die lokale Testnotiz beim Update und bei zwei Kaltstarts erhalten. Galerie, Kameraneustart und OCR mit vier Sprachen einschließlich Offline-Neustart bestanden. Der Robolectric-Test prüfte die Konstruktion der Activity. |
+| [macOS](https://github.com/ebeneezer/dementia/actions/runs/52986152563) | Auf Apple Silicon gebaut und ad hoc signiert. Beim ersten Start entstand der Schlüsselbundeintrag, beim zweiten Start blieb die verschlüsselte Ordnerdatei unverändert. 24 WebKit-Tests bestanden, drei übersprungen. Die App ist nicht notarisiert. |
+| [Windows](https://github.com/ebeneezer/dementia/actions/runs/52986192379) | x64-Installer mit WebView2 geprüft. Installation und Update über eine Testversion, Schlüsselverlust, Bedienung, Dateidialoge, Dateiablage am Cursor und Offline-OCR bestanden. Der unsignierte Installer entspricht der geprüften Windows-Vorschau. |
+| Systemfreigabe | Windows Hello und Touch ID an der IPC-Grenze simuliert. Echter Rust-Dateispeicher, Abbruch, Passwort, Neustart und erneutes Sperren geprüft. Die Abnahme mit echten Systemdialogen bleibt offen. |
+
+Die [Browserprüfungen](../tests/protection.spec.ts) und [nativen Simulationen](../tests/protection-native.mjs) lassen sich in einem getrennten Build-Verzeichnis wiederholen.
+
+```sh
+npm run build
+npx playwright test tests/protection.spec.ts tests/notes.spec.ts -g 'D-14|D-15|R-03|letzten Taste'
+cargo test --locked -p dementia-core
+cargo build --locked -p dementia-core --example device
+node tests/protection-native.mjs
+```
+
+### Letzte Zeile im Browser
+
+Für R-03 schreibt der [Webspeicher](../src/browser.ts) die bereits geräteverschlüsselte Notiz bis zum Abschluss der IndexedDB-Transaktion zusätzlich in den lokalen Browserspeicher. Beim Neustart übernimmt er sie nur bei passendem Vorgänger und vorhandenem Zielordner. Der sofortige Tab-Schluss, ein erzwungener Transaktionsabbruch ohne Rückmeldung und der reguläre Abschluss bestanden in Chromium je zwölfmal und in WebKit je einmal. Bei blockiertem oder vollem Zusatzspeicher bleibt nur die IndexedDB-Transaktion. Ein kompletter Rechnerausfall war kein Teil der Prüfung.
+
+## Schlüssel und Grenzen
+
+Die [zusätzliche Verschlüsselung](../ARCHITEKTUR.md#notiz--und-ordnersperren-ab-tranche-4) nutzt für jede Sperre einen eigenen Salt. Die Zahl der PBKDF2-HMAC-SHA256-Durchläufe orientiert sich an [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html). Beim Öffnen mit Passwort kann der Benutzer die Systemfreigabe je Sperre auf diesem Gerät ein- oder ausschalten.
+
+| System | Verfahren und offene Prüfung |
+|---|---|
+| Web | [WebAuthn mit PRF](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API/WebAuthn_extensions), Plattformauthentifikator und erforderliche Benutzerprüfung. Ohne gemeldete Unterstützung bleibt die Passworteingabe. |
+| Android ab 11 | [BiometricPrompt](https://developer.android.com/identity/sign-in/biometric-auth) mit starker Biometrie und Android Keystore. Authentifizierung pro Verwendung auf einem Gerät mit eingerichteter Biometrie prüfen. |
+| macOS | Touch ID und Schlüsselbund mit [biometryCurrentSet](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags/biometrycurrentset). Zugriff mit der Ad-hoc-Signatur und erforderliche Schlüsselbundrechte sind offen. |
+| Windows | [Windows Hello am App-Fenster](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync). Die App prüft die Zustimmung vor der Freigabe. Der lokale Schlüssel liegt als generischer Eintrag in der Windows-Anmeldeinformationsverwaltung. Andere Prozesse desselben Benutzers können darauf zugreifen. Wer diese Grenze ausschließen will, lässt Windows Hello für die Sperre deaktiviert. |
+
+Ältere Kopien, Backups, bereits übergebene Dateien und bisherige Offline-Stände bleiben erhalten. Trifft eine Sperre auf ungesendete Änderungen, bleibt die alte Fassung im geräteverschlüsselten Konfliktprotokoll bis zur Entscheidung erhalten. Der Dialog zeigt sie erst nach Freigabe. Für geschützte Konflikte ist eine der beiden Fassungen zu wählen. Eine unabhängige Sicherheitsprüfung steht aus.
+
+## Abnahme auf den Geräten
+
+1. Eine Notiz mit eindeutigem Suchwort und Bild in einem Unterordner anlegen. Notiz und darüberliegenden Ordner mit verschiedenen Passwörtern sperren. Auf dem zweiten Gerät den Empfang bei offenem Editor beobachten.
+2. Beide Geräte offline neu starten. Suche, Vorschau, Papierkorb und letzte Auswahl prüfen. Erst den Ordner öffnen, dann die Notiz. Bild und Text bearbeiten, erneut sperren und abgleichen.
+3. Systemfreigabe auf einem Gerät einschalten, abbrechen, mit Passwort öffnen und erneut sperren. Systemfreigabe nach Neustart verwenden und wieder ausschalten. Am zweiten Gerät und ohne eingerichtete Systemanmeldung bleibt das Passwort erforderlich.
+4. App wechseln, zum Sperrbildschirm gehen und zurückkehren. Vorschau im App-Umschalter, erneute Freigabe, Ablauf nach fünf Minuten und **Jetzt sperren** mit geöffneter Bildvorschau prüfen.
+5. Auf einem Android-Telefon eine bestehende Installation aktualisieren und die Testnotiz nach zwei Neustarts prüfen. Unter Windows und macOS den Schlüsselzugriff mit aktivierter und deaktivierter Systemfreigabe prüfen.

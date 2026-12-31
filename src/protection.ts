@@ -161,4 +161,4 @@ export class Locks {
   }
 }
 
-export type LockRequest={item:Item;mode:'set'|'open'|'remove'|'compare';salt:string}
+export type LockRequest={item:Item;mode:'set'|'open'|'remove'|'compare'|'code';salt:string}

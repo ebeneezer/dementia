@@ -48,6 +48,16 @@ Die [Vorschau](referenzen/Tranche-3-Pruefstand.md) nutzt getrennte Labor- und Vo
 
 Ab Build 2001 bindet die [Speichervergabe](server/README.md) neue Profile automatisch an private Buckets. Der Dienst signiert zulässige Einzelanfragen. Der Client überträgt die verschlüsselten Datensätze direkt zu RGW. Bei Ausfall des Signierdienstes kann er lokal weiterarbeiten. Die [externe API](BEDIENKONZEPT.md#protokoll) und Push-Benachrichtigungen bleiben offen. Bei der Kopplung und für geänderte Datensätze laufen bis zu vier Abrufe gleichzeitig. Die Abfrage der vollständigen Objektliste ist für kleine Testbestände ausgelegt.
 
+### Notiz- und Ordnersperren ab Tranche 4
+
+Der [Client](src/protection.ts) erzeugt für jede Sperre einen zufälligen Salt und leitet mit PBKDF2-HMAC-SHA256 und 600.000 Durchläufen einen 256-Bit-Schlüssel ab. Der bestehende Rust-Kern verschlüsselt den vollständigen Eintrag mit AES-GCM und bindet ihn an seine UUID. Die äußere Geräte- und Bestandsverschlüsselung bleibt erhalten. Nur geschützte Einträge verwenden Version 4. Eine Ordnersperre umschließt die bestehenden Sperren ihrer Kinder.
+
+Innerhalb der äußeren Verschlüsselung bleiben Kennungen, Zuordnung, Änderungszeit, Papierkorbstatus und die Transportdaten der Anhänge lesbar. Dateiname, Dateischlüssel und Inhalt liegen unter der zusätzlichen Sperre. Der [Medientransport](src/media.ts) prüft verschlüsselte Dateiteile über SHA-256. So können auch geschlossene Einträge abgeglichen und gesichert werden.
+
+Lokal ändert der Client den gesamten betroffenen Teilbaum in einer IndexedDB-Transaktion oder über das Wiederanlaufprotokoll des nativen Speichers. Der Abgleich überträgt die Einträge einzeln. Trifft eine Sperre auf eine ungesendete Änderung, hält die [Replik](src/replica.ts) die lokale Fassung im geräteverschlüsselten Konfliktprotokoll. Die Oberfläche verlangt vor dem Vergleich die Freigabe. Frühere Kopien lassen sich nicht nachträglich schützen.
+
+Die [Systemfreigabe](src/biometry.ts) ist freiwillig und gilt je Gerät und Sperre. Der [Prüfstand](referenzen/Tranche-4-Pruefstand.md) beschreibt Schlüsselspeicher, Grenzen und ausstehende Plattformprüfungen.
+
 ### Anhänge ab Tranche 3
 
 [Dokumentversion 3](crates/core/src/document.rs) ergänzt den Absatz um eine atomare Dateireferenz. Sie enthält eine zufällige UUID, den Dateischlüssel, Dateiname, MIME-Typ, Größe und Anzeigeoption. Die Versionen 1 und 2 bleiben lesbar. Ein neuer Anhang wird erst nach dem lokalen Speichern aller Teile eingefügt. Miniaturen entstehen auf dem Gerät.

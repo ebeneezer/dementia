@@ -22,6 +22,8 @@ Dementia is a free, offline-first notes app for **macOS, Windows, Android and th
 
 ## Working with notes
 
+**[Preview build 4000](https://github.com/ebeneezer/dementia/releases/tag/build-4000)** adds [note and folder locks](referenzen/Tranche-4-Pruefstand.md). Use a separate test library and update every linked device first. Build 3010 cannot read locked entries. Each lock has a password of at least 12 characters. There is no password reset. Unlocking a folder leaves independently locked notes closed.
+
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
 - **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Audio clips show a play symbol and supported videos show a still frame in both the note and the note list.
 - **Add a photo from your phone.** Open the same note on a linked phone, place the cursor and tap the paperclip. Choose **Take Photo** or **Choose Photo or Video**. The attachment appears on your other devices after sync. You can also insert a photo into a table cell.

@@ -8,11 +8,20 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
+internal fun excludeNoteAutofill(webView: WebView) {
+  // The local WebView hosts notes, not a website login. Keep its virtual
+  // form fields and internal origin out of Android's autofill service.
+  if (android.os.Build.VERSION.SDK_INT >= 26) {
+    webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+  }
+}
+
 class MainActivity : TauriActivity() {
   private lateinit var shared: SharedFiles
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
+    excludeNoteAutofill(webView)
     shared.bind(webView)
     if (android.os.Build.VERSION.SDK_INT >= 30) Biometry(this).bind(webView)
   }

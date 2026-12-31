@@ -160,11 +160,17 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 - In der Freigabeverwaltung eine offene Einladung widerrufen, das Recht einer einzelnen Person ändern, **Zugriff entziehen** oder mit **Nicht mehr teilen** die Freigabe für alle beenden. Bei geerbtem Zugriff den zuständigen Ordner anzeigen.
 - Zur Abnahme mit drei getrennten Beständen prüfen, dass nach einem Entzug weder neue Lese- noch Schreibzugriffe über das entzogene Recht möglich sind. Eine Person beim Widerruf offline lassen und später erneut verbinden. Original, parallele Änderungen, verbleibende Freigaben, Unterordner, Vorschauen, Suche und Anhänge auf allen drei Plattformen prüfen.
 
+## Tranche 4 – Schutz von Notizen und Ordnern
+
+**[Build 4000 (0.4.0)](https://github.com/ebeneezer/dementia/releases/tag/build-4000)** · [Prüfstand und Geräteabnahme](referenzen/Tranche-4-Pruefstand.md). D-14 und D-15 stehen unter **Doing**. Die Vorschau ist für Web, macOS, Windows und Android veröffentlicht. Build 3010 kann geschützte Einträge nicht lesen. Vor dem Test alle beteiligten Clients auf das neue Format aktualisieren und einen getrennten Testbestand verwenden.
+
+- **D-14** · Notiz mit Anhang zusätzlich zu ihrem Ordner sperren. Nach Abgleich und Neustart Suche, Vorschauen, Papierkorb, Konflikte und Sicherung prüfen. Nach dem Öffnen des Ordners muss die Notiz geschlossen bleiben.
+- **D-15** · Systemfreigabe pro Gerät aktivieren und deaktivieren. Windows Hello, Touch ID, Android-Biometrie und Passkey im Web jeweils mit Abbruch, Passwortausweichweg, erneutem Sperren und Gerätewechsel prüfen.
+
 ## Vorgeschlagene Reihenfolge nach Meilenstein 1
 
 | Tranche | Ziel und Abnahme | Karten |
 |---|---|---|
-| 4 | **Vertrauliche Inhalte schützen.** Notiz und Ordner getrennt sperren. Beim Gerätewechsel, in der Suche und in Vorschauen bleibt der geschützte Inhalt verborgen. | D-14 bis D-15 |
 | 5 | **OneNote schrittweise verlassen.** Einen ausgewählten Abschnitt als Kopie übernehmen, am zweiten Gerät bearbeiten und den Import wiederholen. Fehlende Inhalte müssen erkennbar sein. Es dürfen keine Dubletten entstehen. | D-16 bis D-17 |
 | Abschluss | **[Restliche Klärungen](#restliche-klärungen).** Kostenlose Cloud-Nutzung, Veröffentlichung in den App-Stores und eine mögliche Windows-Version klären. | D-18, D-41 bis D-43 |
 
