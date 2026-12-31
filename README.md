@@ -22,7 +22,7 @@ Dementia is a free, offline-first notes app for **macOS, Windows, Android and th
 
 ## Working with notes
 
-**[Preview build 4000](https://github.com/ebeneezer/dementia/releases/tag/build-4000)** adds [note and folder locks](referenzen/Tranche-4-Pruefstand.md). Use a separate test library and update every linked device first. Build 3010 cannot read locked entries. Each lock has a password of at least 12 characters. There is no password reset. Unlocking a folder leaves independently locked notes closed.
+**[Preview build 4001](https://github.com/ebeneezer/dementia/releases/tag/build-4001)** opens system verification automatically for [note and folder locks](referenzen/Sperren-4001.md) on supported devices. Keep the generated lock code separate from the device. It covers all locks created with biometrics on that device. You can also choose an independent password of at least 12 characters. New locks in the browser require a password. Neither passwords nor lock codes can be reset. Unlocking a folder leaves independently locked notes closed. Use a separate test library and update every linked device first. Build 3010 cannot read locked entries.
 
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
 - **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Audio clips show a play symbol and supported videos show a still frame in both the note and the note list.

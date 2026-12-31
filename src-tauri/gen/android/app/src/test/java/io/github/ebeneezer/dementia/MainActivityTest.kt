@@ -23,6 +23,17 @@ class MainActivityTest {
     }
 
     @Test
+    fun lockSecretIsNotAnAutofillOrCredentialTarget() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        val field = LockField(activity)
+        assertEquals(View.AUTOFILL_TYPE_NONE, field.autofillType)
+        assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, field.importantForAutofill)
+        assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, field.importantForContentCapture)
+        assertEquals(false, field.isCredential)
+        assertEquals(false, field.isSaveEnabled)
+    }
+
+    @Test
     fun constructsBeforeAndroidAttachesTheContext() {
         // Stop before onCreate, where Tauri starts the native ARM library.
         // An eager read of cacheDir in the constructor crashed build 3003.

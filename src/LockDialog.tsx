@@ -6,6 +6,10 @@ import {biometric,method} from './biometry'
 import {deviceFor} from './deviceLock'
 import {derivePassword,type LockRequest} from './protection'
 
+type NativeResult={token:string;op:'cancel'|'submit';value:string;repeat?:string;enabled:boolean}
+type NativeEntry={postMessage:(s:string)=>void;onmessage:((event:MessageEvent<string>)=>void)|null}
+const nativeEntry=isTauri()?(window as Window & {DementiaLockEntry?:NativeEntry}).DementiaLockEntry:undefined
+
 export function LockDialog({request,close,submit}:{
   request:LockRequest;close:()=>void;submit:(key:Uint8Array<ArrayBuffer>,device?:'save'|'delete')=>Promise<void>
 }) {
@@ -27,6 +31,18 @@ export function LockDialog({request,close,submit}:{
   const heading=mode==='code'?t('Sperrcode anzeigen'):mode==='compare'?t('Entfernte Fassung entsperren'):mode==='remove'?t('Sperre entfernen'):mode==='open'?t('Entsperren'):
     item.kind==='document'?t('Notiz sperren'):t('Ordner sperren')
 
+  const action=create?t('Sperren'):mode==='compare'?t('Entsperren'):heading
+  const hint=create?t('Passwort'):t('Passwort oder Code')
+  const note=create?t('Mindestens 12 Zeichen. Kein Zurücksetzen möglich.'):
+    mode==='remove'?t('Die Sperre wird auf allen Geräten entfernt.'):''
+  const methodLabel=german?method+' auf diesem Gerät':'Use '+method+' on this device'
+  const entryToken=useRef('')
+  function report(message:string) {
+    if(entryToken.current && nativeEntry) {
+      nativeEntry.postMessage(JSON.stringify({op:'error',token:entryToken.current,problem:message}))
+    } else setProblem(message)
+  }
+
   function discardSlot() {
     if(pendingSlot.current) {
       pendingSlot.current=false
@@ -40,7 +56,7 @@ export function LockDialog({request,close,submit}:{
   }
   function failed(e:unknown) {
     const reason=String(e)
-    setProblem(reason.includes('wrong-password') ? t('Falsches Passwort oder beschädigter Inhalt.') :
+    report(reason.includes('wrong-password') ? t('Falsches Passwort oder beschädigter Inhalt.') :
       reason.includes('shared') ? t('Beenden Sie zuerst alle Freigaben für diesen Inhalt.') :
       reason.includes('profile-in-use') ? t('Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.') :
       t('Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.'))
@@ -93,20 +109,45 @@ export function LockDialog({request,close,submit}:{
     void start()
     return discardSlot
   },[])
+  // Keep the entire password prompt out of the Android WebView. A password
+  // field can trigger the browser's own credentials sheet before any typing.
+  const currentAttempt=useRef(attempt)
+  currentAttempt.current=attempt
   useLayoutEffect(()=>{
-    if(view==='password') input.current?.focus({preventScroll:true})
+    if(view!=='password') return
+    if(!nativeEntry) {input.current?.focus({preventScroll:true});return}
+    const token=crypto.randomUUID()
+    entryToken.current=token
+    let pending=false
+    nativeEntry.onmessage=event=>{
+      const result:NativeResult=JSON.parse(event.data)
+      if(result.token!==token || !ref.current || pending) return
+      if(result.op==='cancel') {close();return}
+      if(result.op==='submit' && typeof result.value==='string') {
+        pending=true
+        void currentAttempt.current(result).finally(()=>{pending=false})
+      }
+    }
+    nativeEntry.postMessage(JSON.stringify({op:'open',token,create,action,hint,note,
+      cancel:t('Abbrechen'),repeat:t('Passwort wiederholen'),
+      method:mode==='open' && status?methodLabel:'',enabled}))
+    return ()=>{
+      nativeEntry.onmessage=null
+      entryToken.current=''
+      nativeEntry.postMessage(JSON.stringify({op:'close',token}))
+    }
   },[view])
 
-  async function attempt() {
+  async function attempt(native?:NativeResult) {
     if(busy || view==='system') return
     // Read the two fields directly, including pasted and IME-composed input.
     // These are local encryption secrets, never website login credentials.
-    const value=code||input.current?.value||''
+    const value=code||(native?.value??input.current?.value??'')
     if(!value || create && (value.length<12 || !value.trim())) {
-      setProblem(create?t('Mindestens 12 Zeichen'):t('Passwort oder Code eingeben'));return
+      report(create?t('Mindestens 12 Zeichen'):t('Passwort oder Code eingeben'));return
     }
-    if(create && !code && value!==repeat.current?.value) {
-      setProblem(t('Die Passwörter stimmen nicht überein.'));return
+    if(create && !code && value!==(native?.repeat??repeat.current?.value)) {
+      report(t('Die Passwörter stimmen nicht überein.'));return
     }
     setBusy(true)
     setProblem('')
@@ -118,8 +159,9 @@ export function LockDialog({request,close,submit}:{
         device.remember(true)
         pendingSlot.current=false
       }
+      const useDevice=native?.enabled??enabled
       const preference=mode!=='open'?undefined:
-        enabled && status==='available'?'save':!enabled && status==='saved'?'delete':undefined
+        useDevice && status==='available'?'save':!useDevice && status==='saved'?'delete':undefined
       try {await submit(bytes,preference)}
       catch(e) {
         // Preserve the exact bytes of all existing user passwords. Only
@@ -137,10 +179,10 @@ export function LockDialog({request,close,submit}:{
       input.current?.select()
     } finally {bytes?.fill(0);setBusy(false)}
   }
-  const action=create?t('Sperren'):mode==='compare'?t('Entsperren'):heading
+  const showNative=view==='password' && nativeEntry
   const attrs={type:visible?'text':'password',autoComplete:'off',spellCheck:false,autoCorrect:'off',
     autoCapitalize:'none',disabled:busy,'data-1p-ignore':'true','data-lpignore':'true'}
-  return <dialog className="lockDialog" data-view={view} ref={ref} aria-label={heading}
+  return <dialog className="lockDialog" data-view={showNative?'system':view} ref={ref} aria-label={heading}
     onCancel={e=>{e.preventDefault();if(!busy) close()}}
     onKeyDown={e=>{
       if(e.key!=='Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return
@@ -148,7 +190,7 @@ export function LockDialog({request,close,submit}:{
       if(e.target===input.current && repeat.current) repeat.current.focus()
       else void attempt()
     }}>
-    {view!=='system' && <>
+    {view!=='system' && !showNative && <>
       {mode!=='open' && <header>
         <button type="button" disabled={busy} aria-label={t('Abbrechen')} onClick={close}><X/></button>
         <h2>{code?t('Code sichern'):heading}</h2>
@@ -170,7 +212,7 @@ export function LockDialog({request,close,submit}:{
           {mode==='open' && <button className="lockCancel" aria-label={t('Abbrechen')} disabled={busy} onClick={close}><X/></button>}
           <section className="lockFields">
           <label>
-            <input ref={input} {...attrs} aria-label={t('Passwort')} placeholder={create?t('Passwort'):t('Passwort oder Code')} enterKeyHint={create?'next':'done'}/>
+            <input ref={input} {...attrs} aria-label={t('Passwort')} placeholder={hint} enterKeyHint={create?'next':'done'}/>
             <button type="button" aria-label={visible?t('Passwort ausblenden'):t('Passwort anzeigen')}
               onMouseDown={e=>e.preventDefault()} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff/>:<Eye/>}</button>
           </label>
@@ -182,7 +224,7 @@ export function LockDialog({request,close,submit}:{
         {mode==='open' && status && <section className="enroll">
           {status==='saved' && <button className="retrySystem" type="button" aria-label={method}
             disabled={busy} onClick={e=>{e.preventDefault();void system()}}><Fingerprint/></button>}
-          <label><span>{german?method+' auf diesem Gerät':'Use '+method+' on this device'}</span>
+          <label><span>{methodLabel}</span>
           <input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/>
           </label>
         </section>}
