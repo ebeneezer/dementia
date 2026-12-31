@@ -309,7 +309,12 @@ test('D-14 · schmales Fenster, Notizoptionen und automatisches Sperren',async({
   await enter(p,pass,'Sperren')
   await expect(p.locator('dialog')).toHaveCount(0)
   await hidden(p)
-  await button(p,'Entsperren').click()
+  await expect(button(p,'Entsperren')).toHaveCount(0)
+  await expect(row(p)).toBeVisible()
+  await row(p).click()
+  await button(p,'Abbrechen').click()
+  await expect(row(p)).toBeVisible()
+  await row(p).click()
   await enter(p)
   await expect(paper(p)).toContainText(title)
   await p.evaluate(()=>{
