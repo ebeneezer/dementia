@@ -62,3 +62,51 @@ fn read(target: &[u16]) -> Result<Option<Vault>> {
         result
     }
 }
+
+#[tauri::command]
+pub fn languages() -> Result<Vec<String>> {
+    use windows_sys::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+    let (mut count, mut length) = (0, 0);
+    // SAFETY: query the required UTF-16 capacity first. The second call
+    // receives that capacity and fails if preferences grew in between.
+    unsafe {
+        if GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            std::ptr::null_mut(),
+            &mut length,
+        ) == 0
+            || length == 0
+        {
+            return Err("locale");
+        }
+        let mut buffer = vec![0u16; length as usize];
+        if GetUserPreferredUILanguages(
+            MUI_LANGUAGE_NAME,
+            &mut count,
+            buffer.as_mut_ptr(),
+            &mut length,
+        ) == 0
+        {
+            return Err("locale");
+        }
+        Ok(buffer
+            .split(|unit| *unit == 0)
+            .take_while(|tag| !tag.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect())
+    }
+}
+
+#[tauri::command]
+pub fn regional_locale() -> Result<String> {
+    use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
+    // LOCALE_NAME_MAX_LENGTH
+    let mut buffer = [0u16; 85];
+    // SAFETY: the length is in UTF-16 units including the terminating NUL.
+    let len = unsafe { GetUserDefaultLocaleName(buffer.as_mut_ptr(), buffer.len() as i32) };
+    if len <= 1 {
+        return Err("locale");
+    }
+    Ok(String::from_utf16_lossy(&buffer[..len as usize - 1]))
+}

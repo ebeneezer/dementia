@@ -7,8 +7,7 @@ import assert from 'node:assert/strict'
 const [exe,phase]=process.argv.slice(2)
 assert(process.platform==='win32' && process.env.RUNNER_ENVIRONMENT==='github-hosted' && process.env.DEMENTIA_LOCAL_ONLY==='1')
 const port=9222
-const app=spawn(exe,[],{env:{...process.env,
-  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:`--remote-debugging-port=${port} --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE *.localhost" --disable-background-networking`}})
+const app=spawn(exe,[])
 const stopped=once(app,'exit')
 let browser
 try {
@@ -27,7 +26,19 @@ try {
   assert(await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke('local_only')))
   const title='Einkauf Samstag'
   const edit=page.locator('.ProseMirror')
-  if(phase==='missing'){
+  console.log('Windows locales',await page.evaluate(async()=>[
+    await window.__TAURI_INTERNALS__.invoke('languages'),
+    await window.__TAURI_INTERNALS__.invoke('regional_locale'),document.documentElement.lang]))
+  if(['shoppingList','addApples','findApples','project'].includes(phase)){
+    const desktop=await import('./desktop.ts')
+    await expect(page.locator('html')).toHaveAttribute('lang',/^de/)
+    if(phase==='shoppingList'){
+      await desktop.action(page,'Neuer Ordner').click()
+      await desktop.nameItem(page,'Dementia UX')
+    }
+    await desktop[phase](page)
+    await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  } else if(phase==='missing'){
     await expect(page.locator('.startup[role=alert]')).toBeVisible()
     await expect(edit).toHaveCount(0)
   } else {

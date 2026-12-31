@@ -1,5 +1,5 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
-import {android} from './platform'
+import {android,macApp,windowsApp} from './platform'
 
 async function preferences():Promise<readonly string[]> {
   if(isTauri()) {
@@ -12,7 +12,7 @@ async function preferences():Promise<readonly string[]> {
           channel.postMessage(JSON.stringify({op:'locale'}))
         })
       }
-      if(/Macintosh/.test(navigator.userAgent)) return await invoke<string[]>('languages')
+      if(macApp || windowsApp) return await invoke<string[]>('languages')
     } catch { /* Fall back to the WebView's language list. */ }
   }
   return navigator.languages?.length ? navigator.languages : [navigator.language]
@@ -25,9 +25,14 @@ function supported(preferred:readonly string[]) {
   }
   return 'en'
 }
-export const locale=supported(await preferences())
-export const german=/^de(-|$)/i.test(locale)
-document.documentElement.lang=locale
+const language=supported(await preferences())
+export const german=/^de(-|$)/i.test(language)
+document.documentElement.lang=language
+
+// Windows lets a user select regional formats independently of the UI language.
+export const locale=windowsApp
+  ? await invoke<string>('regional_locale').then(tag=>Intl.getCanonicalLocales(tag)[0] || language).catch(()=>language)
+  : language
 
 // Only explicit interface literals enter this dictionary. User-created names
 // and document contents pass through unchanged, even if they match a label.

@@ -1,6 +1,6 @@
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
-import {android} from './platform'
+import {android,windowsApp} from './platform'
 import {macCamera} from './macCamera'
 import {t,locale} from './language'
 import {Backup} from './Backup'
@@ -469,9 +469,14 @@ export default function App({ store }: { store: Store }) {
     setContext(undefined)
     if((task==='markdown' || task==='pdf') && item?.kind==='document') {
       const note=latest.current?.id===item.id ? latest.current : item
+      const source=editor.current
       void (task==='markdown'?markdown:pdf)(store,note)
         .then(data=>saveFile(data,titleOf(note).slice(0,170)+(task==='pdf'?'.pdf':'.md')))
         .catch(()=>setFileError(t('Export fehlgeschlagen. Bitte die lokalen Originale und den Speicherplatz prüfen.')))
+        .finally(()=>{
+          if(windowsApp && source && source===editor.current && !source.isDestroyed &&
+             note.id===latest.current?.id && document.activeElement===document.body) source.view.focus()
+        })
       return
     }
     if (!mobile && task === 'create' && item) {
@@ -777,7 +782,7 @@ export default function App({ store }: { store: Store }) {
       if(history.state?.capture) history.back()
       const {editor:ed,pos}=capture
       if(!result) {
-        if(macCamera) requestAnimationFrame(()=>{if(ed===editor.current && !ed.isDestroyed) ed.view.focus()})
+        if(macCamera || windowsApp) requestAnimationFrame(()=>{if(ed===editor.current && !ed.isDestroyed) ed.view.focus()})
         return
       }
       if(ed!==editor.current || ed.isDestroyed || !ed.isEditable) {

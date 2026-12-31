@@ -25,19 +25,37 @@ function Get-DementiaManifest {
     }) -join "`n"
 }
 
-Install-Dementia (Get-Item target/release/bundle/nsis/*_0.0.1_*-setup.exe)
-node tests/windows.mjs $exe write
-if (!(Test-DementiaKey) -or @(Get-ChildItem "$records\*.note").Count -lt 2) { throw 'Key or note missing' }
-$before = Get-DementiaManifest
-node tests/windows.mjs $exe read
-if ((Get-DementiaManifest) -ne $before) { throw 'Restart changed records' }
+# A hosted runner runs elevated, so WebView2 ignores environment flags.
+# Scope automation to this executable and remove it even on a failed assertion.
+$policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+if (!(Test-Path $policy)) { New-Item $policy -Force | Out-Null }
+New-ItemProperty $policy -Name 'dementia.exe' -PropertyType String -Value '--remote-debugging-port=9222 --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE *.localhost" --disable-background-networking' | Out-Null
+try {
+    Install-Dementia (Get-Item baseline/*_0.0.1_*-setup.exe)
+    node tests/windows.mjs $exe write
+    if (!(Test-DementiaKey) -or @(Get-ChildItem "$records\*.note").Count -lt 2) { throw 'Key or note missing' }
+    $before = Get-DementiaManifest
+    node tests/windows.mjs $exe read
+    if ((Get-DementiaManifest) -ne $before) { throw 'Restart changed records' }
 
-Install-Dementia (Get-Item artifacts/*-setup.exe)
-node tests/windows.mjs $exe update
-if ((Get-DementiaManifest) -ne $before) { throw 'Update changed records' }
+    Install-Dementia (Get-Item artifacts/*-setup.exe)
+    node tests/windows.mjs $exe update
+    if ((Get-DementiaManifest) -ne $before) { throw 'Update changed records' }
 
-cmdkey.exe "/delete:$key"
-if (Test-DementiaKey) { throw 'Test credential still present' }
-node tests/windows.mjs $exe missing
-if ((Test-DementiaKey) -or (Get-DementiaManifest) -ne $before) { throw 'Reinitialized existing profile' }
-Write-Host 'Offline restart, NSIS upgrade, missing key and record hashes OK'
+    cmdkey.exe "/delete:$key"
+    if (Test-DementiaKey) { throw 'Test credential still present' }
+    node tests/windows.mjs $exe missing
+    if ((Test-DementiaKey) -or (Get-DementiaManifest) -ne $before) { throw 'Reinitialized existing profile' }
+    Write-Host 'Offline restart, NSIS upgrade, missing key and record hashes OK'
+
+    Move-Item $records "$env:RUNNER_TEMP\missing-key-library"
+    Set-WinUserLanguageList 'de-DE' -Force
+    Set-Culture 'de-AT'
+    node tests/windows.mjs $exe shoppingList
+    node tests/windows.mjs $exe addApples
+    node tests/windows.mjs $exe findApples
+    Move-Item $records "$env:RUNNER_TEMP\shopping-library"
+    node tests/windows.mjs $exe project
+} finally {
+    Remove-ItemProperty $policy -Name 'dementia.exe'
+}

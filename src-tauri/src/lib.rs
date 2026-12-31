@@ -137,13 +137,16 @@ fn languages() -> Vec<String> {
         .collect()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 #[tauri::command(async)]
-fn save_export(name: String, data: String) -> Result<()> {
+fn save_export(_window: tauri::Window, name: String, data: String) -> Result<()> {
     if name.contains(['/', '\\', '\0']) {
         return Err("invalid-name");
     }
-    if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
+    let dialog = rfd::FileDialog::new().set_file_name(name);
+    #[cfg(windows)]
+    let dialog = dialog.set_parent(&_window);
+    if let Some(path) = dialog.save_file() {
         use std::io::Write;
         let bytes = STANDARD.decode(data).map_err(|_| "invalid-export")?;
         let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("storage")?)
@@ -191,8 +194,12 @@ pub fn run() {
             read_part,
             write_part,
             restore_collection,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(windows, target_os = "macos"))]
             save_export,
+            #[cfg(windows)]
+            windows::languages,
+            #[cfg(windows)]
+            windows::regional_locale,
             #[cfg(target_os = "macos")]
             languages,
             #[cfg(target_os = "macos")]

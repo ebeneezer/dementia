@@ -10,7 +10,7 @@ import type {Attachment} from './model'
 import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
 import {drawPreview,previewType} from './preview'
 import {saveFile,shareFile} from './files'
-import {android,macApp} from './platform'
+import {android,macApp,windowsApp} from './platform'
 import {pickMedia} from './AndroidShare'
 import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
@@ -201,6 +201,22 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
   },[menu])
+  function refocus(ed:Editor|null) {
+    if(windowsApp && ed) requestAnimationFrame(()=>{
+      if(ed===editor() && !ed.isDestroyed) ed.view.focus()
+    })
+  }
+  useEffect(()=>{
+    const picker=input.current
+    if(!windowsApp || !picker) return
+    const cancel=()=>refocus(target.current)
+    picker.addEventListener('cancel',cancel)
+    return ()=>picker.removeEventListener('cancel',cancel)
+  },[editor])
+  function cancelRecording() {
+    setRecorder(undefined)
+    refocus(editor())
+  }
   async function choose(accept:string) {
     setMenu(false)
     target.current=editor()
@@ -242,7 +258,7 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
       }
       mic.start()
       setRecorder(mic)
-    } catch {stream?.getTracks().forEach(t=>t.stop());actions.error(t('Aufnahme nicht möglich. Bitte Mikrofonzugriff prüfen.'))}
+    } catch {stream?.getTracks().forEach(t=>t.stop());refocus(ed);actions.error(t('Aufnahme nicht möglich. Bitte Mikrofonzugriff prüfen.'))}
   }
   return <div className="attachTool">
     <input ref={input} hidden type="file" multiple onChange={async event=>{
@@ -257,11 +273,11 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
       }
     }}/>
     {recorder ? <dialog ref={recording} className="fileDialog" aria-label={t('Audio aufnehmen')}
-      onCancel={()=>setRecorder(undefined)}>
+      onCancel={cancelRecording}>
       <h2><Mic/> {t('Audio aufnehmen')}</h2>
       <div className="viewerActions">
         <button onClick={()=>{if(recorder.state!=='inactive') recorder.stop()}}><Square/>{t('Aufnahme beenden')}</button>
-        <button onClick={()=>setRecorder(undefined)}><X/>{t('Abbrechen')}</button>
+        <button onClick={cancelRecording}><X/>{t('Abbrechen')}</button>
       </div>
     </dialog> :
       <button className="action" disabled={disabled} aria-label={t('Anhängen')} title={t('Anhängen')} aria-expanded={menu}

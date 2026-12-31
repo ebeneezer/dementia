@@ -1,7 +1,7 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
 import {base64} from './binary'
 import {safeName} from './media'
-import {android} from './platform'
+import {android,windowsApp} from './platform'
 
 let saving=false
 async function sendToAndroid(blob:Blob,name:string,op:'share'|'save') {
@@ -35,8 +35,14 @@ export async function shareFile(file:File) {
   await navigator.share({files:[file]})
 }
 
+// Sanitize only the suggested Windows filename. Preserve titles and originals.
+function windowsName(name:string) {
+  const clean=name.replace(/[<>:"|?*]/g,'_').replace(/[. ]+$/,'') || 'Dementia'
+  return /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]) *(?:[.]|$)/i.test(clean)?'_'+clean:clean
+}
+
 export async function saveFile(blob:Blob,filename:string) {
-  const name=safeName(filename)
+  const name=windowsApp?windowsName(safeName(filename)):safeName(filename)
   if(android) return sendToAndroid(blob,name,'save')
   if(isTauri()) {
     await invoke('save_export',{name,data:base64(new Uint8Array(await blob.arrayBuffer()))})

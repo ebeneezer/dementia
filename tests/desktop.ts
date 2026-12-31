@@ -131,6 +131,7 @@ export async function project(page:Page) {
   await action(page,'In den Papierkorb').click()
   await page.locator('.trash').click()
   await menu(page,folder(page,'Archiv'),'Wiederherstellen')
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
   await page.context().setOffline(true)
   await page.reload()
   await folder(page,'Archiv').click()
