@@ -135,6 +135,17 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
   user-select: text; -webkit-user-select: text; cursor: text; caret-color: var(--blue)
 }
 .tiptap p { position: relative; margin: 0; min-height: 1.52em }
+/* The trailing break is ProseMirror's placeholder. As soon as text (including
+   an IME composition) appears, let the native caret take over again. */
+.tiptap[contenteditable=true]:focus p.macCaret:has(>br:only-child) { caret-color: transparent }
+.tiptap[contenteditable=true]:focus p.macCaret:has(>br:only-child)::after {
+  content: ''; position: absolute; pointer-events: none; inset-inline-start: 0; top: calc(50% - .6em);
+  width: 2px; height: 1.2em; background: var(--blue); animation: macCaretBlink 1s step-end infinite
+}
+@keyframes macCaretBlink { 50% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .tiptap[contenteditable=true]:focus p.macCaret:has(>br:only-child)::after { animation: none }
+}
 .tiptap p[data-style=title] { font-size: 27px; font-weight: 700; letter-spacing: -.65px; line-height: 1.3; margin-bottom: 4px }
 .tiptap p[data-kind=dash] { padding-left: 1.65em }
 .tiptap p[data-kind=dash]::before { content: '–'; position: absolute; left: .45em; color: var(--ink) }

@@ -10,7 +10,7 @@ import type {Attachment} from './model'
 import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
 import {drawPreview,previewType} from './preview'
 import {saveFile,shareFile} from './files'
-import {android,macApp} from './platform'
+import {android} from './platform'
 import {pickMedia} from './AndroidShare'
 import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
@@ -190,31 +190,6 @@ export function fileNode(actions:FileActions) {
         },
         props:{
           decorations:state=>pending.getState(state),
-          handleScrollToSelection(view) {
-            if(!macApp || view.composing) return false
-            const {selection}=view.state
-            const {$from}=selection
-            if(!(selection instanceof TextSelection) || !selection.empty || $from.parent.content.size ||
-              !$from.depth || !$from.index(-1) ||
-              $from.node(-1).child($from.index(-1)-1).lastChild?.type.name!=='attachment') return false
-            // WKWebView can paint the previous inline object's caret in the
-            // empty line. Refresh only the native range after layout, keeping
-            // the editor selection, document and undo history intact.
-            queueMicrotask(()=>{
-              if(view.isDestroyed || view.composing || !view.hasFocus() || !view.state.selection.eq(selection)) return
-              const native=view.dom.ownerDocument.getSelection()
-              if(!native?.isCollapsed || !native.rangeCount || !view.dom.contains(native.anchorNode)) return
-              const page=view.dom.closest('.page')
-              if(page) {
-                const gap=page.getBoundingClientRect().bottom-view.coordsAtPos(selection.head).bottom
-                if(gap<24) page.scrollTop+=24-gap
-              }
-              const range=native.getRangeAt(0).cloneRange()
-              native.removeAllRanges()
-              native.addRange(range)
-            })
-            return false
-          },
           handlePaste(view,event) {
             const files=Array.from(event.clipboardData?.files ?? [])
             if(!files.length || !view.editable) return false
