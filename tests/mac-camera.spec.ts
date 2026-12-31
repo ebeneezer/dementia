@@ -66,6 +66,17 @@ test.afterEach(async({page})=>{
   expect(await page.evaluate(()=>(window as any).cam.videoRequests)).toBe(0)
 })
 
+test('Mac – Teilen übernimmt die Farbe der benachbarten Werkzeugsymbole',async({page})=>{
+  const share=button(page,'Notiz teilen').locator('svg')
+  const options=button(page,'Notizoptionen').locator('svg')
+  await expect(share).toBeVisible()
+  for(const colorScheme of ['dark','light'] as const) {
+    await page.emulateMedia({colorScheme})
+    const color=await options.evaluate(icon=>getComputedStyle(icon).stroke)
+    await expect(share).toHaveCSS('stroke',color)
+  }
+})
+
 test('Mac – Dateiablage auf freier Notizfläche bei verlorenem Fokus',async({page})=>{
   await page.locator('.tiptap').evaluate(el=>{
     // Leave the app in the same event turn as the last caret movement.

@@ -218,7 +218,7 @@ Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`)
 
 ### Mac-Vorschau installieren
 
-Auf einem Mac mit Apple Silicon das [aktuelle ZIP von GitHub](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) laden und entpacken. Eine offene Vorversion beenden, `Dementia.app` nach „Programme“ ziehen und dort öffnen. Xcode wird nur zum Bauen benötigt. Für die nicht notarisierte Vorschau kann beim ersten Öffnen eine Bestätigung erforderlich sein. Hierzu die [Hinweise von Apple](https://support.apple.com/de-de/102445) beachten.
+Auf einem Mac mit Apple Silicon auf der [festen Downloadseite](https://ebeneezer.github.io/dementia/) **Mac** wählen und das ZIP entpacken. Die Buildnummer steht auf der Seite und im Dateinamen. Eine offene Vorversion beenden, `Dementia.app` nach „Programme“ ziehen und dort öffnen. Xcode wird nur zum Bauen benötigt. Für die nicht notarisierte Vorschau kann beim ersten Öffnen eine Bestätigung erforderlich sein. Hierzu die [Hinweise von Apple](https://support.apple.com/de-de/102445) beachten.
 
 Für das Mac-Symbol verwendet [die macOS-Konfiguration](src-tauri/tauri.macos.conf.json) ab Build 1010 zusätzlich ein [Icon-Composer-Dokument](src-tauri/icons/Dementia.icon/icon.json). Die Papiergrafik ist eine unveränderte Kopie der 1024-Pixel-Vorlage aus `assets/`. Xcode 26 kompiliert die Ebenen in `Assets.car`. Das klassische `icon.icns` bleibt für ältere Systeme im Paket.
 
