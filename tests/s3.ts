@@ -10,7 +10,8 @@ interface ObjectVersion { bytes: Buffer; etag: string }
 // bucket per test, without administrative access to an actual deployment.
 export function bucket() {
   const objects = new Map<string,ObjectVersion>()
-  const state = {unavailable:false,empty:false,lostReply:false,failures:0,conditional:0,stallMedia:false,stalled:0}
+  const state = {unavailable:false,empty:false,lostReply:false,failures:0,conditional:0,stallMedia:false,stalled:0,
+    lists:0,mediaDelay:0,activeMedia:0,peakMedia:0,firstAccess:undefined as ObjectVersion | undefined}
   const server = createServer(async (req,res) => {
     res.setHeader('Access-Control-Allow-Origin','*')
     res.setHeader('Access-Control-Allow-Headers',req.headers['access-control-request-headers'] ?? '*')
@@ -27,16 +28,27 @@ export function bucket() {
     }
     const previous = objects.get(key)
     if (url.searchParams.get('list-type') === '2') {
+      state.lists++
       const prefix = url.searchParams.get('prefix')!
       const entries = state.empty ? [] : [...objects.entries()].filter(([k]) => k.startsWith(prefix)).sort()
       return res.end('<ListBucketResult><IsTruncated>false</IsTruncated>' + entries.map(([k,v]) =>
         '<Contents><Key>'+k+'</Key><ETag>'+v.etag+'</ETag></Contents>').join('')+'</ListBucketResult>')
     }
     if (req.method === 'GET') {
+      if (state.firstAccess && key==='dementia/v1/access') {
+        const stale=state.firstAccess
+        state.firstAccess=undefined
+        return res.writeHead(200,{ETag:stale.etag}).end(stale.bytes)
+      }
       if (!previous) return res.writeHead(404).end()
       return res.writeHead(200,{ETag:previous.etag}).end(previous.bytes)
     }
     if (req.method !== 'PUT') return res.writeHead(405).end()
+    if (state.mediaDelay && key.includes('/media/')) {
+      state.peakMedia=Math.max(state.peakMedia,++state.activeMedia)
+      await new Promise(resolve=>setTimeout(resolve,state.mediaDelay))
+      state.activeMedia--
+    }
     const chunks:Buffer[] = []
     for await (const chunk of req) chunks.push(chunk)
     const bytes = Buffer.concat(chunks)

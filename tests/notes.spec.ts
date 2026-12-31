@@ -2,10 +2,11 @@ import { chromium, test, expect, type Locator, type Page } from '@playwright/tes
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Notiz', exact: true })
-const search = (page: Page) => page.getByRole('searchbox')
+const search = (page: Page) => page.getByRole('searchbox',{name:'Notizen durchsuchen'})
 const rows = (page: Page) => page.locator('.row')
 const open = async (page: Page) => {
   await page.goto('/')
+  if (page.viewportSize()!.width<=720) await page.locator('.folders .folder').click()
   await action(page, 'Neue Notiz').waitFor()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
 }
@@ -26,8 +27,10 @@ test('Buildnummer bleibt in der Notizenübersicht klein und lässt die Bedienele
   await page.setViewportSize({width:320,height:640})
   await context.setOffline(true)
   await page.reload()
+  await page.locator('.folders .folder').click()
   await expect(build).toHaveText(label)
   await expect(build).toBeInViewport()
+  await expect.poll(()=>page.locator('.notes').evaluate(el=>el.getBoundingClientRect().x)).toBe(0)
   const count = (await page.locator('.notes footer span').boundingBox())!
   const number = (await build.boundingBox())!
   const compose = action(page,'Neue Notiz')
@@ -119,6 +122,7 @@ async function shopping(page: Page, touch: boolean) {
   await open(page)
   await context.setOffline(true)
   await page.reload()
+  if (touch) await page.locator('.folders .folder').tap()
   await select(action(page, 'Neue Notiz'))
   await expect(editor(page)).toBeFocused()
   const k = page.keyboard
@@ -161,6 +165,7 @@ async function shopping(page: Page, touch: boolean) {
   await page.close()
   const second = await context.newPage()
   await second.goto('/')
+  if (touch) await second.locator('.folders .folder').tap()
   await search(second).fill('milch')
   await expect(rows(second)).toHaveCount(1)
   if (touch) await rows(second).tap()
@@ -176,6 +181,7 @@ async function shopping(page: Page, touch: boolean) {
   await second.close()
   const third = await context.newPage()
   await third.goto('/')
+  if (touch) await third.locator('.folders .folder').tap()
   await search(third).fill('Äpfel')
   await expect(rows(third)).toHaveCount(1)
   if (touch) await rows(third).tap()

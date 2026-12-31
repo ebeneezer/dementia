@@ -62,6 +62,8 @@ const english = {
   "Notizoptionen": "Note Options",
   "Suchen": "Search",
   "Notizen durchsuchen": "Search Notes",
+  "Ordner durchsuchen": "Search Folders",
+  "Ordnersuche löschen": "Clear Folder Search",
   "Suche löschen": "Clear Search",
   "Ordner": "Folders",
   "Seitenleiste ausblenden": "Hide Sidebar",

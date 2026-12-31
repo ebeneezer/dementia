@@ -59,15 +59,20 @@ export class Replica {
   constructor(readonly writer: Writer, private account: string, private placeholder?: string,readonly media?:MediaQueue) {}
 
   async load() {
-    for (const [id,entry] of this.writer.saved) {
-      const json = await this.writer.store.readState(id)
-      if (!json) continue
-      const {account,confirmed,applying}: Checkpoint = JSON.parse(json)
-      if (account !== this.account) continue
-      // A restart between the record replacement and its receipt must not
-      // apply a three-way merge twice or acknowledge an unwritten revision.
-      const receipt = applying && equal(entry,applying.target) ? applying.receipt : confirmed
-      if (receipt) { this.receipts.set(id,receipt); this.media?.observe(receipt.base) }
+    const saved = Array.from(this.writer.saved)
+    for (let offset=0; offset<saved.length; offset+=24) {
+      const batch = saved.slice(offset,offset+24)
+      const states = await Promise.all(batch.map(([id]) => this.writer.store.readState(id)))
+      for (const [i,[id,entry]] of batch.entries()) {
+        const json = states[i]
+        if (!json) continue
+        const {account,confirmed,applying}: Checkpoint = JSON.parse(json)
+        if (account !== this.account) continue
+        // A restart between the record replacement and its receipt must not
+        // apply a three-way merge twice or acknowledge an unwritten revision.
+        const receipt = applying && equal(entry,applying.target) ? applying.receipt : confirmed
+        if (receipt) { this.receipts.set(id,receipt); this.media?.observe(receipt.base) }
+      }
     }
   }
 

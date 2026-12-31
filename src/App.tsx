@@ -78,8 +78,9 @@ export default function App({ store }: { store: Store }) {
   const folder = tree.live.find(f => f.folder.id === folderId)?.folder ?? tree.live[0].folder
   const [trash, setTrash] = useState(false)
   const [collapsed, setCollapsed] = useState(new Set<string>())
-  const [selected, setSelected] = useState(() => notes.find(n => n.folder === folder.id && !n.trashed)?.id)
+  const [selected, setSelected] = useState(() => narrow.matches ? undefined : notes.find(n => n.folder === folder.id && !n.trashed)?.id)
   const [search, setSearch] = useState('')
+  const [searchScope, setSearchScope] = useState<'notes' | 'folders' | 'subtree'>('notes')
   const [sort, setSort] = useState<Sort>(() => localStorage.getItem('sortNotes') === 'title' ? 'title' : 'modified')
   const [grouping,setGrouping] = useState<Grouping>(() => {
     try {
@@ -98,7 +99,7 @@ export default function App({ store }: { store: Store }) {
   const [mobile, setMobile] = useState(narrow.matches)
   const inlineParent = !mobile && prompt?.task === 'create' ? prompt.item : undefined
   const [sidebar, setSidebar] = useState(true)
-  const [pane, setPane] = useState<Pane>('list')
+  const [pane, setPane] = useState<Pane>('folders')
   const [toolbar, setToolbar] = useState<ReturnType<typeof tools>>()
   const editor = useRef<Editor | null>(null)
   const host = useRef<HTMLDivElement>(null)
@@ -106,9 +107,14 @@ export default function App({ store }: { store: Store }) {
   const list = useRef<HTMLDivElement>(null)
   const listOffset = useRef(0)
   const searchField = useRef<HTMLInputElement>(null)
+  const folderField = useRef<HTMLInputElement>(null)
   const focusNew = useRef(false)
   const draft = useRef<string | undefined>(undefined)
-  const query = search.trim().toLocaleLowerCase()
+  const term = search.trim().toLocaleLowerCase()
+  const query = searchScope === 'folders' ? '' : term
+  const folderQuery = searchScope === 'notes' ? '' : term
+  const scoped = searchScope === 'subtree'
+  const listTitle = query && !scoped ? t('Suchergebnisse') : trash ? t('Papierkorb') : folder.name
   const groupOptions = {
     value:grouping, disabled:sort === 'title',
     save(next:Grouping) {
@@ -123,9 +129,20 @@ export default function App({ store }: { store: Store }) {
   // return with the parent when the folder is restored.
   const trashedFolders = folders.filter(f => f.trashed)
   const visibleFolders = trash ? trashedFolders.filter(f => f.name.toLocaleLowerCase().includes(query)) : []
-  const collect = (term: string) => notes.filter(n => inTrash(n) === trash &&
-    (term ? matches(n,term) : trash || n.folder === folder.id)).sort(pinnedFirst(sort))
-  const visible = useMemo(() => collect(query), [notes,folder,query,sort,tree,trash])
+  // Count each matching note once at its root. Only opening that root reveals
+  // the individual hits, even if a branch had been collapsed before searching.
+  const counts = useMemo(() => {
+    const result = new Map<string,number>()
+    for (const note of notes) {
+      if (inTrash(note) || (folderQuery && !matches(note,folderQuery))) continue
+      const id = folderQuery ? tree.path(note.folder)[0]?.id : note.folder
+      if (id) result.set(id,(result.get(id) ?? 0)+1)
+    }
+    return result
+  }, [notes,tree,folderQuery])
+  const collect = (term: string, root?: string, deleted = trash) => notes.filter(n => inTrash(n) === deleted &&
+    (term ? (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || n.folder === folder.id)).sort(pinnedFirst(sort))
+  const visible = useMemo(() => collect(query,scoped ? folder.id : undefined), [notes,folder,query,scoped,sort,tree,trash])
   const pinned = !trash && visible[0]?.pinned
   const section = (n: Note) => n.pinned && !trash ? t('Angeheftet')
     : grouped ? dateGroup(n.modified) : pinned ? t('Notizen') : ''
@@ -223,9 +240,10 @@ export default function App({ store }: { store: Store }) {
       if (writer.dirty || sync.insertingFiles) { e.preventDefault(); e.returnValue = true }
     }
     const resize = () => setMobile(narrow.matches)
+    if (narrow.matches) history.replaceState({pane:'folders'},'')
     const back = (event: PopStateEvent) => {
       setMenu(false)
-      setPane(event.state?.pane === 'editor' ? 'editor' : event.state?.pane === 'folders' ? 'folders' : 'list')
+      setPane(event.state?.pane === 'editor' ? 'editor' : event.state?.pane === 'list' ? 'list' : 'folders')
     }
     const retry = () => { if (document.visibilityState === 'hidden') void writer.flush() }
     window.addEventListener('beforeunload', guard)
@@ -310,11 +328,17 @@ export default function App({ store }: { store: Store }) {
     setPane(next)
   }
 
-  function chooseFolder(next?: Folder, destination: 'folders' | 'list' = 'list') {
+  function chooseFolder(next?: Folder, destination: 'folders' | 'list' = 'list', filtered = false) {
     setTrash(!next)
     if (next) setFolderId(next.id)
-    setSearch('')
-    setSelected(notes.filter(n => next ? n.folder === next.id && !n.trashed : inTrash(n)).sort(pinnedFirst(sort))[0]?.id)
+    if (next && filtered) {
+      setSearchScope('subtree')
+      setSelected(collect(folderQuery,next.id,false)[0]?.id)
+    } else {
+      setSearch('')
+      setSearchScope('notes')
+      setSelected(notes.filter(n => next ? n.folder === next.id && !n.trashed : inTrash(n)).sort(pinnedFirst(sort))[0]?.id)
+    }
     listOffset.current = list.current!.scrollTop = 0
     navigate(destination)
   }
@@ -446,6 +470,7 @@ export default function App({ store }: { store: Store }) {
   function compose() {
     setMenu(false)
     setSearch('')
+    setSearchScope('notes')
     setTrash(false)
     if (!trash && current?.folder === folder.id && isEmpty(current)) {
       if (mobile && pane !== 'editor') focusNew.current = true
@@ -461,9 +486,13 @@ export default function App({ store }: { store: Store }) {
     navigate('editor')
   }
 
-  function filter(value: string) {
+  function filter(value: string, fromFolders = false) {
+    const term = value.trim().toLocaleLowerCase()
+    const scope = !value ? 'notes' : scoped && term ? 'subtree' : fromFolders ? 'folders' : 'notes'
     setSearch(value)
-    const results = collect(value.trim().toLocaleLowerCase())
+    setSearchScope(scope)
+    if (scope === 'folders' && !query) return
+    const results = collect(scope === 'folders' ? '' : term,scope === 'subtree' ? folder.id : undefined)
     setSelected(results.find(n => n.id === selected)?.id ?? results[0]?.id)
     list.current!.scrollTop = 0
   }
@@ -492,6 +521,7 @@ export default function App({ store }: { store: Store }) {
       if (key === 'd' && item?.kind === 'document' && !trash) {e.preventDefault();run('copy',item)}
       if (key === 'f') {
         e.preventDefault()
+        if (mobile && pane === 'folders') { folderField.current?.focus(); return }
         navigate('list')
         requestAnimationFrame(() => searchField.current?.focus())
       }
@@ -525,24 +555,32 @@ export default function App({ store }: { store: Store }) {
   }}><CircleEllipsis/></Action>
   const searchBox = <label className="search"><Search />
     <input ref={searchField} placeholder={t('Suchen')} type="search" aria-label={t('Notizen durchsuchen')}
-      value={search} onChange={e => filter(e.target.value)} />
-    {search && <button aria-label={t('Suche löschen')} onClick={() => filter('')}><X /></button>}
+      value={searchScope === 'folders' ? '' : search} onChange={e => filter(e.target.value)} />
+    {searchScope !== 'folders' && search && <button aria-label={t('Suche löschen')} onClick={() => filter('')}><X /></button>}
   </label>
 
   return <main className={'workspace ' + (sidebar ? '' : 'collapsed')} data-pane={pane}>
     <section className="folders" aria-label={t('Ordner')} inert={mobile && pane !== 'folders'} aria-hidden={mobile && pane !== 'folders'}>
       <header>
         {!mobile && <Action label={t('Seitenleiste ausblenden')} onClick={() => setSidebar(false)}><PanelLeft /></Action>}
+        {mobile && !sync.connection && !store.localOnly && sync.pristine &&
+          <button disabled={sync.enrolling} onClick={()=>setShowSync(true)}>{t('Gerät verbinden')}</button>}
         <span className="spacer" />
         {folderAction}
       </header>
       {mobile && <h1>{t('Ordner')}</h1>}
+      <label className="search"><Search />
+        <input ref={folderField} placeholder={t('Suchen')} type="search" aria-label={t('Ordner durchsuchen')}
+          value={searchScope === 'notes' ? '' : search} onChange={e => filter(e.target.value,true)} />
+        {searchScope !== 'notes' && search && <button aria-label={t('Ordnersuche löschen')} onClick={() => filter('')}><X /></button>}
+      </label>
       <div className="folderRows">
         <h3>{sync.connection ? 'Dementia Cloud' : t('Auf diesem Gerät')}</h3>
+        {folderQuery && !counts.size && <div className="empty">{t('Keine Treffer')}</div>}
         {tree.live.map(({folder:f,depth}) => {
-          if ([...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
+          if (folderQuery ? depth || !counts.has(f.id) : [...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
           const creating = inlineParent?.id === f.id
-          const parent = creating || tree.children.get(f.id)?.some(c => !c.trashed)
+          const parent = !folderQuery && (creating || tree.children.get(f.id)?.some(c => !c.trashed))
           return <LibraryItem key={f.id} item={f} show={setContext}>
             {parent && <button className="branch" style={{left:depth*14}} aria-label={collapsed.has(f.id) ? t('Unterordner anzeigen') : t('Unterordner ausblenden')}
               aria-expanded={!collapsed.has(f.id)} onClick={() => {
@@ -569,8 +607,8 @@ export default function App({ store }: { store: Store }) {
                 setDropTarget(undefined)
                 if (!inTrash(note) && note.folder !== f.id) apply('move',note,f.id)
               }}
-              aria-current={!trash && f.id === folder.id && !query} onClick={() => chooseFolder(f)}>
-              <FolderIcon/><span>{f.name}</span><small>{notes.filter(n => n.folder === f.id && !n.trashed).length}</small>
+              aria-current={!trash && f.id === folder.id && (!term || scoped)} onClick={() => chooseFolder(f,'list',!!folderQuery)}>
+              <FolderIcon/><span>{f.name}</span><small>{counts.get(f.id) ?? 0}</small>
               {mobile && <ChevronRight/>}
             </button>
             {creating && <div className="folderDraft" style={{paddingLeft:24 + depth*14}}>
@@ -586,9 +624,9 @@ export default function App({ store }: { store: Store }) {
             </div>}
           </LibraryItem>
         })}
-        <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
+        {!folderQuery && <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
           <Trash2/><span>{t('Papierkorb')}</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
-        </button>
+        </button>}
       </div>
       <button className="syncButton" aria-label={t('Abgleich')} onClick={() => setShowSync(true)}>
         <Cloud/>{sync.status}
@@ -599,7 +637,7 @@ export default function App({ store }: { store: Store }) {
         {mobile ? <button className="back" onClick={() => navigate('folders')}><ChevronLeft />{t('Ordner')}</button>
           : <>
             {!sidebar && <Action label={t('Seitenleiste einblenden')} onClick={() => setSidebar(true)}><PanelLeft /></Action>}
-            <div className="listTitle"><strong>{query ? t('Suchergebnisse') : trash ? t('Papierkorb') : folder.name}</strong>
+            <div className="listTitle"><strong>{listTitle}</strong>
               <small>{summary}</small></div>
           </>}
         <span className="spacer" />
@@ -629,7 +667,7 @@ export default function App({ store }: { store: Store }) {
           </div>
         </>}
       </header>
-      {mobile && <><h1>{query ? t('Suchergebnisse') : trash ? t('Papierkorb') : folder.name}</h1>{searchBox}</>}
+      {mobile && <><h1>{listTitle}</h1>{searchBox}</>}
       <div className="rows" ref={list}>
         {visibleFolders.length > 0 && <h2>{t('Ordner')}</h2>}
         {visibleFolders.map(f =>
@@ -660,7 +698,7 @@ export default function App({ store }: { store: Store }) {
                 {firstFile && <Thumbnail key={firstFile.id} file={firstFile} store={store}/>}
                 <strong>{note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
                 <span><time>{(dateGroup(note.modified) === t('Heute') ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
-                {(query || trash) && <small><FolderIcon/>{tree.byId.get(note.folder)?.name}</small>}
+                {(query || trash) && <small><FolderIcon/>{scoped ? tree.path(note.folder).map(f => f.name).join(' › ') : tree.byId.get(note.folder)?.name}</small>}
               </button>
             </LibraryItem>
           </div>

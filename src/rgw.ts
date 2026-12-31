@@ -31,16 +31,26 @@ export interface Revision { id: string; etag: string; size?: number }
 // Bound both HTTPS requests and native decryption jobs. All readers must
 // finish before the caller can release a vault or change accounts.
 export async function readRecords(remote: RgwStore, ids: string[], progress?: (done: number) => void) {
-  const records = new Map<string, RemoteRecord>()
-  for (let offset=0; offset<ids.length; offset+=4) {
-    const batch = await Promise.allSettled(ids.slice(offset,offset+4).map(id => remote.read(id)))
-    for (const [i,result] of batch.entries()) {
-      if (result.status==='rejected') throw result.reason
-      records.set(ids[offset+i],result.value)
+  const records: RemoteRecord[] = []
+  let next=0, done=0
+  // Refill each free slot immediately. On failure drain all in-flight reads
+  // before the caller can close the codec. Preserve the original listing order.
+  async function worker() {
+    try {
+      while (next<ids.length) {
+        const i=next++
+        records[i]=await remote.read(ids[i])
+        done++
+        if (done%4===0 || done===ids.length) progress?.(done)
+      }
+    } catch (error) {
+      next=ids.length
+      throw error
     }
-    progress?.(records.size)
   }
-  return records
+  const results=await Promise.allSettled(Array.from({length:Math.min(4,ids.length)},worker))
+  for (const result of results) if (result.status==='rejected') throw result.reason
+  return new Map(ids.map((id,i)=>[id,records[i]]))
 }
 
 const root = 'dementia/v1/'

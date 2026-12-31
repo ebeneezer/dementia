@@ -299,7 +299,12 @@ export class Sync {
     this.codec?.close()
     this.codec = undefined
     this.ready = false
-    const media=new MediaQueue(this.writer.store,this.gateway,()=>{this.schedule(0);this.onChange()})
+    const media=new MediaQueue(this.writer.store,this.gateway,()=>{
+      // Local verification and downloads need no extra LIST. Only wake the
+      // writer early to publish completed uploads or release a reservation.
+      if(this.replica?.pending.size || this.connection?.release) this.schedule(0)
+      this.onChange()
+    })
     const replica = new Replica(this.writer,connection.account,connection.placeholder,media)
     await replica.load()
     this.replica = replica
@@ -356,14 +361,25 @@ export class Sync {
       uploaded.add(key)
       bytes+=size===undefined ? NaN : Math.ceil(size/4096)*4096
     }
-    for await (const {id,etag,size} of this.gateway!.list(1000,true,addPart)) {
-      index.set(id,etag)
-      bytes+=size===undefined ? NaN : Math.ceil(size/4096)*4096
+    const gateway=this.gateway!, account=this.connection!
+    const list=async()=>{
+      for await (const {id,etag,size} of gateway.list(1000,true,addPart)) {
+        index.set(id,etag)
+        bytes+=size===undefined ? NaN : Math.ceil(size/4096)*4096
+      }
     }
+    // On cold start both requests are required. A concurrent change of
+    // permissions invalidates the prefetched grant before any record I/O.
+    const [listing,access]=await Promise.allSettled([
+      list(),this.grantTag ? undefined : unlock(gateway,account.code,account)
+    ])
+    if (listing.status==='rejected') throw listing.reason
     if (!index.has('account')) throw new Error('missing-account')
+    if (access.status==='rejected') throw access.reason
     if (Number.isSafeInteger(bytes)) this.usage={bytes,objects:index.size+uploaded.size}
     if (index.get('account') !== this.grantTag) {
-      const {grant,etag} = await unlock(this.gateway!,this.connection!.code,this.connection)
+      const {grant,etag} = access.value && access.value.etag===index.get('account')
+        ? access.value : await unlock(gateway,account.code,account)
       await this.refresh(grant,etag)
     }
     index.delete('account')

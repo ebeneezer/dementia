@@ -66,7 +66,8 @@ export class MediaQueue {
   private verified=new Set<string>()
   private remote=new Set<string>()
   private pending=new Map<string,Attachment>()
-  private running?:Promise<void>
+  private running=new Map<string,Promise<void>>()
+  private uploaded=new Set<string>()
   private retry=new Map<string,number>()
   private progress=new Map<string,number>()
   private stopped=false
@@ -82,24 +83,38 @@ export class MediaQueue {
     const needed=fileMap(entries)
     for(const id of this.verified) needed.delete(id)
     this.pending=needed
+    this.uploaded=uploaded
     for(const id of this.retry.keys()) if(!needed.has(id)) this.retry.delete(id)
     for(const id of this.progress.keys()) if(!needed.has(id)) this.progress.delete(id)
-    if(this.running) return
-    const file=Array.from(needed.values()).find(f=>(this.retry.get(f.id) ?? 0)<=Date.now())
-    if(!file) return
-    this.running=this.transfer(file,uploaded).then(()=>{
-      if(this.stopped || !this.pending.has(file.id)) return
-      this.verified.add(file.id)
-      this.pending.delete(file.id)
-      this.retry.delete(file.id)
-      this.progress.delete(file.id)
-      window.dispatchEvent(new CustomEvent('media-ready',{detail:file.id}))
-    },()=>{
-      if(this.pending.has(file.id)) this.retry.set(file.id,Date.now()+2500)
-    }).finally(()=>{this.running=undefined; if(!this.stopped) this.changed()})
+    this.pump()
+  }
+  // Reuse the listing for the whole queue. Keep each file sequential so that
+  // retries resume at the first unconfirmed part, with at most four in flight.
+  private pump() {
+    if(this.stopped) return
+    for(const [id,file] of this.pending) {
+      if(this.running.size>=4) break
+      if(this.running.has(id) || (this.retry.get(id) ?? 0)>Date.now()) continue
+      const task=this.transfer(file,this.uploaded).then(downloaded=>{
+        if(downloaded===undefined || this.stopped || !this.pending.has(id)) return
+        this.verified.add(id)
+        this.pending.delete(id)
+        this.retry.delete(id)
+        this.progress.delete(id)
+        if(downloaded) window.dispatchEvent(new CustomEvent('media-ready',{detail:id}))
+      },()=>{
+        if(this.pending.has(id)) this.retry.set(id,Date.now()+2500)
+      }).finally(()=>{
+        this.running.delete(id)
+        this.pump()
+        if(!this.stopped && !this.running.size) this.changed()
+      })
+      this.running.set(id,task)
+    }
   }
   private async transfer(file:Attachment,uploaded:Set<string>) {
     const id=file.id
+    let downloaded=this.progress.has(id)
     for(let i=this.progress.get(id) ?? 0;i<parts(file);i++) {
       if(this.stopped || !this.pending.has(id)) return
       this.progress.set(id,i)
@@ -110,10 +125,14 @@ export class MediaQueue {
       if(local && !listed && await this.gateway.createPart(id,i,local)) continue
       const bytes=await this.gateway.getPart(id,i,partLength(file,i))
       await decryptPart(file,i,bytes)
-      if(!local) await this.store.writePart(id,i,bytes)
+      if(!local) {
+        await this.store.writePart(id,i,bytes)
+        downloaded=true
+      }
       else if(!local.every((b,j)=>bytes[j]===b)) throw Error('part-conflict')
     }
+    return downloaded
   }
-  async pause() {this.stopped=true;await this.running}
+  async pause() {this.stopped=true;await Promise.all(this.running.values())}
   resume() {this.stopped=false}
 }

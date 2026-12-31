@@ -114,7 +114,16 @@ export function hierarchy(folders: Folder[]) {
     }
     return false
   }
-  return { byId, children, hidden, within, live: ordered.filter(({folder}) => !hidden.has(folder.id)) }
+  function path(id: string) {
+    const folders: Folder[] = []
+    let node = byId.get(id)
+    while (node) {
+      folders.push(node)
+      node = node.parent ? byId.get(node.parent) : undefined
+    }
+    return folders.reverse()
+  }
+  return { byId, children, hidden, within, path, live: ordered.filter(({folder}) => !hidden.has(folder.id)) }
 }
 
 export function paragraphs(note:Note) {

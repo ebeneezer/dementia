@@ -123,6 +123,25 @@ test('D-06/07/09 · drei Profile, Auswahl, Freigabe, Schlüsselwechsel, Abmeldun
   } finally {await b.close(); await c.close()}
 })
 
+test('D-07 · Widerruf zwischen Freigabe und Bestandsabfrage beim Neustart',async({page,s3})=>{
+  await configure(page,s3.endpoint)
+  await close(page)
+  await shopping(page)
+  await connected(page)
+  await page.goto('about:blank')
+  const key='dementia/v1/access'
+  s3.state.firstAccess=s3.objects.get(key)!
+  s3.objects.set(key,{etag:'"'+'a'.repeat(32)+'"',bytes:Buffer.from('{"version":1,"envelopes":{}}')})
+  const writes=s3.state.conditional
+  await page.goto('/')
+  await expect(status(page)).toHaveText('Abgleich unterbrochen')
+  expect(s3.state.firstAccess).toBeUndefined()
+  await expect(editor(page)).toContainText('Kaffee')
+  await button(page,'Listenoptionen').click()
+  await expect(button(page,'Sicherung erstellen …')).toBeDisabled()
+  expect(s3.state.conditional).toBe(writes)
+})
+
 test('D-08 · Neustart offline, getrennte Änderungen, Ausfall und verlorene Antwort',async ({page:a,browser,s3}) => {
   test.setTimeout(60000)
   const b = await browser.newPage({locale:'de-DE'})
@@ -357,7 +376,7 @@ test.describe('QR-Kopplung',()=>{
 test('D-07 · im schmalen Fenster einrichten, Meldung bei falschem Code, kein Upload',async ({page,s3}) => {
   await page.setViewportSize({width:320,height:590})
   await page.goto('/')
-  await button(page,'Ordner').click()
+  await expect(page.locator('.folders h1')).toBeVisible()
   await status(page).click()
   await page.getByText('Eigener S3-Speicher').click()
   await button(page,'Gerät verbinden oder wiederherstellen').click()
@@ -439,6 +458,31 @@ test('D-07 · laufende Texteingabe bei einer Änderung in einer anderen Zeile',a
     await b.keyboard.insertText('!')
     await expect(editor(a).locator('p').nth(1)).toHaveText('Kaffee ohne Koffein!')
   } finally {await b.close()}
+})
+
+test('D-12 · mehrere Anhänge parallel, Neustart ohne Bestandsabfrage pro Datei',async({page,s3})=>{
+  await configure(page,s3.endpoint)
+  await close(page)
+  await shopping(page)
+  await connected(page)
+  s3.state.mediaDelay=100
+  await button(page,'Anhängen').click()
+  const pick=page.waitForEvent('filechooser')
+  await page.getByText('Datei anhängen',{exact:true}).click()
+  await (await pick).setFiles(Array.from({length:8},(_,i)=>({
+    name:'Probe-'+i+'.bin',mimeType:'application/octet-stream',buffer:Buffer.alloc(4096,i)
+  })))
+  await expect(page.locator('.attachment')).toHaveCount(8)
+  await connected(page)
+  expect(s3.state.peakMedia).toBeGreaterThan(1)
+  expect(s3.state.peakMedia).toBeLessThanOrEqual(4)
+  expect([...s3.objects.keys()].filter(k=>k.includes('/media/'))).toHaveLength(8)
+  s3.state.lists=0
+  await page.reload()
+  await connected(page)
+  await expect(page.locator('.attachment')).toHaveCount(8)
+  expect(s3.state.lists).toBeGreaterThan(0)
+  expect(s3.state.lists).toBeLessThanOrEqual(2)
 })
 
 test('D-12 · Text hat Vorrang, Übertragung nach Neustart fortsetzen',async({browser,s3})=>{
