@@ -5,24 +5,6 @@
       "title": "Backlog",
       "cards": [
         {
-          "id": "e43c5813-e328-47ad-bc46-c35807cee116",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-14 · Notizen und Ordner einzeln sperren",
-          "description": "Unterordner und Anhänge einschließen. Sperren auf allen Geräten, in Suche, Vorschauen und zuletzt geöffneten Notizen prüfen. Eine zusätzliche Notizsperre bleibt beim Öffnen des Ordners bestehen.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "e585b45b-2430-4efb-8520-6e1586ad8cab",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-15 · Per Biometrie entsperren",
-          "description": "Biometrie nur bei geeigneter Systemunterstützung anbieten. Entsperren mit Passwort, Abbruch, erneutes Sperren und Gerätewechsel prüfen.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
           "id": "1e9f97d7-2c22-4c5d-b7ac-f94c4d9fedfd",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-16 · OneNote-Abschnitt übernehmen",
@@ -368,6 +350,24 @@
       "id": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
       "title": "Doing",
       "cards": [
+        {
+          "id": "e43c5813-e328-47ad-bc46-c35807cee116",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-14 · Notizen und Ordner einzeln sperren",
+          "description": "Unterordner und Anhänge einschließen. Sperren auf allen Geräten, in Suche, Vorschauen und zuletzt geöffneten Notizen prüfen. Eine zusätzliche Notizsperre bleibt beim Öffnen des Ordners bestehen. Veröffentlichter Build 4000 mit verschachtelten Sperren, Abgleich, Konfliktprüfung und Sicherung. Geräteabnahme offen. Siehe referenzen/Tranche-4-Pruefstand.md.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "e585b45b-2430-4efb-8520-6e1586ad8cab",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-15 · Per Biometrie entsperren",
+          "description": "Tranche 4. Biometrie nur bei geeigneter Systemunterstützung anbieten. Windows Hello mit und ohne eingerichtete Anmeldung prüfen. Entsperren mit Passwort, Abbruch, erneutes Sperren und Gerätewechsel prüfen. Veröffentlichter Build 4000 mit Systemfreigabe je Gerät. Passkey, Windows Hello und Touch ID simuliert. Echte Systemdialoge und Android-Biometrie auf den Zielgeräten prüfen. Siehe referenzen/Tranche-4-Pruefstand.md.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
         {
           "id": "e42173cf-cc09-466f-9e86-d34dedd159ef",
           "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",

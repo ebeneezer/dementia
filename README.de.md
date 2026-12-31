@@ -6,11 +6,22 @@ Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optiona
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3.6 · Build 3010 (0.3.10) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor dem Test der Freigaben aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 4 · Build 4000 (0.4.0) · [Prüfstand](referenzen/Tranche-4-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor der ersten Sperre aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
 Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das unsignierte Windows-Setup benötigt WebView2. Die [separate Windows-Vorschau](https://github.com/ebeneezer/dementia/releases/tag/windows-preview) kann zwischen gemeinsamen Veröffentlichungen aktualisiert werden. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
+
+## Eine Notiz oder einen Ordner sperren
+
+**Build 3010 und ältere Versionen können geschützte Einträge nicht lesen.** Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
+
+1. Wählen Sie **Notiz sperren** im Menü der Notiz oder **Ordner sperren** in den Listenoptionen. Im Kontextmenü heißt der Befehl **Sperren**. Beenden Sie bestehende Freigaben vorher.
+2. Vergeben Sie für die Sperre ein Passwort mit mindestens zwölf Zeichen. **Das Passwort lässt sich nicht zurücksetzen.** Auch der Wiederherstellungscode für den Abgleich öffnet die Sperre nicht.
+3. Öffnen Sie den gesperrten Eintrag mit dem Passwort. Auf geeigneten Geräten können Sie dabei die lokale Systemfreigabe einschalten. Eine separat gesperrte Notiz im Ordner braucht weiterhin ihre eigene Freigabe.
+4. **Jetzt sperren** schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert das Passwort und wirkt nach dem Abgleich auf allen Geräten.
+
+Bereits vorhandene Kopien bleiben lesbar. Ein Export als Markdown oder PDF aus einer geöffneten Notiz übernimmt die Sperre nicht.
 
 ## Eine Notiz oder einen Ordner teilen
 
@@ -228,4 +239,4 @@ Unter Linux mit unprivilegierten Benutzernamensräumen führt `bash scripts/test
 
 Der [Rust-Kern](crates/core/src/lib.rs) verschlüsselt Ordner und Notizen einzeln mit AES-256-GCM. Titel, Vorschau und Suchergebnisse werden aus den geöffneten Notizen abgeleitet. Notiz- und Ordnerkennungen sind UUIDs. Aufeinanderfolgende Zeilen derselben Listenart bilden eine Liste.
 
-Im Web liegen verschlüsselte Datensätze, der eingepackte Datenschlüssel und ein nicht exportierbarer Web-Crypto-Schlüssel im selben Browserprofil. Code, der unter derselben Herkunft ausgeführt wird, kann die Daten über dieses Profil öffnen. Die native App verwendet den Systemschlüsselspeicher und schreibt die verschlüsselten Dateien im lokalen App-Verzeichnis. Die Gerätesperre und die später geplanten Notizsperren sind eigene Schutzmechanismen.
+Im Web liegen verschlüsselte Datensätze, der eingepackte Datenschlüssel und ein nicht exportierbarer Web-Crypto-Schlüssel im selben Browserprofil. Code, der unter derselben Herkunft ausgeführt wird, kann die Daten über dieses Profil öffnen. Die native App verwendet den Systemschlüsselspeicher und schreibt die verschlüsselten Dateien im lokalen App-Verzeichnis. Geräte-, Ordner- und Notizsperren sind eigene Schutzmechanismen.
