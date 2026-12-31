@@ -1,0 +1,254 @@
+import {useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {Camera,Check,Circle,FilePlus2,ImagePlus,RotateCw,Scan,ScanText,Square,SwitchCamera,Undo2,X} from 'lucide-react'
+import {t} from './language'
+import {convex,detectPage,fullPage,jpeg,pixels,scanPdf,straighten,type Corners} from './scan'
+import {recognize} from './recognize'
+
+const titles={photo:'Foto aufnehmen',video:'Video aufnehmen',document:'Dokument scannen',text:'Text scannen'} as const
+export type CaptureMode=keyof typeof titles
+type CameraProps={mode:CaptureMode;shoot:(file:File)=>void;save?:()=>void;undo?:()=>void}
+
+function CameraView({mode,shoot,save,undo}:CameraProps) {
+  const film=mode==='video'
+  const scan=mode==='text'||mode==='document'
+  const view=useRef<HTMLVideoElement>(null)
+  const input=useRef<HTMLInputElement>(null)
+  const recorder=useRef<MediaRecorder>(null)
+  const [front,setFront]=useState(false)
+  const [attempt,setAttempt]=useState(0)
+  const [ready,setReady]=useState(false)
+  const [recording,setRecording]=useState(false)
+  const [error,setError]=useState(false)
+  useEffect(()=>{
+    let closed=false
+    let stream:MediaStream|undefined
+    const video=view.current!
+    setReady(false)
+    setError(false)
+    const stop=()=>stream?.getTracks().forEach(track=>track.stop())
+    async function open() {
+      try {
+        stream=await navigator.mediaDevices.getUserMedia({audio:film,video:{
+          facingMode:{ideal:front?'user':'environment'},width:{ideal:film?1280:2160},height:{ideal:film?720:1620},
+        }})
+        if(closed) {stop();return}
+        video.srcObject=stream
+        stream.getVideoTracks()[0].onended=()=>{if(!closed) {setReady(false);setError(true);stop()}}
+        await video.play()
+        if(!closed) setReady(true)
+      } catch {
+        stop()
+        if(!closed) setError(true)
+      }
+    }
+    void open()
+    return ()=>{
+      closed=true
+      const current=recorder.current
+      if(current) {
+        current.onstop=current.onerror=current.ondataavailable=null
+        if(current.state!=='inactive') current.stop()
+        recorder.current=null
+      }
+      stop()
+      video.srcObject=null
+    }
+  },[front,film,attempt])
+
+  async function shutter() {
+    try {
+      if(!film) {
+        setReady(false)
+        const blob=await jpeg(pixels(view.current!))
+        if(view.current) shoot(new File([blob],t('Foto.jpg'),{type:blob.type}))
+        return
+      }
+      if(recording) {
+        if(recorder.current?.state==='recording') recorder.current.stop()
+        return
+      }
+      const stream=view.current!.srcObject as MediaStream
+      const mimeType=['video/webm;codecs=vp8,opus','video/mp4']
+        .find(m=>MediaRecorder.isTypeSupported(m))
+      const video=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:4_000_000})
+      recorder.current=video
+      const chunks:Blob[]=[]
+      let size=0,failed=false
+      video.ondataavailable=e=>{
+        if(e.data.size) {chunks.push(e.data);size+=e.data.size}
+        if(size>=100_000_000 && video.state==='recording') video.stop()
+      }
+      video.onerror=()=>{failed=true}
+      video.onstop=()=>{
+        setRecording(false)
+        if(failed || !size) {setError(true);setReady(false);return}
+        const type=(video.mimeType||chunks[0].type).split(';')[0]
+        shoot(new File(chunks,type==='video/mp4'?'Video.mp4':'Video.webm',{type}))
+      }
+      video.start(1000)
+      setRecording(true)
+    } catch {setError(true);setReady(false)}
+  }
+  return <>
+    <div className="captureFrame">
+      <video ref={view} playsInline muted autoPlay aria-label={t('Kamera')}/>
+      {!ready && <p role={error?'alert':'status'}>{error ?
+        film?t('Kamera und Mikrofon nicht verfügbar. Bitte den Zugriff prüfen.'):
+          scan?t('Keine Kamera verfügbar. Wählen Sie ein Bild oder erlauben Sie den Kamerazugriff.'):
+            t('Kamera nicht verfügbar. Bitte den Zugriff prüfen.') : t('Kamera wird geöffnet …')}</p>}
+      {recording && <span className="recording" role="status">{t('Aufnahme läuft')}</span>}
+    </div>
+    <footer>
+      {scan && <>
+        <input hidden ref={input} type="file" accept="image/*" onChange={event=>{
+          const file=event.target.files?.[0]
+          if(file) shoot(file)
+        }}/>
+        <button aria-label={t('Bild auswählen')} title={t('Bild auswählen')} onClick={()=>input.current?.click()}><ImagePlus/></button>
+      </>}
+      {undo && <button aria-label={t('Seite entfernen')} title={t('Seite entfernen')} onClick={undo}><Undo2/></button>}
+      {error ? <button onClick={()=>setAttempt(a=>a+1)}>{t('Erneut versuchen')}</button> :
+        <button className={'shutter'+(film?' film':'')} disabled={!ready} onClick={()=>void shutter()}
+          aria-label={recording?t('Aufnahme beenden'):film?t('Aufnahme starten'):t('Auslösen')}>
+          {recording?<Square/>:film?<Circle/>:<Camera/>}
+        </button>}
+      {!recording && !error && <button aria-label={t('Kamera wechseln')} title={t('Kamera wechseln')}
+        onClick={()=>setFront(!front)}><SwitchCamera/></button>}
+      {save && <button onClick={save}>{t('Sichern')}</button>}
+    </footer>
+  </>
+}
+
+function Edges({points,change}:{points:Corners;change:(points:Corners)=>void}) {
+  const move=(i:number,x:number,y:number)=>{
+    const limit=(v:number)=>Math.max(0,Math.min(1,v))
+    const next=points.slice() as Corners
+    next[i]={x:limit(x),y:limit(y)}
+    if(convex(next)) change(next)
+  }
+  return <div className="scanEdges">
+    <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points={points.map(p=>p.x+','+p.y).join(' ')} vectorEffect="non-scaling-stroke"/>
+    </svg>
+    {points.map(({x,y},i)=><button key={i} style={{left:x*100+'%',top:y*100+'%'}} aria-label={t('Ecke')+' '+(i+1)}
+      onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+      onPointerMove={e=>{
+        if(!e.currentTarget.hasPointerCapture(e.pointerId)) return
+        const rect=e.currentTarget.parentElement!.getBoundingClientRect()
+        move(i,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height)
+      }}
+      onKeyDown={e=>{
+        if(!e.key.startsWith('Arrow')) return
+        e.preventDefault()
+        move(i,x+(e.key==='ArrowRight'?.01:e.key==='ArrowLeft'?-.01:0),y+(e.key==='ArrowDown'?.01:e.key==='ArrowUp'?-.01:0))
+      }}/>)}
+  </div>
+}
+
+export function Capture({mode,close}:{mode:CaptureMode;close:(result?:File|string)=>void}) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  const image=useRef<HTMLImageElement>(null)
+  const [shot,setShot]=useState<File>()
+  const [url,setUrl]=useState('')
+  const [points,setPoints]=useState<Corners>()
+  const [pages,setPages]=useState<string[]>([])
+  const [message,setMessage]=useState('')
+  const [error,setError]=useState('')
+  const [text,setText]=useState<string>()
+  const session=useRef<AbortController>(null)
+  const doc=mode==='document',ocr=mode==='text',film=mode==='video'
+  const failed=t('Aufnahme konnte nicht verarbeitet werden.')
+  useLayoutEffect(()=>{
+    dialog.current!.showModal()
+    return ()=>session.current?.abort()
+  },[])
+  useLayoutEffect(()=>{
+    if(!shot) return
+    const src=URL.createObjectURL(shot)
+    setUrl(src)
+    return ()=>URL.revokeObjectURL(src)
+  },[shot])
+  function choose(file?:File) {
+    setText(undefined)
+    setError('')
+    setPoints(undefined)
+    setUrl('')
+    setShot(file)
+  }
+  async function process(action:'rotate'|'next'|'save'|'read') {
+    const controller=new AbortController()
+    session.current=controller
+    const {signal}=controller
+    const timer=setTimeout(()=>controller.abort(),90000)
+    setMessage(t('Bild wird verarbeitet …'))
+    setError('')
+    try {
+      const current=image.current
+      if(action==='rotate' && current) {
+        choose(new File([await jpeg(pixels(current,true))],'Scan.jpg',{type:'image/jpeg'}))
+      } else if(action==='read' && current) {
+        const result=await recognize(await jpeg(pixels(current)),signal,setMessage)
+        setText(result)
+        if(!result) setError(t('Kein Text erkannt. Sie können den Text eingeben oder neu aufnehmen.'))
+      } else {
+        const all=current && points ? [...pages,straighten(pixels(current),points).toDataURL('image/jpeg',.91)] : pages
+        if(action==='next') {
+          setPages(all)
+          choose()
+        } else {
+          setMessage(t('PDF wird erstellt …'))
+          const pdf=await scanPdf(all)
+          if(!signal.aborted) close(pdf)
+        }
+      }
+    } catch(e) {
+      setError(!ocr?failed:e instanceof Error && e.message==='models'?
+        t('Sprachdaten fehlen. Bitte Internetverbindung und freien Speicher prüfen.'):
+        t('Der Text konnte nicht erkannt werden. Bitte erneut versuchen.'))
+    } finally {
+      clearTimeout(timer)
+      setMessage('')
+    }
+  }
+  const editing=text!==undefined
+  return <dialog ref={dialog} className="capture" aria-label={t(titles[mode])} onCancel={e=>{e.preventDefault();close()}}>
+    <header>
+      <button aria-label={t('Abbrechen')} title={t('Abbrechen')} onClick={()=>close()}><X/></button>
+      <h2>{t(titles[mode])}{doc && pages.length>0 && ' · '+(pages.length+(shot?1:0))}</h2>
+      <span/>
+    </header>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+    {!shot ? !message && <CameraView mode={mode} shoot={choose}
+      save={pages.length?()=>void process('save'):undefined} undo={pages.length?()=>setPages(pages.slice(0,-1)):undefined}/> :
+    <>
+      {editing ? <textarea aria-label={t('Erkannter Text')} value={text} onChange={e=>setText(e.target.value)}/> :
+        <div className="captureFrame">
+          {url && (film ? <video src={url} controls playsInline onError={()=>setError(failed)}/> :
+            <div className="scanSheet">
+              <img src={url} ref={image} alt={t('Bild prüfen')} draggable={false} onError={()=>setError(failed)}
+                onLoad={e=>setPoints(doc?detectPage(pixels(e.currentTarget)):fullPage())}/>
+              {doc && points && <Edges points={points} change={setPoints}/>}
+            </div>)}
+        </div>}
+      {!message && <>
+        {doc && <p>{t('Ecken an den Seitenrand ziehen')}</p>}
+        {ocr && !editing && <p>{t('Erster Scan lädt 9 MB Sprachdaten. Erkennung auf diesem Gerät.')}</p>}
+        {film && shot.size>=100_000_000 && <p>{t('Aufnahme beendet. Größenlimit erreicht.')}</p>}
+        <footer>
+          <button aria-label={t('Neu aufnehmen')} title={t('Neu aufnehmen')} onClick={()=>choose()}><Camera/></button>
+          {(ocr||doc) && !editing && <button disabled={!points} aria-label={t('Drehen')} title={t('Drehen')}
+            onClick={()=>void process('rotate')}><RotateCw/></button>}
+          {doc ? <>
+            <button disabled={!points} aria-label={t('Ausschnitt zurücksetzen')} title={t('Ausschnitt zurücksetzen')}
+              onClick={()=>setPoints(fullPage())}><Scan/></button>
+            <button disabled={!points} aria-label={t('Seite hinzufügen')} title={t('Seite hinzufügen')}
+              onClick={()=>void process('next')}><FilePlus2/></button>
+            <button disabled={!points} onClick={()=>void process('save')}>{t('Sichern')}</button>
+          </> : ocr && !editing ? <button disabled={!points} onClick={()=>void process('read')}><ScanText/>{t('Text erkennen')}</button> :
+            <button disabled={editing?!text.trim():film?!!error:!points} onClick={()=>close(text??shot)}><Check/>{t('Einfügen')}</button>}
+        </footer>
+      </>}
+    </>}
+  </dialog>
+}

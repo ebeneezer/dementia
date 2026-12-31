@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>Dementia scannt den QR-Code auf Ihrem anderen Gerät, um Ihre Notizen abzugleichen.</string>
+  <string>Dementia verwendet die Kamera für Fotos, Videos, Dokumente, Text und QR-Codes zur Gerätefreigabe.</string>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Dementia nimmt auf Ihren Wunsch Audio für die geöffnete Notiz auf.</string>
+  <string>Dementia nimmt auf Ihren Wunsch Ton für Audio- und Videoaufnahmen auf.</string>
 </dict>
 </plist>

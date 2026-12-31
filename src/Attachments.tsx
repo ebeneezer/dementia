@@ -4,13 +4,14 @@ import {Node,type Editor} from '@tiptap/core'
 import {Plugin,PluginKey,NodeSelection,TextSelection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import {closeHistory} from '@tiptap/pm/history'
-import {Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,X,Check,FileText,Scan} from 'lucide-react'
+import {Camera,Video,ScanLine,ScanText,Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,X,Check,FileText,Scan} from 'lucide-react'
 import type {Store} from './storage'
 import type {Attachment} from './model'
 import {ingest,original,safeName} from './media'
 import {drawPreview,previewType} from './preview'
 import {saveFile,shareFile} from './files'
 import {android} from './platform'
+import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
 
 const pending=new PluginKey<DecorationSet>('inserting')
@@ -151,7 +152,7 @@ export function fileNode(actions:FileActions) {
   })
 }
 
-export function Attach({editor,actions,disabled}:{editor:()=>Editor|null;actions:FileActions;disabled:boolean}) {
+export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureMode)=>void;editor:()=>Editor|null;actions:FileActions;disabled:boolean}) {
   const [menu,setMenu]=useState(false)
   const input=useRef<HTMLInputElement>(null)
   const [recorder,setRecorder]=useState<MediaRecorder>()
@@ -175,6 +176,10 @@ export function Attach({editor,actions,disabled}:{editor:()=>Editor|null;actions
     target.current=editor()
     input.current!.accept=accept
     input.current!.click()
+  }
+  function start(mode:CaptureMode) {
+    setMenu(false)
+    capture(mode)
   }
   async function record() {
     setMenu(false)
@@ -217,6 +222,11 @@ export function Attach({editor,actions,disabled}:{editor:()=>Editor|null;actions
     {menu && <><div className="scrim" onClick={()=>setMenu(false)}/>
       <div className="menu" role="menu" onMouseDown={e=>e.preventDefault()}>
         <button role="menuitem" onClick={()=>choose('image/*,video/*')}><ImagePlus/>{t('Foto oder Video auswählen')}</button>
+        <button role="menuitem" onClick={()=>start('photo')}><Camera/>{t('Foto aufnehmen')}</button>
+        {typeof MediaRecorder!=='undefined' && <button role="menuitem" onClick={()=>start('video')}><Video/>{t('Video aufnehmen')}</button>}
+        <button role="menuitem" onClick={()=>start('document')}><ScanLine/>{t('Dokument scannen')}</button>
+        <button role="menuitem" onClick={()=>start('text')}><ScanText/>{t('Text scannen')}</button>
+        <hr/>
         {typeof MediaRecorder!=='undefined' && <button role="menuitem" onClick={()=>void record()}><Mic/>{t('Audio aufnehmen')}</button>}
         <button role="menuitem" onClick={()=>choose('')}><FilePlus2/>{t('Datei anhängen')}</button>
       </div></>}

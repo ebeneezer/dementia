@@ -64,3 +64,15 @@ echo 'Zweiter Start mit demselben lokalen Bestand, Ordnerdatei unverändert.'
 mkdir -p artifacts
 ditto -c -k --keepParent "$app" artifacts/Dementia-Mac.zip
 shasum -a 256 artifacts/Dementia-Mac.zip
+
+# Use the same production frontend on Apple Silicon. Keep simulated permissions
+# and printed samples separate from the two launches of the actual app above.
+plutil -extract NSCameraUsageDescription raw "$plist" >/dev/null
+plutil -extract NSMicrophoneUsageDescription raw "$plist" >/dev/null
+export OCR_TEST_DIR="$RUNNER_TEMP/ocr-models"
+mkdir -p "$OCR_TEST_DIR"
+for lang in deu eng fra spa; do
+  curl -fsSL --retry 3 --max-time 60 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$lang.traineddata" -o "$OCR_TEST_DIR/$lang.traineddata"
+done
+npx playwright install webkit
+npx playwright test tests/capture.spec.ts --browser=webkit --workers=1

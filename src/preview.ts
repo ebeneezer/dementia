@@ -16,8 +16,9 @@ export async function drawPreview(store:Store,file:Attachment,width:number,page=
   if(previewType(file)==='pdf') {
     const pdf=await import('pdfjs-dist')
     pdf.GlobalWorkerOptions.workerSrc=(await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+    // JPEG scans can crash WebKit's offscreen PDF decoder. Use PDF.js sampling.
     const task=pdf.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false,useSystemFonts:true,
-      enableXfa:false,maxImageSize:16_777_216})
+      enableXfa:false,isImageDecoderSupported:false,isOffscreenCanvasSupported:false,maxImageSize:16_777_216})
     try {
       const doc=await task.promise
       const sheet=await doc.getPage(page)

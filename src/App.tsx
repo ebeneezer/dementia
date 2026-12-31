@@ -1,3 +1,4 @@
+import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
 import {android} from './platform'
 import {t,locale} from './language'
@@ -69,6 +70,7 @@ export default function App({ store }: { store: Store }) {
   useSyncExternalStore(sync.subscribe, sync.snapshot)
   const [backup,setBackup]=useState<'save'|'restore'>()
   const [file,setFile]=useState<SelectedFile>()
+  const [capture,setCapture]=useState<{mode:CaptureMode;editor:Editor;pos:number}>()
   const [fileError,setFileError]=useState('')
   const actions:FileActions={store,open:setFile,error:setFileError,busy:delta=>sync.fileActivity(delta)}
   const [problem, setProblem] = useState('')
@@ -183,7 +185,7 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current && !file && !sync.insertingFiles
+  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current && !file && !capture && !sync.insertingFiles
   writer.onReceive = entry => {
     if (entry.kind === 'document' && latest.current?.id === entry.id && editor.current && scroll.current) {
       latest.current = entry
@@ -258,6 +260,7 @@ export default function App({ store }: { store: Store }) {
     const back = (event: PopStateEvent) => {
       setMenu(false)
       setFile(undefined)
+      setCapture(undefined)
       setPane(event.state?.pane === 'editor' ? 'editor' : event.state?.pane === 'list' ? 'list' : 'folders')
     }
     const retry = () => { if (document.visibilityState === 'hidden') void writer.flush() }
@@ -558,7 +561,13 @@ export default function App({ store }: { store: Store }) {
       onClick={() => {const ed = editor.current!;toggleList(ed,'task');ed.view.focus()}}><ListChecks /></Action>
     <Action label={t('Strichliste')} disabled={!current || trash} pressed={toolbar?.kind === 'dash'}
       onClick={() => {const ed = editor.current!;toggleList(ed,'dash');ed.view.focus()}}><ListMinus /></Action>
-    <Attach editor={()=>editor.current} actions={actions} disabled={!current || trash}/>
+    <Attach editor={()=>editor.current} actions={actions} disabled={!current || trash} capture={mode=>{
+      const ed=editor.current
+      if(!ed || !ed.isEditable) return
+      setCapture({mode,editor:ed,pos:ed.state.selection.from})
+      ed.view.dom.blur()
+      if(history.state?.pane==='editor') history.pushState({...history.state,capture:true},'')
+    }}/>
     <Action label={t('Tabelle einfügen')} disabled={!current || trash || toolbar?.table}
       onClick={() => insertTable(editor.current!)}><Table2 /></Action>
   </>
@@ -762,6 +771,19 @@ export default function App({ store }: { store: Store }) {
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
+    {capture && <Capture mode={capture.mode} close={result=>{
+      setCapture(undefined)
+      if(history.state?.capture) history.back()
+      if(!result) return
+      const {editor:ed,pos}=capture
+      if(ed!==editor.current || ed.isDestroyed || !ed.isEditable) {
+        setFileError(t('Einfügestelle nicht mehr vorhanden. Bitte erneut anhängen.'))
+      } else if(typeof result==='string') {
+        ed.commands.setTextSelection(pos)
+        ed.view.pasteText(result)
+        ed.view.focus()
+      } else void insertFiles(ed,actions,[result],pos)
+    }}/>}
     {file && <FileDialog selected={file} store={store} close={()=>{
       setFile(undefined)
       if(history.state?.attachment) history.back()

@@ -1,4 +1,4 @@
-"""Keep the three private /releases/latest/download/ links on the same build."""
+"""Keep the three public /releases/latest/download/ links on the same build."""
 import hashlib
 import json
 import re
@@ -7,6 +7,7 @@ import subprocess
 
 
 REPO = 'ebeneezer/dementia'
+REPO_ID = 1516479781
 
 
 def api(path, *args):
@@ -22,8 +23,9 @@ def verify(release, expected):
 
 def prepare(directory, build, version, log, mac, apk, web):
     match = re.search(r'git log -1 --format=%H[^\n]*\n[^\n]*?\b([0-9a-f]{40})\b', log)
-    if not match or not api('')['private']:
-        raise RuntimeError('Mac-Commit oder privates Repository nicht bestätigt')
+    repo = api('')
+    if not match or repo.get('id') != REPO_ID or repo.get('full_name') != REPO or repo.get('visibility') != 'public':
+        raise RuntimeError('Mac-Commit oder öffentliches Ziel-Repository nicht bestätigt')
     commit = match[1]
     tag = f'build-{build}'
     latest = api('/releases/latest')
