@@ -59,6 +59,15 @@ test('Aufnahme verweigert und abgebrochen, keine Änderung',async({page})=>{
 test('Foto und Video erst nach Freigabe am Cursor einfügen, Kamera schließen',async({page,browserName})=>{
   test.skip(browserName!=='chromium','Synthetische Aufnahme mit Canvas und Web Audio')
   await page.addInitScript(()=>{
+    // The test system may take longer than one recording interval to
+    // initialize the encoder. Wait for actual output before stopping it.
+    const start=MediaRecorder.prototype.start
+    MediaRecorder.prototype.start=function(timeslice?:number) {
+      this.addEventListener('dataavailable',e=>{
+        if(e.data.size) document.body.dataset.encoded='true'
+      })
+      start.call(this,timeslice)
+    }
     Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async({audio}:{audio:boolean})=>{
       const c=document.createElement('canvas')
       c.width=640;c.height=480
@@ -99,7 +108,7 @@ test('Foto und Video erst nach Freigabe am Cursor einfügen, Kamera schließen',
   expect(await page.locator('.attachment').evaluate(el=>[el.previousSibling?.textContent,el.nextSibling?.textContent])).toEqual(['Links','Rechts'])
   await capture(page,'Video aufnehmen')
   await button(page,'Aufnahme starten').click()
-  await page.waitForTimeout(1200)
+  await page.waitForFunction(()=>document.body.dataset.encoded==='true',null,{timeout:12000})
   await button(page,'Aufnahme beenden').click()
   await expect.poll(()=>page.locator('.capture video[controls]').evaluate(e=>(e as HTMLVideoElement).videoWidth)).toBe(640)
   await button(page,'Einfügen').click()
