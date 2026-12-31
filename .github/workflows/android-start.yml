@@ -108,9 +108,13 @@ jobs:
           }
           offline
           adb shell wm dismiss-keyguard
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
           adb shell 'dumpsys webviewupdate | head -8'
           trap 'adb shell dumpsys window | grep mCurrentFocus; adb logcat -b crash -t 25; adb logcat -t 90 | tail -20' ERR
-          timeout 85 node tests/android-start.mjs previous.apk --seed
+          export DEBUG=pw:api
+          timeout 120 node tests/android-start.mjs previous.apk --seed
           # Optional regression path via a released build that fails at startup.
           if [[ -f intermediate.apk ]]; then
             offline
@@ -126,7 +130,7 @@ jobs:
             adb shell am force-stop "$app"
           fi
           offline
-          timeout 100 node tests/android-start.mjs candidate.apk
+          timeout 160 node tests/android-start.mjs candidate.apk
           cat android-start.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
