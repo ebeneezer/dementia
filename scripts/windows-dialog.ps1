@@ -8,12 +8,24 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
 # Enumerate the actual dialog handles and filter by process before use.
 Add-Type -TypeDefinition @'
 using System;
+using System.Text;
 using System.Runtime.InteropServices;
 public static class DementiaDialog {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string name);
     [DllImport("user32.dll")]
     static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr control, uint message, IntPtr param, StringBuilder value);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    public static extern bool PostMessage(IntPtr control, uint message, IntPtr param, IntPtr value);
+    public static string Text(IntPtr edit, string name) {
+        var buffer = new StringBuilder(512);
+        SendMessage(edit, 0x000D, (IntPtr)buffer.Capacity, buffer); // WM_GETTEXT
+        if (buffer.Length > 0 && !String.IsNullOrEmpty(name))
+            SendMessage(edit, 0x000C, IntPtr.Zero, new StringBuilder(name)); // WM_SETTEXT
+        return buffer.ToString();
+    }
     public static IntPtr Find(uint owner) {
         IntPtr h = IntPtr.Zero;
         while ((h = FindWindowEx(IntPtr.Zero, h, "#32770", null)) != IntPtr.Zero) {
@@ -33,15 +45,19 @@ for ($n = 0; $n -lt 65; ++$n) {
         $edit = $items | Where-Object { $_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -in '1001','1148' } | Select-Object -First 1
         $id = if ($Filename -eq 'cancel') { '2' } else { '1' }
         $button = $items | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.AutomationId -eq $id } | Select-Object -First 1
-        if ($edit -and $button) {
-            $value = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-            Write-Host "Dateivorschlag $($value.Current.Value)"
+        if ($edit.Current.NativeWindowHandle -and $button.Current.NativeWindowHandle) {
+            $path = ''
             if ($id -eq '1') {
-                if ($Filename -notmatch '^[a-zA-Z0-9_-]+\.[a-z]+$') { throw 'Unexpected filename' }
-                $value.SetValue((Join-Path $env:RUNNER_TEMP $Filename))
+                if ($Filename -notmatch '^[a-zA-Z0-9_-]+[.][a-z]+$') { throw 'Unexpected filename' }
+                $path = Join-Path $env:RUNNER_TEMP $Filename
             }
-            $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-            exit 0
+            $suggestion = [DementiaDialog]::Text($edit.Current.NativeWindowHandle, $path)
+            if ($suggestion) {
+                Write-Host "Dateivorschlag $suggestion"
+                # BM_CLICK on the dialog's own Save or Cancel button.
+                if (![DementiaDialog]::PostMessage($button.Current.NativeWindowHandle, 0x00F5, 0, 0)) { throw 'Dialog button' }
+                exit 0
+            }
         }
     }
     Start-Sleep -Milliseconds 150
