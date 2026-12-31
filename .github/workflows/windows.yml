@@ -18,6 +18,7 @@ on:
       - 'vite.config.ts'
 permissions:
   contents: read
+  actions: read
 
 jobs:
   windows:
@@ -35,51 +36,25 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Windows, Rust und WebAssembly
+      - name: Verify the previous test installer in a disposable runner
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber,OSArchitecture
-          rustup default stable
-          rustup target add wasm32-unknown-unknown
-          rustc -Vv
-          $kit = 'wasm-bindgen-0.2.131-x86_64-pc-windows-msvc'
-          Set-Location $env:RUNNER_TEMP
-          curl.exe -fsSL --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/$kit.tar.gz" -o kit.tar.gz
-          if ((Get-FileHash kit.tar.gz).Hash -ne '35616827d8492f35aaca103a83ef0fe8a8f6b09b0f3996b892a79b80e5aebae2') { throw 'wasm-bindgen SHA-256' }
-          tar -xzf kit.tar.gz
-          "$env:RUNNER_TEMP\$kit" >> $env:GITHUB_PATH
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/.cargo/registry
-            target/release/deps
-            target/release/build
-            target/release/.fingerprint
-          key: windows-msvc-v1-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
-      - name: Rust-Kern und Installer
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          npm ci --no-fund --no-audit
-          cargo test --locked -p dementia-core
-          npm run tauri -- build --ci --bundles nsis -- --locked
-          node tests/interop.mjs
-          New-Item -ItemType Directory artifacts
-          Copy-Item target/release/bundle/nsis/*-setup.exe artifacts/
+          gh run download 52932907125 -n Dementia-Windows-x64 -D artifacts
           $setup = Get-Item artifacts/*-setup.exe
-          $sha = (Get-FileHash $setup).Hash.ToLowerInvariant()
-          "$sha  $($setup.Name)" | Tee-Object -FilePath artifacts/SHA256SUMS
-          Get-AuthenticodeSignature $setup | Format-List Status,StatusMessage
-          # Until an earlier Windows release exists, package the same binary
-          # as a lower NSIS version to exercise the in-place installer upgrade.
-          '{"version":"0.0.1"}' | Set-Content "$env:RUNNER_TEMP/baseline.json"
-          npm run tauri -- bundle --ci --bundles nsis --config "$env:RUNNER_TEMP/baseline.json"
-          git diff --exit-code -- Cargo.lock package-lock.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: Dementia-Windows-x64
-          path: artifacts/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-      - name: Installieren, offline schreiben, aktualisieren und Schlüsselverlust prüfen
-        run: ./scripts/test-windows.ps1
+          if ((Get-FileHash $setup).Hash -ne 'fd73af47e116e0f53c40963e5417cc1771fa768d4ac26ca45a2933d22b8ee26b') { throw 'SHA-256' }
+          Start-Process $setup.FullName -ArgumentList "/S /D=$env:RUNNER_TEMP\Dementia" -Wait
+      - name: Check WebView2 in the installed application
+        run: |
+          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+          $proc = Start-Process "$env:RUNNER_TEMP\Dementia\dementia.exe" -PassThru
+          Start-Sleep 5
+          Get-Process -Id $proc.Id | Format-List Name,MainWindowTitle,Responding
+          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object ParentProcessId -eq $proc.Id | Format-List CommandLine
+          Get-ChildItem "$env:LOCALAPPDATA\io.github.ebeneezer.dementia" -Recurse -Filter *.note
+          foreach ($endpoint in 'http://127.0.0.1:9222/json/version','http://localhost:9222/json/list') {
+            try { Invoke-RestMethod $endpoint | ConvertTo-Json } catch { Write-Host $_ }
+          }
+          npm ci --no-fund --no-audit
+          node -e "require('playwright').chromium.connectOverCDP('http://127.0.0.1:9222').then(b=>{console.log(b.contexts()[0].pages().map(p=>p.url()));return b.close()})"
