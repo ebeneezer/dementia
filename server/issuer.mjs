@@ -2,10 +2,13 @@ import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFileSync, existsSync } from 'node:fs'
 import { AwsClient } from 'aws4fetch'
-import { afterMonth } from './inactivity.mjs'
+import { expiresAt } from './inactivity.mjs'
 import { retention, save } from './retention.mjs'
 import { sharing } from './sharing.mjs'
 import { check, Failure, uuid } from './validation.mjs'
+import { origins, bucketState } from './buckets.mjs'
+import { registry } from './pool.mjs'
+export {origins}
 
 const endpoint = 'https://dementia.mraus.de'
 const root = 'dementia/v1/'
@@ -13,21 +16,39 @@ const records = root+'records/'
 const hex = /^[a-f0-9]{64}$/
 const tag = /^"[a-f0-9]{32}"$/
 const digest = value => createHash('sha256').update(value).digest('hex')
-export const origins = new Set(['https://dev.ts.mraus.de:4174','tauri://localhost','https://tauri.localhost',
-  'http://tauri.localhost', ...['localhost','127.0.0.1'].flatMap(h=>[4173,5173].map(p=>'http://'+h+':'+p))])
 
-// The server key is restricted to this fixed set of private buckets. No
-// create/delete permissions, admin API, or app encryption keys are required.
-export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, client = new AwsClient({
+// The public issuer never receives bucket creation or deletion credentials.
+export function storage({buckets:seed,dynamic,accessKeyId,secretAccessKey,activityPath}, client = new AwsClient({
   service:'s3',region:'us-east-1',accessKeyId,secretAccessKey,retries:0,
 })) {
-  check(buckets.length && new Set(buckets).size===buckets.length &&
-    buckets.every(b=>/^dementia-auto-[a-f0-9]{24}$/.test(b)))
+  const pool=dynamic ? registry(activityPath,client) : null
+  const buckets=()=>pool ? pool.buckets : seed
+  check(pool || seed.length && new Set(seed).size===seed.length &&
+    seed.every(b=>/^dementia-auto-[a-f0-9]{24}$/.test(b)))
   const accounts = new Map()
   // A reserved slot has no S3 objects or signing rights. Serialize its
   // transition with claim and publish. The S3 claim wins after a crash.
   const file=activityPath && activityPath+'.reservations'
   let reservations=file && existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) : {}
+  // Old provisional reservations contained only a verifier and a timestamp.
+  // They can migrate without keeping an empty physical bucket assigned.
+  if(pool && Object.keys(reservations).some(k=>k.startsWith('dementia-auto-'))) {
+    reservations=Object.fromEntries(Object.values(reservations).map(r=>[r.owner,r]))
+    save(file,reservations)
+  }
+  function expireReservations() {
+    const next={...reservations}
+    let changed=false
+    for(const [key,{last}] of Object.entries(reservations)) {
+      if(Number.isSafeInteger(last) && expiresAt(last)<=Date.now()) {
+        delete next[key]
+        changed=true
+      }
+    }
+    if(!changed) return
+    if(file) save(file,next)
+    reservations=next
+  }
   function reserve(bucket,owner) {
     const next={...reservations}
     if(owner) next[bucket]={owner,last:Date.now()}
@@ -37,7 +58,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   }
   const tickets=new Map()
   const activity = activityPath && existsSync(activityPath) ? JSON.parse(readFileSync(activityPath,'utf8')) : {}
-  const leases=activityPath && retention(activityPath,accounts,activity)
+  const leases=activityPath && retention(activityPath,accounts,activity,pool)
   const shares=activityPath && sharing(activityPath,bucket=>{
     const account=accounts.get(bucket)
     if(account?.etag && !leases.blocked(bucket)) return account.initial
@@ -78,20 +99,30 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     return data.storage
   }
   async function load() {
-    const entries = await Promise.all(buckets.map(async bucket=>{
+    const entries=[]
+    const names=buckets()
+    for(let i=0;i<names.length;i+=16) entries.push(...await Promise.all(names.slice(i,i+16).map(async bucket=>{
       if(leases?.blocked(bucket)) return [bucket,null]
       const claim=await object(bucket,'claim')
       const manifest=await object(bucket,'access')
       check(!manifest || claim,503)
-      if (!claim) return [bucket,null]
+      if (!claim) {
+        if(pool) {
+          // Quarantine an unexpected object without blocking other libraries.
+          if(await bucketState(client,bucket)!=='empty') return [bucket,undefined]
+          if(!Object.hasOwn(activity,bucket)) touch(bucket)
+        }
+        return [bucket,null]
+      }
       check(hex.test(claim.data.owner),503)
       return [bucket,{initial:claim.data.owner,etag:manifest?.etag,
         grants:manifest ? validate(manifest.data) : claim.data}]
-    }))
+    })))
     accounts.clear()
     for (const [bucket,entry] of entries) {
       accounts.set(bucket,entry)
-      if(entry && reservations[bucket]) reserve(bucket,null)
+      const key=pool ? entry?.initial:bucket
+      if(entry && reservations[key]) reserve(key,null)
     }
   }
   function find(verifier) {
@@ -104,7 +135,13 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     const next=pending.then(async()=>{
       if(!leases) return
       if(!accounts.size) await load()
-      const result=await leases.review(async bucket=>!await object(bucket,'claim') && !await object(bucket,'access'))
+      expireReservations()
+      if(pool) {
+        const ready=await pool.collect()
+        if(ready) { accounts.set(ready,null); touch(ready) }
+      }
+      const result=await leases.review(async bucket=>pool ? await bucketState(client,bucket)==='absent'
+        : !await object(bucket,'claim') && !await object(bucket,'access'))
       shares.prune()
       return result
     })
@@ -121,21 +158,26 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     }
     if (req.op==='release') {
       check(pair?.[1].etag && typeof req.reservation==='string' && hex.test(req.reservation),403)
-      const source=buckets.find(b=>reservations[b]?.owner===digest(req.reservation))
+      const source=Object.keys(reservations).find(b=>reservations[b]?.owner===digest(req.reservation))
       if(source && !accounts.get(source) && source!==pair[0]) reserve(source,null)
       return {}
     }
     if ((req.op==='reserve'||req.op==='claim') && !pair) {
       check(![...accounts.values()].some(a=>a?.initial===verifier),403)
-      // Only unused reservations can lapse. A durable claim always wins.
-      for (const b of buckets) {
-        const last=reservations[b]?.last
-        if(!accounts.get(b) && Number.isSafeInteger(last) && afterMonth(last)<=Date.now()) reserve(b,null)
-      }
-      const held=buckets.find(b=>!leases?.blocked(b) && reservations[b]?.owner===verifier)
-      const bucket=held || buckets.find(b=>!leases?.blocked(b) && !accounts.get(b) && !reservations[b])
-      check(bucket,409)
+      expireReservations()
+      const held=pool ? (reservations[verifier] && verifier)
+        : seed.find(b=>!leases?.blocked(b) && reservations[b]?.owner===verifier)
       if(!held) onNew()
+      if(pool && req.op==='reserve') {
+        if(!held || Date.now()-reservations[held].last>=60000) reserve(verifier,verifier)
+        return {provisional:true}
+      }
+      let bucket=(!pool && held) || buckets().find(b=>!leases?.blocked(b) && accounts.get(b)===null && !reservations[b])
+      if(pool) {
+        if(!bucket) bucket=await pool.allocate()
+        else check(await bucketState(client,bucket)==='empty',503)
+      }
+      check(bucket,409)
       if(req.op==='reserve') {
         if(!held || Date.now()-reservations[bucket].last>=60000) reserve(bucket,verifier)
         return {bucket,provisional:true}
@@ -143,7 +185,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
       touch(bucket)
       await object(bucket,'claim',JSON.stringify({owner:verifier}))
       accounts.set(bucket,{initial:verifier,grants:{owner:verifier}})
-      if(held) reserve(bucket,null)
+      if(held) reserve(held,null)
       return {bucket}
     }
     check(pair,403)
@@ -249,7 +291,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     if(action==='offer') {
       // Showing a QR must not commit an empty reservation. Delivery
       // still requires an active grant and the original sender's proof.
-      check(find(verifier)?.[1].etag || buckets.some(b=>reservations[b]?.owner===verifier),403)
+      check(find(verifier)?.[1].etag || Object.values(reservations).some(r=>r.owner===verifier && expiresAt(r.last)>now),403)
       check(!item && tickets.size<256,429)
       tickets.set(ticket,{creator:verifier,offer:true,receiver:null,box:null,until:now+180000})
       return {}

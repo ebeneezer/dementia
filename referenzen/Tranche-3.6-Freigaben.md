@@ -14,11 +14,11 @@ Für jede Freigabe den Umfang aus dem aktuellen Bestand des Eigentümers ableite
 
 ## Testvorschau für Build 3009
 
-Build 3009 aktiviert Freigaben für alle vier Vorschau-Clients. Er benötigt den [erweiterten Vergabedienst](../server/README.md). Verwenden Sie für die Erprobung separate Testbestände. Die Geräteabnahme steht noch aus.
+Build 3009 aktiviert Freigaben für alle vier Vorschau-Clients. Der [erweiterte Vergabedienst](../server/README.md) läuft in Oldfire. Verwenden Sie für die Erprobung separate Testbestände. Die Geräteabnahme steht noch aus.
 
 ### Bedienung
 
-1. Der Empfänger öffnet **Mit mir geteilt** und gibt den dort angezeigten Kontaktcode an den Eigentümer weiter. Ein Kontaktcode beginnt mit `D3.` und enthält die Kennung des Bestands und einen Fingerabdruck des öffentlichen Schlüssels. Ein Gerätecode wird hier abgewiesen.
+1. Der Empfänger öffnet **Mit mir geteilt** und gibt **Mein Kontaktcode** an den Eigentümer weiter. Gekoppelte Geräte teilen eine Identität. Zum Selbsttest eignet sich ein zweites Browserprofil mit eigenem Cloud-Bestand. Ein Kontaktcode beginnt mit `D3.` und enthält die Kennung des Bestands und einen Fingerabdruck des öffentlichen Schlüssels. Ein Gerätecode wird hier abgewiesen.
 2. Der Eigentümer öffnet **Notiz teilen** oder **Ordner teilen**, wählt **Person einladen** und gibt den Kontaktcode ein. Voreinstellung ist **Nur ansehen**. Das Recht **Bearbeiten** erlaubt Änderungen an Text und Formatierung. Die Verwaltung von Dateien und Ordnerstruktur bleibt beim Eigentümer.
 3. Der Empfänger nimmt die Einladung unter **Mit mir geteilt** an. Erst dann erhält er Zugriff. Ein geteilter Ordner besitzt eine eigene Suche. Über **Freigabe verlassen** kann der Empfänger selbst austreten.
 4. Über das Teilen-Symbol verwaltet der Eigentümer Rollen und offene Einladungen. **Zugriff entziehen** betrifft eine Person, **Nicht mehr teilen** beendet alle direkten Freigaben dieses Originals. Ein unabhängiger Zugriff über einen Ordner bleibt bestehen. **Geteilt über** führt zur Verwaltung dieses Ordners.
@@ -38,4 +38,8 @@ Build 3009 aktiviert Freigaben für alle vier Vorschau-Clients. Er benötigt den
 
 Mit drei getrennten Browserprofilen in Chromium und WebKit geprüft wurden die Einladung, die Annahme, die Rollen, der direkte Zugriff auf einen Bildanhang, parallele Änderungen in verschiedenen Absätzen, der Entzug bei einem getrennten Bearbeiter, Wiederverbindung, Neustart, der fortbestehende Zugang des Lesers und die Beendigung für alle. Geprüft wurden auch spätere Ergänzungen in Unterordnern, Suche, Verschieben in beide Richtungen mit Abbruch, der Verweis auf den zuständigen Ordner, Rollenwechsel, Widerruf einer Einladung und Austritt.
 
-Offen bleiben die Abnahme auf den installierten Clients und der Vergleich aller vier Plattformen. Windows muss einmal freigeben und im zweiten Durchgang beim Entzug offline sein. Vor einer Veröffentlichung sind außerdem die Behandlung überlappender Textkonflikte, das Speicherkontingent und der Betrieb des Dienstes zu prüfen. Die verschlüsselten Freigabedaten liegen derzeit lokal bei einer einzigen schreibenden Dienstinstanz. Die spätere Sperrfunktion aus Tranche 4 muss die Liste der gesperrten Einträge liefern. Der Kern testet die Sperre bereits mit vorgegebenen Kennungen.
+Der Empfänger im Dreiertest benutzt ein 360 × 720 Pixel großes Fenster. Das deckt einen Fehler ab, bei dem die mobile Navigation auch Einladungen im Dialog ausblendete. In einem weiteren Versuch mit zwei schmalen Fenstern konnte der Eigentümer einladen und den Zugriff wieder entziehen.
+
+Im Oldfire-Labor liefen die beiden Bestände in getrennten Test-Buckets. Der Vergabedienst lief lokal mit demselben Code wie auf Oldfire. Eine Notiz mit Bild wurde in WebKit mit Rust geteilt, im schmalen Chromium-Fenster mit Rust bearbeitet und anschließend wieder entzogen. Der öffentliche Dienst wurde getrennt geprüft. Die vier erlaubten Client-Ursprünge erhielten die erwartete Antwort. Der Dienst wies einen unberechtigten Listenabruf und eine unberechtigte Medienübertragung zurück.
+
+Offen bleiben die Abnahme auf den installierten Clients und der Vergleich aller vier Plattformen. Windows muss einmal freigeben und im zweiten Durchgang beim Entzug offline sein. Vor einem regulären Betrieb bleiben überlappende Textkonflikte, Speicherkontingent und Lastverhalten zu prüfen. Die verschlüsselten Freigabedaten liegen derzeit lokal bei einer einzigen schreibenden Dienstinstanz. Die spätere Sperrfunktion aus Tranche 4 muss die Liste der gesperrten Einträge liefern. Der Kern testet die Sperre bereits mit vorgegebenen Kennungen.

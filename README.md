@@ -27,13 +27,23 @@ Dementia is a free, offline-first notes app for **macOS, Windows, Android and th
 - **Add a photo from your phone.** Open the same note on a linked phone, place the cursor and tap the paperclip. Choose **Take Photo** or **Choose Photo or Video**. The attachment appears on your other devices after sync. You can also insert a photo into a table cell.
 - **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
-- **Keep the originals.** Open an attachment to view, rename or save it. On Android, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
+- **Keep the originals.** Open an attachment to view, rename or save it. Scroll through text files and multi-page PDFs directly in the viewer. On Android, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
 
 Dementia follows your device or browser language settings and supports English and German. Text recognition runs locally. The first use downloads about 9 MB of [Tesseract language data](public/ocr-licenses.html) for English, French, German and Spanish. Subsequent scans work offline while the models are cached.
 
+## Share a note or folder
+
+[Build 3009](https://github.com/ebeneezer/dementia/releases/tag/build-3009) enables sharing on all four clients. To try it yourself, use two independent Dementia Cloud libraries with test data. A second browser profile works. Paired devices share one identity.
+
+1. The recipient opens **Shared with Me** in the folder list and copies **My Contact Code**. This code starts with `D3.`. Keep device and recovery codes private.
+2. The owner chooses **Share Note** or **Share Folder**, selects **Invite Someone** and pastes the contact code. The default is **View Only**. **Can Edit** covers text and formatting. A shared folder includes its subfolders and new notes.
+3. The recipient accepts the invitation under **Shared with Me**. Keep an owner's device online to relay edits to the original and other recipients.
+
+The owner can choose **Remove Access** for one person or **Stop Sharing** for everyone with direct access. Access through a shared parent folder is managed on that folder. Offline clients apply revocation when they reconnect. Previously exported copies remain with their recipients.
+
 ## Sync and recovery
 
-Pair only your own devices. Pairing grants access to the entire library. Invitations for individual notes and folders are [planned](BEDIENKONZEPT.md#notizen-und-ordner-teilen).
+Pair only your own devices. Pairing grants access to the entire library.
 
 New profiles can reserve a preview cloud slot automatically when online. Capacity is limited. You can keep writing locally when offline or when no slot is available. You can also configure your own S3-compatible storage.
 
@@ -66,6 +76,7 @@ Open the localhost URL printed by Vite. Load the app once before trying an offli
 ```sh
 npx playwright install chromium
 npm test
+npm run test:sharing
 ```
 
 Windows x64 is in testing on [the Windows branch](https://github.com/ebeneezer/dementia/tree/ci/windows-tranche-3-5). With MSVC, the Windows SDK and WebView2, run `npm run tauri -- build --ci --bundles nsis -- --locked`. The [Windows test report](referenzen/Windows-Pruefstand.md) covers the unsigned installer, checksum and remaining device checks.

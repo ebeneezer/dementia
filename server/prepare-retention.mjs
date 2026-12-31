@@ -1,7 +1,7 @@
 // Run on Dev only. Keep both owner and admin access out of the containers.
 import {execFileSync} from 'node:child_process'
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
-import {createHash} from 'node:crypto'
+import {pruneRules,put} from './buckets.mjs'
 import {AwsClient} from 'aws4fetch'
 import assert from 'node:assert/strict'
 import {isDeepStrictEqual} from 'node:util'
@@ -10,7 +10,7 @@ assert(['lab','preview'].includes(env))
 const path=process.env.HOME+'/.config/dementia/issuer-'+env+'/'
 const {owner,application,group,buckets}=JSON.parse(readFileSync(path+'setup.json'))
 assert(group==='dementia-auto-'+env)
-assert.equal(buckets.length,env==='lab'?2:10)
+assert(env==='lab'?buckets.length===2:buckets.length>0)
 const file=path+'prune.json'
 const uid=group+'-prune'
 if(!existsSync(file)) {
@@ -33,29 +33,20 @@ for(const b of buckets) {
     return r.json()
   }
   const policy=await get()
-  const arn='arn:aws:s3:::'+b,Principal={AWS:'arn:aws:iam:::user/'+uid}
-  const rules=[
-    {Effect:'Allow',Principal,Action:['s3:ListBucket','s3:GetBucketVersioning'],Resource:arn},
-    {Effect:'Allow',Principal,Action:'s3:GetObject',Resource:arn+'/dementia/v1/claim'},
-    {Effect:'Allow',Principal,Action:'s3:DeleteObject',Resource:['claim','access','records/*','media/*'].map(k=>arn+'/dementia/v1/'+k)}
-  ]
-  const existing=policy.Statement.filter(r=>r.Principal?.AWS===Principal.AWS)
+  const rules=pruneRules(b,uid,env==='preview')
+  const existing=policy.Statement.filter(r=>r.Principal?.AWS===rules[0].Principal.AWS)
   if(existing.length) {
     if(isDeepStrictEqual(existing,rules)) continue
-    // Upgrade only the documented T2 grant. Preserve every other statement.
-    const previous=structuredClone(rules)
-    previous[2].Resource.pop()
+    const previous=pruneRules(b,uid,false)
+    if(!isDeepStrictEqual(existing,previous)) previous[2].Resource.pop()
     assert.deepEqual(existing,previous)
+    existing[0].Action=rules[0].Action
     existing[2].Resource=rules[2].Resource
   } else {
     assert(policy.Statement.length===2 && policy.Statement.every(r=>r.Principal.AWS==='arn:aws:iam:::user/'+application.uid))
     policy.Statement.push(...rules)
   }
-  const body=JSON.stringify(policy)
-  const r=await client.fetch(url,{method:'PUT',body,redirect:'error',signal:AbortSignal.timeout(10000),
-    headers:{'Content-MD5':createHash('md5').update(body).digest('base64'),
-      'X-Amz-Content-Sha256':createHash('sha256').update(body).digest('hex')}})
-  assert(r.ok)
+  await put(client,b,'?policy',JSON.stringify(policy))
   assert.deepEqual(await get(),policy)
 }
 console.log(env,buckets.length,'Bucket-Regeln geprüft')

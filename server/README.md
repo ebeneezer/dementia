@@ -63,7 +63,7 @@ Der Client erzeugt eine UUID für den verschlüsselten Bestand. Der Dienst erken
 
 Zur Kontrolle im Containerhost `docker compose ps`, `docker compose logs --tail 30 issuer prune` und `docker exec dementia-issuer node /app/inactivity.mjs /run/issuer.json` verwenden. Der letzte Befehl zeigt die rechnerische Frist vor der zusätzlichen Sicherheitsminute. Ein freier Platz ohne Zeitstempel erscheint als `unknown`. Bei Fehlern den Wartungsdienst anhalten, den betroffenen Auftrag und die Objektliste prüfen. Sperren und Quittungen bei einem Versionswechsel beibehalten. Bei noch offenen Aufträgen keine ältere Vergabe ohne Sperrprüfung starten.
 
-## D-30 – Freigaben für Originale im lokalen Prüfstand
+## D-30 – Freigaben für Originale ab Vorschau 3009
 
 [Der Freigabedienst](sharing.mjs) nutzt den vorhandenen POST-Endpunkt `/v1/storage`. Jede Anfrage enthält `op: "share"`, `action`, `bucket` und `proof` des **eigenen** Bestands. Die Vergabe prüft die aktive Geräteberechtigung nach vollständigem Empfang in derselben Warteschlange wie Geräteentzug, Rechteänderungen und Stilllegung. Reservierungen und Bestände ohne veröffentlichten Zugang genügen nicht. Weder Einladung noch Annahme verleihen S3-Rechte am fremden Bestand.
 
@@ -90,7 +90,7 @@ Der Dienst hält für den Dreiwegeabgleich den letzten vom Eigentümer geschrieb
 
 Öffentliche Schlüssel liegen als Base64url-kodiertes P-256-SPKI vor. Alle Umschläge und Inhalte verwenden `IV.Chiffretext` in Base64url ohne Füllzeichen. Jeder Umschlag darf bis zu 8.192 Zeichen enthalten, ein Dokument bis zu 8.388.608 und ein Medienblock bis zu 1.500.000. Die Blocknummer liegt zwischen 0 und 1.048.575. Für eine neue Datei zuerst die neue UUID ins Dokument aufnehmen, dann die Blöcke übertragen. Entfernte UUIDs verlieren sofort den Zugriff auf ältere Blöcke. Große Anfragen bis 9 MiB sind nur für `invite`, `write` und `put` zugelassen.
 
-Der lokale Dienst benötigt `activityPath` und genau eine schreibende Instanz. Im privaten Verzeichnis `<activityPath>.shares/` liegen die Zuordnungen, Rechte, verschlüsselten Umschläge, Dokumentstände und Medienblöcke. Die Freigabedaten liegen damit vorerst auf dem Datenträger des Dienstes. Der atomar ersetzte Index entscheidet über die Berechtigung. Stilllegung eines Bestands entfernt beide Richtungen der Zusammenarbeit vor der Wiedervergabe. Zurückgezogene Freigabe-UUIDs bleiben gesperrt. Die lokale Prüfung ersetzt keinen Lasttest oder die Abnahme auf den vier Endgeräten. Auf dem öffentlichen Dienst wurde dieser Stand nicht eingerichtet.
+Der Dienst benötigt `activityPath` und genau eine schreibende Instanz. Im privaten Verzeichnis `<activityPath>.shares/` liegen die Zuordnungen, Rechte, verschlüsselten Umschläge, Dokumentstände und Medienblöcke. Die Freigabedaten liegen damit vorerst auf dem Datenträger des Dienstes. Der atomar ersetzte Index entscheidet über die Berechtigung. Stilllegung eines Bestands entfernt beide Richtungen der Zusammenarbeit vor der Wiedervergabe. Zurückgezogene Freigabe-UUIDs bleiben gesperrt. Die lokale Prüfung ersetzt keinen Lasttest oder die Abnahme auf den vier Endgeräten. Der öffentliche Vorschaudienst auf Oldfire unterstützt Freigaben seit Build 3009. Zum Aktualisieren gehören neben `issuer.mjs` auch `sharing.mjs` und `validation.mjs` in das Verzeichnis `app/`.
 
 ## Tests
 

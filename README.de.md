@@ -6,11 +6,21 @@ Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optiona
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3.5 · Build 3008 (0.3.8) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 3.6 · Build 3009 (0.3.9) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor dem Test der Freigaben aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
 Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das unsignierte Windows-Setup benötigt WebView2. Die [separate Windows-Vorschau](https://github.com/ebeneezer/dementia/releases/tag/windows-preview) kann zwischen gemeinsamen Veröffentlichungen aktualisiert werden. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
+
+## Eine Notiz oder einen Ordner teilen
+
+Für den Test brauchen Sie zwei getrennte Bestände in der Dementia Cloud. Ein zweites Browserprofil genügt. Gekoppelte Geräte gehören zum selben Bestand. Bestehende Geräte können verbunden bleiben.
+
+1. Der Empfänger öffnet in der Ordnerliste **Mit mir geteilt** und kopiert **Mein Kontaktcode**. Er beginnt mit `D3.`. Geräte- und Wiederherstellungscodes bleiben privat.
+2. Der Eigentümer wählt **Notiz teilen** oder **Ordner teilen**, dann **Person einladen** und fügt den Kontaktcode ein. Voreingestellt ist **Nur ansehen**. **Bearbeiten** erlaubt Änderungen an Text und Formatierung. Ein geteilter Ordner umfasst auch Unterordner und neu hinzugefügte Notizen.
+3. Der Empfänger nimmt die Einladung unter **Mit mir geteilt** an. Lassen Sie ein Gerät des Eigentümers online, damit es Änderungen ins Original übernimmt und an weitere Empfänger verteilt.
+
+Über das Teilen-Symbol können Sie einer Person **Zugriff entziehen** oder mit **Nicht mehr teilen** alle direkten Freigaben beenden. Geerbte Rechte verwalten Sie am freigegebenen Ordner. Ein getrenntes Gerät übernimmt den Entzug beim nächsten Abgleich. Bereits gesicherte Kopien bleiben erhalten. [Details und Testumfang](referenzen/Tranche-3.6-Freigaben.md)
 
 ## Kamera und Scanner
 
@@ -32,7 +42,7 @@ Beim ersten Erkennen lädt die App etwa 9 MB Sprachdaten von GitHub für Deutsch
 - **Mit Maus oder Trackpad** den Cursor in die Notiz oder in eine Tabellenzelle setzen. Eine oder mehrere Dateien aus dem Finder oder Explorer auf die geöffnete Notiz ziehen. Innerhalb des gelben Rahmens können Sie überall loslassen, auch über dem Datum oder am Rand. Die Dateien erscheinen an der Schreibposition. **Rückgängig** entfernt die Gruppe in einem Schritt.
 - Abspielbare Videos zeigen das erste Bild in der Notiz und in der Liste, sofern der Videodecoder es bereitstellt.
 - In der Notizenliste unter **… → Anhänge** zwischen **Klein** und **Groß** wählen. Die Einstellung gilt für Bilder und PDF in allen Notizen auf diesem Gerät. Sie bleibt nach einem Neustart erhalten. Bis zur ersten Auswahl gelten die bisherigen Größen.
-- Einen Anhang öffnen. Der Stift öffnet das Namensfeld, der Papierkorb fragt vor dem Entfernen nach. Bilder und PDF-Seiten passen sich beim Drehen an. Mit zwei Fingern zoomen, mit einem Finger den vergrößerten Ausschnitt verschieben. Das Rahmensymbol setzt den Zoom zurück.
+- Textdateien und mehrseitige PDF lassen sich im geöffneten Anhang durchscrollen. Der Stift öffnet das Namensfeld, der Papierkorb fragt vor dem Entfernen nach. Bilder und PDF-Seiten passen sich beim Drehen an. Mit zwei Fingern zoomen, mit einem Finger den vergrößerten Ausschnitt verschieben. Das Rahmensymbol setzt den Zoom zurück.
 - Unter Android führt das gelbe Teilen-Symbol zu **Auf Gerät sichern** und **Mit anderer App teilen**. Beide Aktionen geben das Original aus. Die zweite öffnet die Android-Auswahl und legt dafür eine vorübergehende lesbare Kopie im privaten App-Cache an. Auf Geräten ohne Teilen-Funktion sichert der Download-Pfeil das Original direkt.
 - Über **Notizoptionen → Als Markdown exportieren** oder **Als PDF exportieren** geben Sie eine einzelne Notiz unverschlüsselt aus. Markdown enthält eingebettete Originale als Daten-URLs. Manche Programme blenden solche Links aus. Das PDF gibt die Ansicht mit Bildern, der ersten PDF-Seite und Dateinamen wieder.
 
@@ -173,7 +183,7 @@ Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Ve
 
 Für eine gemeinsame GitHub-Veröffentlichung den geprüften Windows-Installer in `windows/Dementia-Windows-x64.exe` unterhalb des Build-Verzeichnisses ablegen. Mit `--windows` prüft das Werkzeug Version, abgeschlossenen Installationstest, gemeinsamen Quellstand und Prüfsumme gegen die separate Windows-Vorschau.
 
-Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3008 --windows` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/T36-Build-3009 --windows` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
 
 [Die GitHub-Veröffentlichung](scripts/github_preview.py) lädt die Pakete unter gleichbleibenden Namen mit SHA-256-Prüfsummen in einen Entwurf für `build-<Nummer>`. Die Commit-ID stammt aus dem Mac-Protokoll. Erst nach der Prüfung aller Dateien und der Dev-Vorschau wird der Release als „Latest“ veröffentlicht. Der Titel kennzeichnet die Vorschau. Die [festen GitHub-Links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) folgen diesem Release. Der nächste Build benötigt eine höhere Nummer.
 
