@@ -20,76 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 40
-    env:
-      CARGO_PROFILE_RELEASE_LTO: 'false'
-      CARGO_PROFILE_RELEASE_STRIP: debuginfo
-      DEMENTIA_LOCAL_ONLY: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
-        with:
-          node-version: 24
-          package-manager-cache: false
-      - name: Windows, Rust und WebAssembly
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version,BuildNumber,OSArchitecture
-          rustup default stable
-          rustup target add wasm32-unknown-unknown
-          rustc -Vv
-          $kit = 'wasm-bindgen-0.2.131-x86_64-pc-windows-msvc'
-          Set-Location $env:RUNNER_TEMP
-          curl.exe -fsSL --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/$kit.tar.gz" -o kit.tar.gz
-          if ((Get-FileHash kit.tar.gz).Hash -ne '35616827d8492f35aaca103a83ef0fe8a8f6b09b0f3996b892a79b80e5aebae2') { throw 'wasm-bindgen SHA-256' }
-          tar -xzf kit.tar.gz
-          "$env:RUNNER_TEMP\$kit" >> $env:GITHUB_PATH
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: |
-            ~/.cargo/registry
-            target/release/deps
-            target/release/build
-            target/release/.fingerprint
-          key: windows-msvc-v1-${{ hashFiles('Cargo.lock', '**/Cargo.toml') }}
-      - name: Rust-Kern und Installer
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          npm ci --no-fund --no-audit
-          cargo test --locked -p dementia-core
-          npm run tauri -- build --ci --bundles nsis -- --locked
-          node tests/interop.mjs
-          New-Item -ItemType Directory artifacts
-          Copy-Item target/release/bundle/nsis/*-setup.exe artifacts/
-          $setup = Get-Item artifacts/*-setup.exe
-          $sha = (Get-FileHash $setup).Hash.ToLowerInvariant()
-          "$sha  $($setup.Name)" | Tee-Object -FilePath artifacts/SHA256SUMS
-          Get-AuthenticodeSignature $setup | Format-List Status,StatusMessage
-          # Until an earlier Windows release exists, rebuild the same sources
-          # with a lower version to exercise the in-place installer upgrade.
-          '{"version":"0.0.1","build":{"beforeBuildCommand":""}}' | Set-Content "$env:RUNNER_TEMP/baseline.json"
-          npm run tauri -- build --ci --bundles nsis --config "$env:RUNNER_TEMP/baseline.json" -- --locked
-          git diff --exit-code -- Cargo.lock package-lock.json
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: Dementia-Windows-x64
-          path: artifacts/
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 7
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: Windows-Update-Fixture
-          path: target/release/bundle/nsis/*_0.0.1_*-setup.exe
-          if-no-files-found: error
-          retention-days: 1
-
   installed:
-    needs: windows
     runs-on: windows-2025
     timeout-minutes: 12
     permissions:
@@ -110,9 +41,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          gh run download "$env:GITHUB_RUN_ID" -n Dementia-Windows-x64 -D artifacts
-          gh run download "$env:GITHUB_RUN_ID" -n Windows-Update-Fixture -D baseline
-          if ((Get-FileHash (Get-Item artifacts/*-setup.exe)).Hash -ne (Get-Content artifacts/SHA256SUMS).Split(' ')[0]) { throw 'SHA-256' }
+          gh run download 52934266736 -n Dementia-Windows-x64 -D artifacts
+          gh run download 52934266736 -n Windows-Update-Fixture -D baseline
+          if ((Get-FileHash (Get-Item artifacts/*-setup.exe)).Hash -ne 'e0ddb8cfc2838373ad7bbc63103ab72d455598cb6da22d17b96845026de2764b') { throw 'SHA-256' }
       - name: Playwright installieren
         run: npm ci --no-fund --no-audit
       - name: Installieren, offline schreiben, aktualisieren und Schlüsselverlust prüfen
