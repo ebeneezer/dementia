@@ -1,5 +1,6 @@
 // Exercise the packaged ARM64 app, including Activity, WebView and Keystore.
 // Only use an offline, disposable phone emulator. No pm clear or uninstall.
+import {scan} from './android-scan.mjs'
 import { _android, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -44,7 +45,10 @@ try {
 assert.equal(Number(installed()),build)
 console.log('Android',shell('getprop','ro.build.version.release'),previous,'→',build,sha256)
 
-async function start(create) {
+const checkScan=!seed && build>=3005
+if(checkScan) shell('pm','grant',pkg,'android.permission.CAMERA')
+
+async function start(create,offline=false) {
   shell('am','force-stop',pkg)
   console.log(shell('am','start','-W','-n',pkg+'/.MainActivity'))
   const devices = await _android.devices({omitDriverInstall:true})
@@ -72,6 +76,10 @@ async function start(create) {
       const records = await window.__TAURI_INTERNALS__.invoke('load_records')
       return records.some(r => r.kind === 'document' && r.blocks[0].runs[0]?.text === text)
     }, marker),{timeout}).toBe(true)
+    if(checkScan) {
+      await scan(page,offline)
+      await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
+    }
     console.log('Build',build,'Ordnerübersicht und native Testnotiz OK, PID',shell('pidof',pkg))
   } finally {
     await Promise.all(devices.map(d => d.close()))
@@ -80,6 +88,6 @@ async function start(create) {
 
 await start(seed || recovery)
 if (!seed) {
-  await start(false)
-  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2,recovery})+'\n')
+  await start(false,true)
+  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2,recovery,ocr:checkScan})+'\n')
 }
