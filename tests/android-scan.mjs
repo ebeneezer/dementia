@@ -34,7 +34,7 @@ export async function scan(page,offline) {
     await menu(/Take Photo|Foto aufnehmen/)
     const shutter=dialog.locator('.shutter')
     await expect(dialog.locator('.shutter:enabled,[role=alert]')).toBeVisible({timeout:15000})
-    if(await shutter.isEnabled()) {
+    if(await shutter.isVisible() && await shutter.isEnabled()) {
       await shutter.click()
       await expect(dialog.locator('.scanSheet img')).toBeVisible()
       console.log('Emulatorkamera und Fotovorschau OK')

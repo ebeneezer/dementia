@@ -26,6 +26,15 @@ const shell = (...args) => adb('shell',...args)
 assert.equal(shell('getprop','ro.kernel.qemu'), '1')
 assert.equal(shell('getprop','sys.boot_completed'), '1')
 assert.equal(shell('settings','get','global','airplane_mode_on'), '1', 'Flugmodus einschalten')
+// The boot service may reapply the previous Wi-Fi setting even after
+// sys.boot_completed. Disable it again on this disposable emulator only.
+for(let i=0;i<10;i++) {
+  if(shell('settings','get','global','wifi_on')==='0' &&
+    /wi-?fi is disabled/i.test(shell('cmd','wifi','status'))) break
+  shell('svc','wifi','disable')
+  await new Promise(resolve=>setTimeout(resolve,1000))
+}
+assert.match(shell('cmd','wifi','status'),/wi-?fi is disabled/i)
 assert.equal(shell('settings','get','global','wifi_on'), '0', 'WLAN ausschalten')
 const tools = join(process.env.ANDROID_HOME,'build-tools/36.0.0')
 const info = execFileSync(join(tools,'aapt'),['dump','badging',apk],{encoding:'utf8'})
