@@ -23,7 +23,6 @@
 .web.collapsed[data-pane=folders] .folders { display: flex }
 .web.collapsed[data-pane=folders] .notes { display: none }
 .web :is(.folders,.notes) { border-color: var(--divider) }
-.web .action .shareIcon { color: inherit }
 .web .action[aria-pressed=true] { background: color-mix(in srgb, var(--gold) 16%, transparent) }
 .web :is(.editor,.notes) > header { height: var(--bar-height); min-height: 0; padding: 0 7px }
 .web :is(.editor,.notes) > header .action { width: var(--step); height: var(--step) }

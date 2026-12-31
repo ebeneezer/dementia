@@ -4,7 +4,7 @@
 .shareDialog :is(button,h3) { overflow-wrap:anywhere; text-align:start }
 .shareDialog button { min-height:38px; gap:9px; background:none; padding:6px; justify-content:flex-start; color:var(--ink) }
 .shareDialog button:hover { background:var(--hover) }
-.shareDialog button svg, .shareIcon { color:var(--gold) }
+.shareDialog button svg, .menu .shareIcon { color:var(--gold) }
 .shareDialog .danger, .shareDialog [role=alert] { color:var(--text-red) }
 .shareDialog :is(input,select) { margin:6px 0; font-size:16px }
 .shareDialog :is(section,form) { display:flex; flex-direction:column; border-top:1px solid var(--line); padding-block:8px; gap:3px }
