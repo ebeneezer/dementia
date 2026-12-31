@@ -21,7 +21,9 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/contents/.github/android-test.json?ref=$GITHUB_SHA" -H 'Accept: application/vnd.github.raw+json' > packages.json
-          for name in previous candidate; do
+          packages=(previous candidate)
+          if jq -e 'has("intermediate")' packages.json >/dev/null; then packages+=(intermediate); fi
+          for name in "${packages[@]}"; do
             id=$(jq -er --arg key "$name" '.[$key].id | numbers' packages.json)
             digest=$(jq -er --arg key "$name" '.[$key].sha256' packages.json)
             gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > "$name.apk"
@@ -109,6 +111,20 @@ jobs:
           adb shell 'dumpsys webviewupdate | head -8'
           trap 'adb shell dumpsys window | grep mCurrentFocus; adb logcat -b crash -t 25; adb logcat -t 90 | tail -20' ERR
           timeout 85 node tests/android-start.mjs previous.apk --seed
+          # Optional regression path via a released build that fails at startup.
+          if [[ -f intermediate.apk ]]; then
+            offline
+            adb install -r intermediate.apk
+            app=io.github.ebeneezer.dementia
+            adb logcat -b crash -c
+            adb shell am start -n "$app/.MainActivity"
+            for attempt in {1..20}; do
+              if adb logcat -b crash -d | grep -F "Process: $app,"; then break; fi
+              sleep 1
+            done
+            adb logcat -b crash -d | grep -F "Process: $app,"
+            adb shell am force-stop "$app"
+          fi
           offline
           timeout 100 node tests/android-start.mjs candidate.apk
           cat android-start.json
