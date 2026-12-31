@@ -2,7 +2,12 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use dementia_core::{disk::Store, Record, Result, Vault};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
+#[cfg(windows)]
+mod windows;
+#[cfg(not(windows))]
 use tauri_plugin_secure_storage::{OptionsRequest, SecureStorageExt};
+#[cfg(windows)]
+use windows::vault;
 use zeroize::Zeroizing;
 
 type Local = Mutex<Option<Store>>;
@@ -12,6 +17,7 @@ fn local_only() -> bool {
     std::env::var("DEMENTIA_LOCAL_ONLY").as_deref() == Ok("1")
 }
 
+#[cfg(not(windows))]
 fn vault(app: &AppHandle, empty: bool) -> Result<Vault> {
     let request = |data| OptionsRequest {
         prefixed_key: Some("io.github.ebeneezer.dementia.local.v1".into()),
@@ -171,8 +177,10 @@ mod camera;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_secure_storage::init())
+    let builder = tauri::Builder::default();
+    #[cfg(not(windows))]
+    let builder = builder.plugin(tauri_plugin_secure_storage::init());
+    builder
         .manage(Local::default())
         .invoke_handler(tauri::generate_handler![
             local_only,

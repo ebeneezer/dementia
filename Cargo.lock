@@ -606,6 +606,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-secure-storage",
  "tempfile",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
@@ -620,6 +621,7 @@ dependencies = [
  "tempfile",
  "uuid",
  "wasm-bindgen",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
