@@ -1,10 +1,10 @@
 {
   "previous": {
-    "id": 976315762,
-    "sha256": "36e1e2892042d6f78ac1170d01bd7b60da7c9fc1704715a620cf73ae5664a0da"
-  },
-  "candidate": {
     "id": 976433602,
     "sha256": "20a4894854094a33c7ac083f4f09ea509b8bd4d3e2f882cb437576ed8fca2723"
+  },
+  "candidate": {
+    "id": 976621910,
+    "sha256": "0a6734be6849d7e8f879612d2756b64314fa5c9f0f2b107f70443f47b9a7bd17"
   }
 }
