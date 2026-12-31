@@ -23,17 +23,18 @@ const close=async p=>{await button(p,'Fertig').click()}
 const checkbox=p=>p.getByRole('checkbox',{name:'Brot'})
 const devices=[]
 let pauseUpload=false,refused=0,firstParts=0
-async function profile(browser,name) {
-  const page=await browser.newPage({locale:'de-DE',serviceWorkers:'block',userAgent:name==='Android'?'Mozilla/5.0 (Linux; Android 15)':undefined})
+async function profile(browser,name,options) {
+  const page=await browser.newPage({locale:'de-DE',serviceWorkers:'block',userAgent:name==='Android'?'Mozilla/5.0 (Linux; Android 15)':
+    name==='Windows'?'Mozilla/5.0 (Windows NT 10.0; Win64; x64)':undefined})
   page.setDefaultTimeout(11000)
   await page.addInitScript(()=>Object.defineProperty(navigator,'mediaDevices',{value:{
     getUserMedia:()=>Promise.reject(new Error('no camera in test'))}}))
-  if(name!=='Web') devices.push(await native(page))
+  if(name!=='Web') devices.push(await native(page,options))
   // Route the signer to a private per-test process. All encrypted objects
   // are sent directly to the real RGW over verified HTTPS.
   await page.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
     const data=route.request().postData()
-    assert(!/D1\.|Kaffee|Butter|Brot|Reisebeleg/.test(data))
+    assert(!/D1\.|D2\.|Kaffee|Butter|Brot|Äpfel|Reisebeleg/.test(data))
     const request=JSON.parse(data)
     if(request.method==='PUT' && request.path?.includes('/media/')) {
       if(request.path.endsWith('/0')) firstParts++
@@ -48,7 +49,7 @@ async function profile(browser,name) {
     await route.fulfill({status:r.status,headers:{'content-type':'application/json','access-control-allow-origin':'http://localhost:4173'},body:await r.text()})
   })
   await page.goto('http://localhost:4173')
-  await expect(status(page)).toHaveText('Bereit')
+  await expect(status(page)).toHaveText(options?.localOnly?'Abgleich einrichten':'Bereit')
   return page
 }
 async function invite(p,name) {
@@ -99,6 +100,23 @@ try {
   const c=await profile(chrome,'Web')
   await join(c,await invite(a,'Web'))
   for(const p of [b,c]) await expect(edit(p)).toContainText('Kaffee')
+  if(process.argv.includes('--windows')) {
+    const {four}=await import('./four.mjs')
+    let output
+    const windows=await profile(chrome,'Windows',{localOnly:true,save:(_,data)=>{output=data}})
+    await four(a,b,c,windows,{invite,join,revoke,replace,output:()=>output,
+      pause:value=>{pauseUpload=value},refused:()=>refused,firstParts:()=>firstParts})
+  } else await triple(a,b,c)
+} finally {
+  await Promise.all([chrome.close(),safari.close()])
+  await Promise.all(devices.map(d=>d.exit))
+  api.close()
+  api.closeAllConnections()
+  await app.close()
+  await cleanup()
+}
+
+async function triple(a,b,c) {
   const times=[]
   for(const text of ['Röstkaffee','Kaffeebohnen','Kaffee']) {
     const start=Date.now()
@@ -239,11 +257,4 @@ try {
   await expect(edit(a)).toContainText('Nur am Hauptgerät')
   console.log('Getrennter Neuaufbau aus lokaler Kopie mit neuer Berechtigung und unverändertem Altbestand OK')
   assert(Math.max(...times)<1000)
-} finally {
-  await Promise.all([chrome.close(),safari.close()])
-  await Promise.all(devices.map(d=>d.exit))
-  api.close()
-  api.closeAllConnections()
-  await app.close()
-  await cleanup()
 }

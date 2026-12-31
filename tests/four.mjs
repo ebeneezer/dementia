@@ -1,0 +1,142 @@
+// Run via node tests/triple.mjs --windows against the dedicated issuer lab.
+// Android, Mac and Windows are separate native stores with simulated frontends.
+import {expect} from '@playwright/test'
+import assert from 'node:assert/strict'
+import {scan} from './qr.mjs'
+
+const button=(p,name)=>p.getByRole('button',{name,exact:true})
+const status=p=>button(p,'Abgleich')
+const connected=p=>expect(status(p)).toHaveText('Abgeglichen',{timeout:25000})
+const edit=p=>p.locator('.ProseMirror')
+const task=(p,name)=>p.getByRole('checkbox',{name,exact:true})
+
+export async function four(android,mac,web,win,lab) {
+  const all=[android,mac,web,win]
+  await status(android).click()
+  await status(win).click()
+  await button(android,'Gerät hinzufügen').click()
+  await scan(win,android)
+  await expect(android.getByRole('heading',{name:'Windows verbinden?'})).toBeVisible()
+  await button(android,'Abbrechen').click()
+  await button(win,'Abbrechen').click()
+  await expect(android.locator('.device')).toHaveCount(2)
+  await button(android,'Gerät hinzufügen').click()
+  await scan(win,android)
+  await expect(android.getByRole('heading',{name:'Windows verbinden?'})).toBeVisible()
+  await button(android,'Zugriff erlauben').click()
+  await connected(win)
+  for(const p of [android,win]) await button(p,'Fertig').click()
+  await expect(edit(win)).toContainText('Kaffee')
+  console.log('Windows als QR-Empfänger erkannt, abgebrochen, erneut freigegeben')
+
+  await edit(win).locator('p').nth(1).click()
+  await win.keyboard.press('Home')
+  await win.keyboard.press('Shift+End')
+  const selection=()=>win.evaluate(()=>getSelection().toString())
+  assert.equal(await selection(),'Kaffee')
+  await edit(mac).locator('p').last().click()
+  await mac.keyboard.press('End')
+  await mac.keyboard.press('Enter')
+  const started=Date.now()
+  await mac.keyboard.insertText('Butter')
+  const times=await Promise.all([android,web,win].map(async p=>{
+    await p.waitForFunction(()=>[...document.querySelectorAll('.ProseMirror p')].some(el=>el.textContent==='Butter'))
+    return Date.now()-started
+  }))
+  console.log('Mac → Android, Web, Windows in ms',times)
+  assert.equal(await selection(),'Kaffee')
+  await expect(edit(win)).toBeFocused()
+  await task(web,'Brot').click()
+  for(const p of all) await expect(task(p,'Brot')).toBeChecked()
+  await Promise.all(all.map(connected))
+
+  // Continue serving only bundled app assets during the offline reload.
+  await win.route('http://localhost:4173/**',async route=>route.fulfill({response:await route.fetch()}))
+  await win.context().setOffline(true)
+  await edit(win).click()
+  await win.keyboard.press('Control+End')
+  await win.keyboard.press('Enter')
+  await win.keyboard.press('Enter')
+  await win.keyboard.insertText('Äpfel')
+  await expect(edit(win)).toContainText('Äpfel')
+  await win.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await win.reload()
+  await expect(edit(win)).toContainText('Äpfel')
+  await task(android,'Butter').click()
+  await expect(task(mac,'Butter')).toBeChecked()
+  await expect(task(win,'Butter')).not.toBeChecked()
+  await expect(edit(web)).not.toContainText('Äpfel')
+  await win.context().setOffline(false)
+  for(const p of all) {
+    await expect(task(p,'Butter')).toBeChecked({timeout:15000})
+    await expect(task(p,'Brot')).toBeChecked()
+    await expect(edit(p).locator('p').filter({hasText:/^Äpfel$/})).toHaveCount(1)
+    await expect(p.locator('.row')).toHaveCount(1)
+    await connected(p)
+  }
+  console.log('Vier Profile, Auswahl, Offline-Neustart, Äpfel und beide Häkchen genau einmal OK')
+
+  const data=Buffer.alloc(3*1048576+129,83)
+  lab.pause(true)
+  await edit(win).click()
+  await win.keyboard.press('Control+End')
+  await button(win,'Anhängen').click()
+  const pick=win.waitForEvent('filechooser')
+  await win.getByText('Datei anhängen',{exact:true}).click()
+  await (await pick).setFiles({name:'Reisebeleg.bin',mimeType:'application/octet-stream',buffer:data})
+  await expect.poll(lab.refused,{timeout:25000}).toBeGreaterThan(0)
+  await lab.replace(win,'Kaffee mit Beleg')
+  for(const p of [mac,web,android]) {
+    await expect(edit(p)).toContainText('Kaffee mit Beleg')
+    await expect(p.locator('.attachment')).toHaveCount(0)
+  }
+  await win.reload()
+  await expect(win.locator('.attachment')).toHaveCount(1)
+  lab.pause(false)
+  for(const p of all) {
+    await expect(p.locator('.attachment')).toContainText('Reisebeleg',{timeout:30000})
+    await connected(p)
+  }
+  assert.equal(lab.firstParts(),1)
+  await web.locator('.attachment').click()
+  const download=web.waitForEvent('download')
+  await button(web,'Original sichern').click()
+  const {readFile}=await import('node:fs/promises')
+  assert(data.equals(await readFile(await (await download).path())))
+  await button(web,'Fertig').click()
+  console.log('Vier Blöcke, Unterbrechung, Textvorrang, Wiederanlauf und Original OK')
+
+  await edit(android).click()
+  await android.keyboard.press('Control+Home')
+  await android.keyboard.press('End')
+  await button(android,'Anhängen').click()
+  await android.getByRole('menuitem',{name:'Dokument scannen'}).click()
+  const input=android.locator('.capture input[type=file]')
+  await input.setInputFiles('public/192x192.png')
+  await button(android,'Seite hinzufügen').click()
+  await input.setInputFiles('public/192x192.png')
+  await button(android,'Drehen').click()
+  await button(android,'Sichern').click()
+  for(const p of all) {
+    await expect(p.locator('.attachment.pdf')).toContainText('2 Seiten',{timeout:20000})
+    await connected(p)
+  }
+  await win.locator('.attachment.pdf').click()
+  await button(win,'Nächste Seite').click()
+  await expect(win.locator('.viewerPages')).toContainText('2 / 2')
+  await button(win,'Original sichern').click()
+  await expect.poll(()=>lab.output()?.subarray(0,5).toString()).toBe('%PDF-')
+  await button(win,'Fertig').click()
+  console.log('Zweiseitiges PDF vom Telefonprofil, Blättern und Original sichern OK')
+
+  await lab.revoke(android,win,'Windows')
+  await lab.replace(android,'Nach Entzug')
+  await expect(edit(web)).toContainText('Nach Entzug')
+  await expect(edit(win)).toContainText('Kaffee mit Beleg')
+  await win.reload() // No camera after restart.
+  await lab.join(win,await lab.invite(android,'Windows neu'))
+  await expect(edit(win)).toContainText('Nach Entzug')
+  await expect(win.locator('.row')).toHaveCount(1)
+  console.log('Widerruf, lokale Kopie und neue Freigabe per Gerätecode ohne Kamera OK')
+  assert(Math.max(...times)<1000,'Aktive Profile über einer Sekunde')
+}

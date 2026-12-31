@@ -266,7 +266,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     if(action==='scan') {
       check(item.offer && verifier===ticket && typeof req.recipient==='string' && hex.test(req.recipient),403)
       check(!item.receiver || item.receiver===req.recipient,410)
-      if(!item.receiver && ['Android','Mac','Browser','iPhone','iPad'].includes(req.device)) item.device=req.device
+      if(!item.receiver && ['Android','Mac','Windows','Browser','iPhone','iPad'].includes(req.device)) item.device=req.device
       item.receiver=req.recipient
       return {}
     }

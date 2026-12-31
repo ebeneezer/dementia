@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { v4 as uuid, validate as isUuid } from 'uuid'
+import { windowsApp } from './platform'
 import { Gateway, type Codec, type Access } from './rgw'
 import { hash, issue, proofFor } from './cloud'
 import type { Stored } from './model'
@@ -194,7 +195,8 @@ export async function pairingQR(value:string) {
       // Only the first scanner can collect the grant, even if a second
       // device subsequently photographs the same screen.
       const auth=await hash(random())
-      const device=navigator.userAgent.match(/Android|iPhone|iPad/)?.[0] ?? (isTauri()?'Mac':'Browser')
+      const device=navigator.userAgent.match(/Android|iPhone|iPad/)?.[0] ??
+        (windowsApp?'Windows':isTauri() && /Macintosh/.test(navigator.userAgent)?'Mac':'Browser')
       await issue('qr',proof,{ticket,action:'scan',device,recipient:await hash(auth)})
       return session(auth)
     },

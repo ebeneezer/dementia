@@ -1,13 +1,7 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
 
-const action = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
-const note = (page:Page) => page.getByRole('textbox',{name:'Notiz',exact:true})
-const rows = (page:Page) => page.locator('.row')
-const folder = (page:Page,name:string) => page.locator('.folder').filter({hasText:name})
-async function menu(page:Page,item:Locator,name:string) {
-  await item.click({button:'right'})
-  await page.getByRole('menuitem',{name}).click()
-}
+import {action,note,rows,folder,menu,nameItem,subfolder,write,format,editTable,project} from './desktop'
+
 async function touchMenu(page:Page,item:Locator,name:string) {
   const box = (await item.boundingBox())!
   const session = await page.context().newCDPSession(page)
@@ -17,28 +11,6 @@ async function touchMenu(page:Page,item:Locator,name:string) {
   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   await session.detach()
   await option.tap()
-}
-async function nameItem(page:Page,text:string) {
-  await page.getByRole('dialog').getByRole('textbox').fill(text)
-  await action(page,'OK').click()
-}
-async function subfolder(page:Page,parent:string,text:string) {
-  await menu(page,folder(page,parent),'Neuer Unterordner')
-  const field = page.locator('.folders').getByLabel('Ordnername')
-  await expect(field).toBeFocused()
-  await page.keyboard.insertText(text)
-  await page.keyboard.press('Enter')
-  await expect(folder(page,text)).toBeVisible()
-}
-async function write(page:Page, title:string) {
-  await action(page,'Neue Notiz').click()
-  await expect(note(page)).toBeFocused()
-  await page.keyboard.insertText(title)
-  await page.keyboard.press('Enter')
-}
-async function format(page:Page,name:string) {
-  await action(page,'Formatierung').click()
-  await page.getByRole('group',{name:'Format',exact:true}).getByRole('button',{name,exact:true}).click()
 }
 test.beforeEach(async ({page}) => {
   page.on('pageerror',err => {throw err})
@@ -416,48 +388,6 @@ test('Verschachtelte Nummerierung und Listentypen per Tastatur',async ({page}) =
   await expect(p.nth(4)).toHaveText('Punkt')
 })
 
-async function editTable(page:Page) {
-  const options = async (name:string) => {
-    const handle = action(page,name)
-    await handle.click()
-    await expect(handle).toHaveAttribute('aria-expanded','false')
-    await expect(note(page).locator('td.selectedCell')).toHaveCount(2)
-    await handle.click()
-    await expect(handle).toHaveAttribute('aria-expanded','true')
-  }
-  await action(page,'Tabelle einfügen').click()
-  const cells = note(page).locator('td')
-  await expect(cells).toHaveCount(4)
-  for(const [i, text] of ['Nord','Süd','Ost','West'].entries()){
-    if(i) await page.keyboard.press('Tab')
-    await page.keyboard.insertText(text)
-  }
-  await expect(cells).toHaveText(['Nord','Süd','Ost','West'])
-  await options('Spaltenoptionen')
-  await action(page,'Nach links').click()
-  await expect(cells).toHaveText(['Süd','Nord','West','Ost'])
-  await options('Zeilenoptionen')
-  await action(page,'Nach unten').click()
-  await expect(cells).toHaveText(['West','Ost','Süd','Nord'])
-  await options('Spaltenoptionen')
-  await action(page,'Rechts hinzufügen').click()
-  await page.keyboard.type('Mitte')
-  await expect(cells).toHaveText(['West','Mitte','Ost','Süd','','Nord'])
-  await options('Spaltenoptionen')
-  await action(page,'Spalte löschen').click()
-  await options('Zeilenoptionen')
-  await action(page,'Unterhalb hinzufügen').click()
-  await expect(cells).toHaveCount(6)
-  await options('Zeilenoptionen')
-  await action(page,'Zeile löschen').click()
-  await expect(cells).toHaveText(['West','Ost','Süd','Nord'])
-  const after = note(page).locator(':scope > p').last()
-  await after.click()
-  await page.keyboard.type('Unterschrift')
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  return {cells,after}
-}
-
 test('2×2-Tabelle, Tab, Zeilen und Spalten verändern, Offline-Suche',async ({page,context}) => {
   await write(page,'Plan')
   const {cells,after} = await editTable(page)
@@ -470,75 +400,8 @@ test('2×2-Tabelle, Tab, Zeilen und Spalten verändern, Offline-Suche',async ({p
   await expect(after).toHaveText('Unterschrift')
 })
 
-test('Projekt · formatierte Arbeitsnotiz und unabhängige Kopie im wiederhergestellten Unterordner',async ({page,context}) => {
-  await write(page,'Projekt')
-  const k = page.keyboard
-  await k.insertText('Reise')
-  await format(page,'Überschrift')
-  await k.press('Enter')
-  await k.insertText('Route')
-  await format(page,'Unterüberschrift')
-  await k.press('Enter')
-  await k.insertText('Start in Hamburg.')
-  await k.press('Shift+Home')
-  await format(page,'Fett')
-  await action(page,'Schriftfarbe').click()
-  await action(page,'Blau').click()
-  await k.press('Escape')
-  await action(page,'Abschnitt einklappen').first().click()
-  const blue = note(page).locator('strong [data-text-color=blue]')
-  await expect(blue).toBeHidden()
-  await page.getByRole('searchbox',{name:'Notizen durchsuchen'}).fill('Hamburg')
-  await expect(blue.locator('.match')).toBeVisible()
-  await page.getByRole('searchbox',{name:'Notizen durchsuchen'}).clear()
-  await expect(blue).toBeHidden()
-  await action(page,'Abschnitt ausklappen').click()
-  await blue.click()
-  await k.press('End')
-  await k.press('Enter')
-  await k.type('1. Reiseplan')
-  await k.press('Enter')
-  await k.press('Tab')
-  await k.insertText('Fahrkarten')
-  await k.press('Enter')
-  await k.press('Enter') // Leave the sublist, then the main list.
-  await k.press('Enter')
-  await expect(note(page).locator('[data-number]')).toHaveText(['Reiseplan','Fahrkarten'])
-  const {cells,after} = await editTable(page)
-
-  await action(page,'Neuer Ordner').click()
-  await nameItem(page,'Büro')
-  await subfolder(page,'Notizen','Entwurf')
-  await menu(page,folder(page,'Entwurf'),'Umbenennen')
-  await nameItem(page,'Archiv')
-  await menu(page,folder(page,'Archiv'),'Verschieben')
-  await page.getByLabel('Zielordner').selectOption({label:'Büro'})
-  await action(page,'Verschieben').click()
-  await folder(page,'Notizen').click()
-  await menu(page,rows(page),'Anheften')
-  await menu(page,rows(page),'Duplizieren')
-  await menu(page,rows(page).last(),'Verschieben')
-  const target = page.getByLabel('Zielordner')
-  await target.selectOption(await target.locator('option').filter({hasText:'Archiv'}).getAttribute('value'))
-  await action(page,'Verschieben').click()
-  await folder(page,'Archiv').click()
-  await after.click()
-  await k.press('End')
-  await k.insertText(' der Kopie')
-  await menu(page,folder(page,'Archiv'),'In den Papierkorb')
-  await action(page,'In den Papierkorb').click()
-  await page.locator('.trash').click()
-  await menu(page,folder(page,'Archiv'),'Wiederherstellen')
-  await context.setOffline(true)
-  await page.reload()
-  await folder(page,'Archiv').click()
-  await expect(after).toHaveText('Unterschrift der Kopie')
-  await expect(blue).toHaveText('Start in Hamburg.')
-  await expect(cells).toHaveText(['West','Ost','Süd','Nord'])
-  await expect(note(page).locator('[data-number][data-indent="1"]')).toHaveText('Fahrkarten')
-  await folder(page,'Notizen').click()
-  await expect(page.getByRole('heading',{name:'Angeheftet'})).toBeVisible()
-  await expect(after).toHaveText('Unterschrift')
+test('Projekt · formatierte Arbeitsnotiz und unabhängige Kopie im wiederhergestellten Unterordner',async ({page}) => {
+  await project(page)
 })
 
 test.describe('Mobil',()=>{
