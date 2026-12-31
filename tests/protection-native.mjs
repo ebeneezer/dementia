@@ -7,69 +7,152 @@ import assert from 'node:assert/strict'
 const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TEST_DIST||'dist'},
   preview:{host:'localhost',port:4195,strictPort:true}})
 const browser=await chromium.launch()
-const password='Mein Test 7848'
+const password='Mein Test 7848! Äü.'
 try {
-  for(const [platform,method] of [['Win32','Windows Hello'],['MacIntel','Touch ID']]) {
+  for(const [platform,method] of [['Android','Biometrie'],['Win32','Windows Hello'],['MacIntel','Touch ID']]) {
     const p=await browser.newPage({locale:'de-DE'})
-    await p.addInitScript(platform=>Object.defineProperty(navigator,'platform',{value:platform}),platform)
+    await p.addInitScript(platform=>{
+      Object.defineProperty(navigator,'platform',{value:platform})
+      if(platform==='Android') {
+        window.DementiaFiles={postMessage:s=>{
+          if(JSON.parse(s).op==='locale') queueMicrotask(()=>window.DementiaFiles.onmessage({data:'{"languages":["de-DE"]}'}))
+        }}
+        window.DementiaBiometry={postMessage:async s=>{
+          const request=JSON.parse(s)
+          const result=await window.nativeInvoke('biometric',request)
+          window.DementiaBiometry.onmessage({data:JSON.stringify({result,token:request.token})})
+        }}
+      }
+    },platform)
     const button=name=>p.getByRole('button',{name,exact:true})
+    const row=p.locator('.row')
+    const editor=p.locator('.ProseMirror')
     const option=async name=>{
-      await p.locator('.row').click({button:'right'})
+      await row.click({button:'right'})
       await p.getByRole('menuitem',{name,exact:true}).click()
     }
     const field=p.getByLabel('Passwort',{exact:true})
-    let status='',key='',salt='',cancel=true
-    const saved=[]
+    const check=p.getByRole('checkbox',{name:new RegExp(method)})
+    const dialog=p.locator('dialog.lockDialog')
+    const enter=async value=>{
+      await field.fill(value)
+      await field.press('Enter')
+    }
+    let available=false,cancel=false,cancelSave=false,reads=0,waitForRead
+    const keys=new Map(),saved=[]
     const device=await native(p,{localOnly:true,
       observe(cmd,args) {
         if(cmd==='replace_records') saved.push(...args.entries)
         if(cmd==='save_record' && saved.length) saved.push(args.record)
       },
-      biometric(args) {
-        if(args.action==='status') return status
-        if(args.action==='save') {key=args.data;salt=args.salt;status='saved';return 'ok'}
-        if(args.action==='read' && !cancel && salt===args.salt) return key
+      async biometric({action,salt,data}) {
+        if(action==='status') return !available?'':keys.has(salt)?'saved':'available'
+        if(action==='save' && !cancelSave) {keys.set(salt,data);return 'ok'}
+        if(action==='read') {
+          reads++
+          if(waitForRead) await waitForRead
+          if(!cancel) return keys.get(salt)??''
+        }
+        if(action==='delete') {keys.delete(salt);return 'ok'}
         return ''
       }})
     await p.goto('http://localhost:4195')
     await button('Neue Notiz').click()
     await p.keyboard.insertText('Vertrag 234')
     await option('Sperren')
+    await expect(field).toHaveAttribute('autocomplete','off')
+    await expect(dialog.locator('form,input[name]')).toHaveCount(0)
     await field.fill(password)
     await p.getByLabel('Passwort wiederholen').fill(password)
     await button('Sperren').click()
-    await expect(p.locator('.row')).toContainText('Gesperrte Notiz')
+    await expect(row).toContainText('Gesperrte Notiz')
     await p.reload()
-    await p.locator('.row').click()
+    await row.click()
     await expect(field).toBeVisible()
-    await expect(p.getByText(method,{exact:false})).toHaveCount(0)
+    await expect(check).toHaveCount(0)
     await button('Abbrechen').click()
-    status='available'
-    await p.locator('.row').click()
-    await p.getByRole('checkbox',{name:new RegExp(method)}).check()
-    await field.fill(password)
-    await p.locator('dialog .primary').click()
-    await expect(p.locator('.ProseMirror')).toContainText('Vertrag')
-    await p.locator('.ProseMirror').click()
+    available=true
+    cancelSave=true
+    await row.click()
+    await expect(check).toBeChecked()
+    await enter('falsch')
+    await expect(dialog.getByRole('alert')).toContainText('Falsches Passwort')
+    await enter(password)
+    await expect(editor).toContainText('Vertrag')
+    await expect(p.getByRole('alert')).toContainText('Systemfreigabe')
+    await button('OK').click()
+    assert.equal(keys.size,0)
+    cancelSave=false
+    await p.reload()
+    await row.click()
+    await enter(password)
+    await expect(editor).toContainText('Vertrag')
+    await editor.click()
     await p.keyboard.press('Control+End')
     await p.keyboard.insertText(' Anhang')
     await option('Jetzt sperren')
-    await p.locator('.row').click()
-    await button(method).click()
-    await expect(p.getByRole('alert')).toContainText('abgebrochen')
-    await expect(p.locator('.ProseMirror')).toHaveCount(0)
-    await field.fill(password)
-    await p.locator('dialog .primary').click()
-    await expect(p.locator('.ProseMirror')).toContainText('Vertrag 234 Anhang')
+    cancel=true
+    await row.click()
+    await expect(field).toBeVisible()
+    assert.equal(reads,1)
+    await expect(editor).toHaveCount(0)
+    await enter(password)
+    await expect(editor).toContainText('Vertrag 234 Anhang')
     await p.reload()
-    await p.locator('.row').click()
     cancel=false
-    await button(method).click()
-    await expect(p.locator('.ProseMirror')).toContainText('Vertrag 234 Anhang')
-    assert(saved.length>=2 && saved.every(e=>e.version===4 && e.protection.salt===salt && !e.blocks.length))
-    for(const text of ['Vertrag','Anhang',key,password]) assert(!JSON.stringify(saved).includes(text))
+    let finish
+    waitForRead=new Promise(r=>finish=r)
+    await row.click()
+    await expect.poll(()=>reads).toBe(2)
+    await expect(field).toHaveCount(0)
+    await expect(dialog.locator('button')).toHaveCount(0)
+    finish()
+    await expect(editor).toContainText('Vertrag 234 Anhang')
+    assert(saved.length>=2 && saved.every(e=>e.version===4 && keys.has(e.protection.salt) && !e.blocks.length))
+    for(const text of ['Vertrag','Anhang',...keys.values(),password]) assert(!JSON.stringify(saved).includes(text))
+    await option('Sperre entfernen …')
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(()=>keys.size).toBe(0)
+    await option('Sperren')
+    await expect(dialog.locator('code')).toBeVisible()
+    await expect(field).toHaveCount(0)
+    const code=await dialog.locator('code').innerText()
+    assert.match(code,/^[A-F0-9]{4}(-[A-F0-9]{4}){7}$/)
+    if(process.env.DEMENTIA_SCREEN && platform==='Android') {
+      await p.setViewportSize({width:360,height:720})
+      await p.screenshot({path:process.env.DEMENTIA_SCREEN+'/setup.png'})
+      await p.setViewportSize({width:1180,height:760})
+    }
+    await dialog.locator('.primary').click()
+    await expect(row).toContainText('Gesperrte Notiz')
+    await p.reload()
+    await row.click()
+    await expect(editor).toContainText('Vertrag')
+    await option('Sperre entfernen …')
+    await expect(dialog).toHaveCount(0)
+    assert.equal(keys.size,1)
+    await option('Sperren')
+    await expect(row).toContainText('Gesperrte Notiz')
+    await expect(dialog).toHaveCount(0)
+    await row.click()
+    await expect(editor).toContainText('Vertrag')
+    await option('Sperrcode anzeigen')
+    await expect(dialog.locator('code')).toHaveText(code)
+    await button('Abbrechen').click()
+    await option('Jetzt sperren')
+    assert(!JSON.stringify(saved).includes(code))
+    assert(!await p.evaluate(code=>JSON.stringify(localStorage).includes(code),code))
+    await p.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dementia.locks.')).forEach(k=>localStorage.removeItem(k)))
+    keys.clear()
+    await p.reload()
+    await row.click()
+    await enter(code.replaceAll('-','').toLowerCase())
+    await expect(editor).toContainText('Vertrag')
+    await p.reload()
+    await row.click()
+    await expect(editor).toContainText('Vertrag')
     await p.close()
     await device.exit
-    console.log(method,'IPC, opt-in, cancellation, fallback, restart, sealed edits OK')
+    console.log(method,'automatic prompt, no form, cancel, password, setup, repeat lock, lost device and recovery OK')
   }
 } finally {await browser.close(); await app.close()}

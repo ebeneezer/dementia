@@ -687,12 +687,46 @@ dialog.macCapture[open]:has(.captureFrame [role=alert]) { height:168px }
 .lockScreen h2 { margin:0; font-size:18px; font-weight:500 }
 .lockScreen button { color:var(--accent); min-height:44px; font-weight:600 }
 .row strong svg.lockIcon { fill:none }
-.lockDialog h2, .lockDialog label.enroll { display:flex; gap:8px; align-items:center }
-.lockDialog h2 svg { color:var(--accent); width:20px }
-.lockDialog label.enroll input { width:auto; margin:0; accent-color:var(--accent) }
-.lockDialog .wide { gap:8px; color:var(--accent) }
-.lockDialog label { display:block; font-size:14px; margin:12px 0 6px }
-.lockDialog input[type=password] { display:block; margin-top:5px; font-size:16px }
-.lockDialog p { font-size:14px; line-height:1.45 }
-.lockDialog small { color:var(--secondary) }
-.lockDialog [role=alert] { color:var(--ink); font-weight:500 }
+/* Keep the OS approval prompt alone on screen. Only the fallback needs a sheet. */
+dialog.lockDialog { width:min(392px,95vw); max-height:94dvh; padding:0 18px 16px; border:0; border-radius:19px;
+  box-shadow:0 6px 36px #0002,0 0 0 1px var(--hover); background:var(--canvas); overflow:auto }
+.lockDialog::backdrop { background:#0002 }
+dialog.lockDialog[data-view=system] { width:0; height:0; padding:0; box-shadow:none; overflow:hidden }
+.lockDialog[data-view=system]::backdrop { background:transparent }
+.lockDialog header { height:auto; min-height:62px; padding:0; justify-content:space-between; gap:10px; color:var(--ink) }
+.lockDialog h2 { font-size:16px; font-weight:600; text-align:center; margin:0 }
+.lockDialog button { background:transparent; color:var(--accent); min-height:42px; padding:0; font-size:15px }
+.lockDialog .lockEntry { display:flex; align-items:center; gap:10px }
+.lockDialog .lockEntry:first-child { margin-top:16px }
+.lockDialog header button,.lockDialog .lockEntry>button { width:36px; min-height:36px; border-radius:50%; background:var(--sidebar); color:var(--ink) }
+.lockDialog button.primary { color:#332202; background:var(--gold); min-width:0 }
+.lockDialog button.primary svg { stroke-width:2.5 }
+.lockDialog .lockFields { min-width:0 }
+.lockDialog .enroll { display:flex; align-items:center }
+.lockDialog .enroll label { flex:1; gap:10px }
+.lockDialog .retrySystem { min-width:36px }
+.lockDialog .retrySystem svg { width:25px; height:25px }
+.workspace:has(.lockDialog[open]) .lockScreen button { visibility:hidden }
+.lockDialog p { font-size:14px; margin:0 0 12px; line-height:1.4 }
+.lockDialog .lockFields,.lockDialog .lockCode { background:var(--sidebar); padding:0 12px; border-radius:12px; width:100% }
+.lockDialog label { display:flex; align-items:center; justify-content:space-between; min-height:44px }
+.lockDialog label+label { border-top:1px solid var(--line) }
+.lockDialog .lockFields input { font-size:16px; min-width:0; padding:10px 0; border:0; outline:none; color:var(--ink) }
+.lockDialog .lockFields:focus-within { box-shadow:0 0 0 1px var(--accent) }
+.lockDialog .lockFields button { color:var(--secondary); width:36px }
+.lockDialog .enroll { margin-top:8px; padding:0 3px; font-size:15px; gap:12px }
+.lockDialog .enroll input { padding:0; appearance:none; border:none; width:43px; height:26px; border-radius:15px; flex:none; background:var(--active); cursor:pointer }
+.lockDialog .enroll input::before { content:''; display:block; margin:2px; width:22px; height:22px; border-radius:50%; background:white; box-shadow:0 1px 3px #0003 }
+.lockDialog .enroll input:checked { background:#34b759 }
+.lockDialog .enroll input:checked::before { transform:translateX(17px) }
+.lockDialog .lockLink { margin:4px auto -4px; padding:0 12px }
+.lockDialog .lockCode { gap:16px; min-height:68px; color:var(--ink) }
+.lockDialog .lockCode svg { color:var(--accent) }
+.lockDialog code { max-width:20ch; font:500 15px/1.6 ui-monospace,monospace; text-align:left; overflow-wrap:anywhere; user-select:text }
+.lockDialog small { display:block; margin:10px 2px 0; color:var(--secondary); font-size:13px }
+.lockDialog [role=alert] { color:var(--text-red); margin:10px 2px 0 }
+@media (max-width:640px) {
+  dialog.lockDialog { width:100%; max-width:none; margin:auto 0 0; padding-bottom:max(16px,env(safe-area-inset-bottom)); border-radius:22px 22px 0 0 }
+  .lockDialog header { position:sticky; top:0; background:var(--canvas); z-index:1 }
+  .lockDialog header h2 { font-size:15px }
+}

@@ -84,7 +84,7 @@ class Biometry(private val activity: MainActivity) {
         val signal = CancellationSignal()
         val prompt = BiometricPrompt.Builder(activity).setTitle(request.getString("reason"))
             .setAllowedAuthenticators(strong)
-            .setNegativeButton(activity.getString(android.R.string.cancel), executor) { _, _ ->
+            .setNegativeButton(request.optString("fallback", activity.getString(android.R.string.cancel)), executor) { _, _ ->
                 active = null
                 input.fill(0)
                 finish("")

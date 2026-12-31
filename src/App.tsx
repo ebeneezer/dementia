@@ -1,5 +1,6 @@
 import {LockDialog} from './LockDialog'
 import {biometric} from './biometry'
+import {forgetDevice,hasDeviceCode} from './deviceLock'
 import {v4 as uuid} from 'uuid'
 import {Locks,layer,type LockRequest} from './protection'
 import {LockKeyhole,LockKeyholeOpen} from 'lucide-react'
@@ -230,7 +231,7 @@ export default function App({ store }: { store: Store }) {
     setNotes(records.filter(e=>e.kind==='document'))
   }
   async function submitLock(bytes:Uint8Array<ArrayBuffer>,device?:'save'|'delete') {
-    if(!request) return
+    if(!request || request.mode==='code') return
     const {mode,item,salt}=request
     const generation=locks.generation
     const valid=()=>generation===locks.generation && !document.hidden
@@ -257,9 +258,14 @@ export default function App({ store }: { store: Store }) {
           }
         }
         if(device && valid()) {
+          // A verified password must work even when enrollment is cancelled
+          // or the credential store becomes unavailable.
           try {
-            if(await biometric(device,salt,device==='save'?bytes:undefined)!=='ok') throw Error('enroll')
-          } catch {throw Error('enroll')}
+            const result=device==='save'?await biometric('save',salt,bytes):await forgetDevice(salt)
+            if(result!=='ok') throw Error('enroll')
+          } catch {
+            if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
+          }
         }
         if(!valid()) return
         locks.unlock(key)
@@ -283,7 +289,7 @@ export default function App({ store }: { store: Store }) {
         await sync.protect(changes)
         reloadRecords()
         closeLocks()
-        if(mode==='remove') void biometric('delete',salt).catch(()=>{})
+        if(mode==='remove') void forgetDevice(salt).catch(()=>{})
       }
       setRequest(undefined)
     } finally {if(!keep) key.vault.free()}
@@ -620,6 +626,11 @@ export default function App({ store }: { store: Store }) {
     }
     if(item?.protection) return
     if(item && sync.replica?.conflicts.get(item.id)?.installed) {setShowSync(true);return}
+    if(item && task==='code') {
+      const salt=locks.salt(item.id)
+      if(salt && hasDeviceCode(salt)) setRequest({item,mode:'code',salt})
+      return
+    }
     if(item && (task==='lock' || task==='unprotect')) {
       if(item.id===draft.current) {setFileError(t('Schreiben Sie zuerst in die neue Notiz.'));return}
       const salt=locks.salt(item.id)
@@ -961,7 +972,7 @@ export default function App({ store }: { store: Store }) {
       if(newNote) flushSync(()=>compose())
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
-    {request && <LockDialog request={request} close={()=>setRequest(undefined)} submit={submitLock}/>}
+    {request && <LockDialog key={request.mode+request.salt} request={request} close={()=>setRequest(undefined)} submit={submitLock}/>}
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
     {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)
@@ -997,6 +1008,7 @@ export default function App({ store }: { store: Store }) {
         lookup={lookup} close={()=>setSharingId(undefined)} choose={setSharingId}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
       guarded={access.protectedIds.has(context.item.id)} opened={!!locks.salt(context.item.id)}
+      deviceCode={hasDeviceCode(locks.salt(context.item.id))}
       share={sharingEnabled && !access.blocked.has(context.item.id) ? shareLabel(context.item,sharing) : undefined}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}

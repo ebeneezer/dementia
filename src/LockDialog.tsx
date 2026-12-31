@@ -1,69 +1,193 @@
 import {useLayoutEffect,useRef,useState} from 'react'
-import {Fingerprint,LockKeyhole} from 'lucide-react'
+import {isTauri} from '@tauri-apps/api/core'
+import {ArrowRight,Check,Copy,Eye,EyeOff,Fingerprint,X} from 'lucide-react'
 import {german,t} from './language'
 import {biometric,method} from './biometry'
+import {deviceFor} from './deviceLock'
 import {derivePassword,type LockRequest} from './protection'
-import {unbase64} from './binary'
 
 export function LockDialog({request,close,submit}:{
   request:LockRequest;close:()=>void;submit:(key:Uint8Array<ArrayBuffer>,device?:'save'|'delete')=>Promise<void>
 }) {
+  const {item,mode,salt}=request
+  const create=mode==='set'
+  const [device]=useState(()=>deviceFor(salt,create))
   const ref=useRef<HTMLDialogElement>(null)
+  const input=useRef<HTMLInputElement>(null)
+  const repeat=useRef<HTMLInputElement>(null)
+  const pendingSlot=useRef(false)
+  const [view,setView]=useState<'system'|'password'|'code'>('system')
+  const [code,setCode]=useState('')
+  const [copied,setCopied]=useState(false)
   const [problem,setProblem]=useState('')
   const [status,setStatus]=useState('')
+  const [enabled,setEnabled]=useState(false)
+  const [visible,setVisible]=useState(false)
   const [busy,setBusy]=useState(false)
-  const {item,mode,salt}=request
-  const heading=mode==='compare'?t('Entfernte Fassung entsperren'):mode==='remove'?t('Sperre entfernen'):mode==='open'?t('Entsperren'):
+  const heading=mode==='code'?t('Sperrcode anzeigen'):mode==='compare'?t('Entfernte Fassung entsperren'):mode==='remove'?t('Sperre entfernen'):mode==='open'?t('Entsperren'):
     item.kind==='document'?t('Notiz sperren'):t('Ordner sperren')
+
+  function discardSlot() {
+    if(pendingSlot.current) {
+      pendingSlot.current=false
+      void biometric('delete',device.id).catch(()=>{})
+    }
+  }
+  function password() {
+    discardSlot()
+    setCode('')
+    setView('password')
+  }
+  function failed(e:unknown) {
+    const reason=String(e)
+    setProblem(reason.includes('wrong-password') ? t('Falsches Passwort oder beschädigter Inhalt.') :
+      reason.includes('shared') ? t('Beenden Sie zuerst alle Freigaben für diesen Inhalt.') :
+      reason.includes('profile-in-use') ? t('Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.') :
+      t('Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.'))
+  }
+  async function system() {
+    // Do not mount a password input or open the keyboard behind an OS prompt.
+    setView('system')
+    setProblem('')
+    let key:Uint8Array<ArrayBuffer>|undefined
+    try {
+      key=await device.read(create?heading:mode==='remove'?t('Sperre in Dementia entfernen'):undefined)
+      if(!ref.current) return
+      setBusy(true)
+      if(create) device.remember(false)
+      await submit(key)
+    } catch(e) {
+      if(!ref.current) return
+      if(key && !String(e).includes('wrong-password')) failed(e)
+      password()
+    } finally {key?.fill(0);setBusy(false)}
+  }
   useLayoutEffect(()=>{
     ref.current!.showModal()
-    if(mode==='open') void biometric('status',salt).then(setStatus).catch(()=>{})
-  },[mode,salt])
-  async function attempt(form?:HTMLFormElement) {
-    if(busy) return
-    const fields=form && new FormData(form)
-    const password=String(fields?.get('password'))
-    if(mode==='set' && (password.length<12 || !password.trim())) {
-      setProblem(t('Mindestens 12 Zeichen'));return
+    async function start() {
+      if(create && !isTauri()) {password();return}
+      const state=await device.status().catch(()=>'')
+      if(!ref.current) return
+      if(mode==='code') {
+        try {
+          const value=await device.reveal()
+          if(ref.current) {setCode(value);setView('code')}
+        } catch {if(ref.current) close()}
+        return
+      }
+      setStatus(state)
+      setEnabled(state==='saved' || state==='available' && isTauri())
+      if(state==='saved' && (!create || device.shared)) return system()
+      if(create && state==='available' && !device.shared) {
+        try {
+          const value=await device.setup()
+          pendingSlot.current=true
+          if(!ref.current) {discardSlot();return}
+          setCode(value)
+          setView('code')
+          return
+        } catch { /* No lock was set. The password path remains available. */ }
+      }
+      password()
     }
-    if(mode==='set' && password!==fields?.get('repeat')) {
+    void start()
+    return discardSlot
+  },[])
+  useLayoutEffect(()=>{
+    if(view==='password') input.current?.focus({preventScroll:true})
+  },[view])
+
+  async function attempt() {
+    if(busy || view==='system') return
+    // Read the two fields directly, including pasted and IME-composed input.
+    // These are local encryption secrets, never website login credentials.
+    const value=code||input.current?.value||''
+    if(!value || create && (value.length<12 || !value.trim())) {
+      setProblem(create?t('Mindestens 12 Zeichen'):t('Passwort oder Code eingeben'));return
+    }
+    if(create && !code && value!==repeat.current?.value) {
       setProblem(t('Die Passwörter stimmen nicht überein.'));return
     }
     setBusy(true)
     setProblem('')
     let bytes:Uint8Array<ArrayBuffer>|undefined
     try {
-      bytes=form?await derivePassword(password,salt):unbase64(await biometric('read',salt))
+      bytes=await derivePassword(value,salt)
       if(!ref.current) return
-      if(bytes.length!==32) throw Error('cancel')
-      await submit(bytes,fields?.has('enroll')?'save':fields?.has('forget')?'delete':undefined)
+      if(code) {
+        device.remember(true)
+        pendingSlot.current=false
+      }
+      const preference=mode!=='open'?undefined:
+        enabled && status==='available'?'save':!enabled && status==='saved'?'delete':undefined
+      try {await submit(bytes,preference)}
+      catch(e) {
+        // Preserve the exact bytes of all existing user passwords. Only
+        // retry a code-shaped value after the original password failed.
+        const compact=value.replace(/[\s-]/g,'').toUpperCase()
+        const formatted=compact.match(/.{4}/g)?.join('-')
+        if(create || !String(e).includes('wrong-password') || !/^[0-9A-F]{32}$/.test(compact)
+          || !formatted || formatted===value) throw e
+        bytes.fill(0)
+        bytes=await derivePassword(formatted,salt)
+        if(ref.current) await submit(bytes,preference)
+      }
     } catch(e) {
-      const reason=String(e)
-      setProblem(!form || reason.includes('enroll') ? t('Systemfreigabe abgebrochen oder nicht verfügbar. Verwenden Sie Ihr Passwort.') :
-        reason.includes('wrong-password') ? t('Falsches Passwort oder beschädigter Inhalt.') :
-        reason.includes('shared') ? t('Beenden Sie zuerst alle Freigaben für diesen Inhalt.') :
-        reason.includes('profile-in-use') ? t('Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.') :
-        t('Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.'))
+      failed(e)
+      input.current?.select()
     } finally {bytes?.fill(0);setBusy(false)}
   }
-  return <dialog className="lockDialog" ref={ref} aria-label={heading} onCancel={e=>busy?e.preventDefault():close()}>
-    <h2><LockKeyhole/>{heading}</h2>
-    <form onSubmit={e=>{e.preventDefault();void attempt(e.currentTarget)}}>
-      {mode==='set' && <p>{t('Bewahren Sie das Passwort sicher auf. Es lässt sich nicht zurücksetzen. Bereits weitergegebene Kopien bleiben lesbar.')}</p>}
-      {mode==='remove' && <p>{t('Geben Sie das Passwort ein, um die Sperre auf allen Geräten zu entfernen.')}</p>}
-      {status==='saved' && <button className="wide" type="button" disabled={busy} onClick={()=>void attempt()}><Fingerprint/>{method}</button>}
-      <label>{t('Passwort')}<input type="password" autoComplete={mode==='set'?'new-password':'current-password'}
-        name="password" required minLength={mode==='set'?12:1} autoFocus/></label>
-      {mode==='set' && <>
-        <label>{t('Passwort wiederholen')}<input required type="password" autoComplete="new-password" name="repeat" minLength={12}/></label>
-        <small>{t('Mindestens 12 Zeichen')}</small>
+  const action=create?t('Sperren'):mode==='compare'?t('Entsperren'):heading
+  const attrs={type:visible?'text':'password',autoComplete:'off',spellCheck:false,autoCorrect:'off',
+    autoCapitalize:'none',disabled:busy,'data-1p-ignore':'true','data-lpignore':'true'}
+  return <dialog className="lockDialog" data-view={view} ref={ref} aria-label={heading}
+    onCancel={e=>{e.preventDefault();if(!busy) close()}}
+    onKeyDown={e=>{
+      if(e.key!=='Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return
+      e.preventDefault()
+      if(e.target===input.current && repeat.current) repeat.current.focus()
+      else void attempt()
+    }}>
+    {view!=='system' && <>
+      {mode!=='open' && <header>
+        <button type="button" disabled={busy} aria-label={t('Abbrechen')} onClick={close}><X/></button>
+        <h2>{code?t('Code sichern'):heading}</h2>
+        {mode==='code'?<span/>:<button type="button" className="primary" disabled={busy} aria-label={action} onClick={()=>void attempt()}><Check/></button>}
+      </header>}
+      {code ? <>
+        <p>{t('Sichern Sie diesen Code für andere Geräte und für den Fall, dass die Biometrie ausfällt.')}</p>
+        <button className="lockCode" disabled={busy} onClick={async()=>{
+          try {await navigator.clipboard.writeText(code);setCopied(true)}
+          catch {setProblem(t('Bitte schreiben Sie den Code ab.'))}
+        }} aria-label={copied?t('Kopiert'):t('Code kopieren')}>
+          <code>{code}</code>{copied?<Check/>:<Copy/>}
+        </button>
+        <small>{t('Der Code gilt für alle Sperren, die Sie auf diesem Gerät mit Biometrie anlegen.')}</small>
+        {create && <button className="lockLink" disabled={busy} onClick={password}>{t('Eigenes Passwort verwenden')}</button>}
+      </> : <>
+        {mode==='remove' && <p>{t('Die Sperre wird auf allen Geräten entfernt.')}</p>}
+        <section className="lockEntry">
+          {mode==='open' && <button className="lockCancel" aria-label={t('Abbrechen')} disabled={busy} onClick={close}><X/></button>}
+          <section className="lockFields">
+          <label>
+            <input ref={input} {...attrs} aria-label={t('Passwort')} placeholder={create?t('Passwort'):t('Passwort oder Code')} enterKeyHint={create?'next':'done'}/>
+            <button type="button" aria-label={visible?t('Passwort ausblenden'):t('Passwort anzeigen')}
+              onMouseDown={e=>e.preventDefault()} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff/>:<Eye/>}</button>
+          </label>
+          {create && <label><input ref={repeat} {...attrs} aria-label={t('Passwort wiederholen')} placeholder={t('Passwort wiederholen')} enterKeyHint="done"/></label>}
+          </section>
+          {mode==='open' && <button className="primary" disabled={busy} aria-label={action} onClick={()=>void attempt()}><ArrowRight/></button>}
+        </section>
+        {create && <small>{t('Mindestens 12 Zeichen. Kein Zurücksetzen möglich.')}</small>}
+        {mode==='open' && status && <section className="enroll">
+          {status==='saved' && <button className="retrySystem" type="button" aria-label={method}
+            disabled={busy} onClick={e=>{e.preventDefault();void system()}}><Fingerprint/></button>}
+          <label><span>{german?method+' auf diesem Gerät':'Use '+method+' on this device'}</span>
+          <input type="checkbox" checked={enabled} disabled={busy} onChange={e=>setEnabled(e.target.checked)}/>
+          </label>
+        </section>}
       </>}
-      {status==='available' && <label className="enroll"><input type="checkbox" name="enroll"/>{german?method+' auf diesem Gerät aktivieren':'Enable '+method+' on this device'}</label>}
-      {status==='saved' && <label className="enroll"><input type="checkbox" name="forget"/>{german?method+' auf diesem Gerät deaktivieren':'Disable '+method+' on this device'}</label>}
       {problem && <p role="alert">{problem}</p>}
-      <div><button type="button" disabled={busy} onClick={close}>{t('Abbrechen')}</button>
-        <button className="primary" disabled={busy}>{busy?t('Bitte warten …'):mode==='set'?t('Sperren'):mode==='compare'?t('Entsperren'):heading}</button>
-      </div>
-    </form>
+    </>}
   </dialog>
 }
