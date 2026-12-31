@@ -573,3 +573,36 @@ test('D-13 · Sicherung nur bei „Abgeglichen“, auch im geöffneten Dialog',a
   await save.click()
   expect((await download).suggestedFilename()).toMatch(/\.dementia$/)
 })
+
+test.describe('Automatische Vergabe',()=>{
+  test.use({serviceWorkers:'block',storageState:{cookies:[],origins:[]}})
+  test('D-06 · erste Notiz trotz direkt folgender Eingaben aktivieren',async ({page})=>{
+    const ops:string[]=[]
+    await page.route('https://dementia.mraus.de/.dementia/v1/storage',async route=>{
+      const {op}=route.request().postDataJSON()
+      ops.push(op)
+      const headers={'access-control-allow-origin':'http://localhost:4173'}
+      if(op==='reserve') return route.fulfill({headers,json:{provisional:true}})
+      // Stop at the allocation boundary. No traffic goes to the live issuer.
+      return route.fulfill({headers,status:403,json:{}})
+    })
+    await page.goto('/')
+    await expect(status(page)).toHaveText('Bereit')
+    expect(ops).toEqual(['reserve'])
+    await button(page,'Neue Notiz').click()
+    // Type the next word while the first write checks for other tabs.
+    // The resulting IDB transaction must count as our own pending write.
+    await page.evaluate(()=>{
+      const query=navigator.locks.query.bind(navigator.locks)
+      navigator.locks.query=async()=>{
+        const locks=await query()
+        navigator.locks.query=query
+        document.execCommand('insertText',false,'Kaffee')
+        return locks
+      }
+    })
+    await page.keyboard.insertText('Einkauf ')
+    await expect(editor(page)).toContainText('Kaffee')
+    await expect.poll(()=>ops).toEqual(['reserve','claim'])
+  })
+})
