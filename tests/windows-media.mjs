@@ -98,11 +98,20 @@ export async function restore(page,save) {
   await action(page,'Wiederherstellen').click()
   await expect(rows(page)).toHaveCount(1)
   await expect(note(page)).toContainText('Test: Reise?')
+  await page.locator('.editor .shareIcon').click()
+  const share=page.locator('.shareDialog')
+  await expect(share).toBeVisible()
+  await share.getByRole('button',{name:'Schließen',exact:true}).click()
   await page.locator('.attachment').click()
-  if(await action(page,'Teilen').count()){
-    await action(page,'Teilen').click()
+  // WebView2 can only choose between Share and Save once the file has loaded.
+  const tools=page.locator('.viewerTools')
+  const shareFile=tools.getByRole('button',{name:'Teilen',exact:true})
+  const saveFile=tools.getByRole('button',{name:'Original sichern',exact:true})
+  await expect(shareFile.or(saveFile)).toBeEnabled()
+  if(await shareFile.isVisible()){
+    await shareFile.click()
     await action(page,'Auf Gerät sichern').click()
-  } else await action(page,'Original sichern').click()
+  } else await saveFile.click()
   assert(image.equals(await save('original.png')))
   await action(page,'Fertig').click()
   await page.locator('.trash').click()
