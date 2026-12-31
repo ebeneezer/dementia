@@ -1,3 +1,4 @@
+import {attachments} from './android-attachments.mjs'
 // Exercise the packaged ARM64 app, including Activity, WebView and Keystore.
 // Only use an offline, disposable phone emulator. No pm clear or uninstall.
 import {scan} from './android-scan.mjs'
@@ -88,6 +89,7 @@ async function start(create,offline=false) {
     if(checkScan) {
       await scan(page,offline)
       await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
+      await attachments(page,adb,offline)
     }
     console.log('Build',build,'Ordnerübersicht und native Testnotiz OK, PID',shell('pidof',pkg))
   } finally {
