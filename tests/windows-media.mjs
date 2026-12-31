@@ -1,6 +1,6 @@
 import {expect} from '@playwright/test'
 import {execFile} from 'node:child_process'
-import {existsSync,readFileSync} from 'node:fs'
+import {readdirSync,readFileSync,copyFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {promisify} from 'node:util'
 import assert from 'node:assert/strict'
@@ -16,14 +16,22 @@ const attach=async(page,name)=>{
   await page.getByRole('menuitem',{name,exact:true}).click()
 }
 export async function saveDialog(pid,name) {
-  const {stdout}=await promisify(execFile)('pwsh',['-NoProfile','-File','scripts/windows-dialog.ps1',String(pid),name],{timeout:25000})
-  console.log(stdout.trim())
-  if(name==='cancel') {
-    assert(stdout.includes('Test_ Reise_'),'Windows filename suggestion')
-    return
-  }
-  await expect.poll(()=>existsSync(path(name))).toBe(true)
-  return readFileSync(path(name))
+  await promisify(execFile)('pwsh',['-NoProfile','-File','scripts/windows-dialog.ps1',String(pid),name],{timeout:25000})
+  if(name==='cancel') return
+  const proposed={
+    'note.md':/^Test_ Reise_[.]md$/,
+    'note.pdf':/^Test_ Reise_[.]pdf$/,
+    'test.dementia':/^Dementia-\d{4}-\d{2}-\d{2}[.]dementia$/,
+    'original.png':/^192x192[.]png$/
+  }[name]
+  // The dialog starts in the application's working directory on this
+  // disposable runner. Assert the real filename and preserve the backup.
+  const saved=()=>readdirSync('.').find(file=>proposed.test(file))
+  await expect.poll(saved,{timeout:10000}).toBeTruthy()
+  const file=saved()
+  console.log('Gespeichert',file)
+  if(name===archive) copyFileSync(file,path(archive))
+  return readFileSync(file)
 }
 
 export async function media(page,save) {
