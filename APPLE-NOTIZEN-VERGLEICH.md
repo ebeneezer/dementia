@@ -95,7 +95,7 @@ Die dritte Aufnahme vom 30. Dezember 2026 zeigt das **…**-Menü rechts neben �
 | Bewegen in › | „Verschieben …“ öffnet die Ordnerauswahl. |
 | Neueste Notizen › | Offen |
 | Mathematische Ergebnisse › | Offen |
-| Anhangsdarstellung › | In Build 3001 pro Bild oder PDF zwischen kleiner und großer Darstellung wechseln. Das Untermenü für die gesamte Notiz fehlt. |
+| Anhangsdarstellung › | Seit Build 3003 in den Listenoptionen für alle Notizen auf diesem Gerät zwischen Klein und Groß wechseln. |
 | Notiz löschen | In den Papierkorb |
 
 Nach „Notiz sperren“ trennt eine Linie die ersten beiden Aktionen von den übrigen. Dementia bietet hier zusätzlich „Umbenennen …“ und „Duplizieren“ an. Die Aufnahmen dokumentieren die Bedienung. Die offenen Einträge sind Vergleichspunkte für die weitere Planung.
@@ -104,7 +104,7 @@ Nach „Notiz sperren“ trennt eine Linie die ersten beiden Aktionen von den ü
 
 Der [Mac-Bericht, Abschnitt 6](referenzen/Apple-Notizen-UX-Analyse.md#6-anhänge) beschreibt die Büroklammer, einen kurz sichtbaren Platzhalter und das eingelegte Bild. In der [Webprüfung](referenzen/Tranche-3-Pruefstand.md) von Build 3001 standen Foto oder Video, Audioaufnahme und Datei in derselben Reihenfolge zur Auswahl. Auf das Bild folgte der nächste getippte Text rechts davon. Die Liste zeigte eine Miniatur.
 
-Beim Rechtsklick öffnet Dementia den Anhangsdialog mit Vorschau, Größenwechsel, Umbenennen, Entfernen und Sichern. Das Apple-Kontextmenü mit Ausschneiden, Kopieren, Einsetzen, Übersicht und externem Öffnen ist noch nicht nachgebildet. Animationen, Timing, Auswahlrahmen und mobile Gesten sind erst mit Aufnahmen auf den Zielgeräten vergleichbar.
+Antippen oder Rechtsklick öffnet die Vorschau mit Zoom, Umbenennen, Entfernen und Sichern. Auf Android führt das Teilen-Symbol zur App-Auswahl oder zum Sichern auf dem Gerät. Das Apple-Kontextmenü mit Ausschneiden, Kopieren, Einsetzen, Übersicht und externem Öffnen ist noch nicht nachgebildet. Animationen, Timing, Auswahlrahmen und mobile Gesten sind erst mit Aufnahmen auf den Zielgeräten vergleichbar.
 
 ## Weitere Ideen aus den Apple-Handbüchern
 

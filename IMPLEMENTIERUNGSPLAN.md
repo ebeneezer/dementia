@@ -141,7 +141,7 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 
 ## Tranche 3 – Anhänge, Medien, Export und Wiederherstellung
 
-**Build 3001 (0.3.1) ist der Stand für die Geräteprüfung.** D-12, D-13 und D-37 bleiben bis zur Abnahme in **Doing**. Die automatisierten Ergebnisse und die offenen Geräteschritte stehen im [Prüfstand](referenzen/Tranche-3-Pruefstand.md).
+**Build 3003 (0.3.3) ist der Stand für die Geräteprüfung.** D-12, D-13 und D-37 bleiben bis zur Abnahme in **Doing**. Die automatisierten Ergebnisse und die offenen Geräteschritte stehen im [Prüfstand](referenzen/Tranche-3-Pruefstand.md).
 
 - **D-12** · Dieselbe formatierte Arbeitsnotiz mit Tabelle, Foto und PDF auf allen drei Clients öffnen. Eine größere Datei anhängen, ihre Übertragung unterbrechen und weiterschreiben. Nach Wiederverbindung das Original auf den anderen Geräten öffnen und vergleichen. Teilen über Android und die Bedienung mit der Apple-Referenz prüfen.
 - **D-13** · Eine Einzelnotiz als Markdown und PDF ausgeben. Die Sicherung des Bestands ist nur bei **Abgeglichen** aktiv. Auch bei einer Unterbrechung im geöffneten Dialog müssen die Schaltflächen dem Status folgen. Die verschlüsselte Kopie in einem getrennten, leeren Bestand öffnen und Inhalte, Papierkorb und Originaldateien vergleichen.

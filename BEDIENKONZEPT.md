@@ -33,6 +33,14 @@ Ab Build 3002 grenzt das Suchfeld in der Ordnerübersicht die Liste auf Hauptord
 
 Eine neue Notiz öffnet sich im aktuellen Ordner mit aktivem Cursor. Die erste Zeile dient als Titel. Nach der Eingabetaste folgt Fließtext. Titel und Vorschau in der Liste aktualisieren sich beim Schreiben. Dementia speichert automatisch. Die Werkzeugleiste bietet direkten Zugriff auf Format, Checkliste, Tabelle und Anhänge. Weitere Optionen erscheinen dort, wo sie gebraucht werden.
 
+## Anhangsvorschau
+
+**Listenoptionen → Anhänge → Klein / Groß** gilt ab Build 3003 für alle Notizen des jeweiligen Geräts. Die Wahl verändert weder die Notiz noch das Original. Ein großes Bild oder PDF passt in die verfügbare Fläche. Beim Drehen des Telefons bleibt der Editor einspaltig.
+
+Die geöffnete Vorschau zeigt oben Dateinamen und Größe. Erst der Stift öffnet die Tastatur. Unten stehen gelbe Symbole für Teilen oder Sichern und für Entfernen. Bei mehrseitigen PDF befinden sich die Seitenpfeile dazwischen. Unter Android bietet **Teilen** die beiden Wege **Mit anderer App teilen** und **Auf Gerät sichern**. Das Entfernen muss bestätigt werden.
+
+Zwei Finger vergrößern und verkleinern die Ansicht. Mit einem Finger verschiebt man den Ausschnitt. Beim Drehen bleibt die Vergrößerung relativ zur eingepassten Seite erhalten. Das Rahmensymbol zeigt wieder die ganze Seite.
+
 ## Text bearbeiten
 
 | Aktion | Erwartetes Verhalten |
