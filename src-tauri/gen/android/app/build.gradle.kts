@@ -78,6 +78,7 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
 }
@@ -86,6 +87,7 @@ apply(from = file("tauri.build.gradle.kts"))
 
 // Keep the last complete APK available while a new preview is being built.
 tasks.matching { it.name == "assembleArm64Debug" }.configureEach {
+    dependsOn("testArm64DebugUnitTest")
     val apk = layout.buildDirectory.file("outputs/apk/arm64/debug/app-arm64-debug.apk")
     val download = rootProject.layout.projectDirectory.file("../../../artifacts/Dementia.apk").asFile
     doLast {

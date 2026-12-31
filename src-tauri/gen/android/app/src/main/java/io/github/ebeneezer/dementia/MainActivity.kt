@@ -9,7 +9,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
-  private val shared = SharedFiles(this)
+  private lateinit var shared: SharedFiles
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
@@ -27,6 +27,9 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // cacheDir needs the attached activity context. Tauri may already call
+    // onWebViewCreate from super.onCreate, so bind the helper first.
+    shared = SharedFiles(this)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     shared.receive(intent)

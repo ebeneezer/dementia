@@ -1,0 +1,71 @@
+// Exercise the packaged ARM64 app, including Activity, WebView and Keystore.
+// Only use an offline, disposable phone emulator. No pm clear or uninstall.
+import { _android, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { dirname, join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+const [apk, mode] = process.argv.slice(2)
+const seed = mode === '--seed'
+assert(apk && (!mode || seed), 'node tests/android-start.mjs <APK> [--seed]')
+const serial = process.env.ANDROID_SERIAL
+assert.match(serial ?? '', /^emulator-\d+$/, 'ANDROID_SERIAL des Testemulators angeben')
+const pkg = 'io.github.ebeneezer.dementia'
+const marker = 'Dementia APK upgrade test'
+const timeout = 180_000
+const adb = (...args) => execFileSync('adb', ['-s',serial,...args], {encoding:'utf8',timeout}).trim()
+const shell = (...args) => adb('shell',...args)
+assert.equal(shell('getprop','ro.kernel.qemu'), '1')
+assert.equal(shell('getprop','sys.boot_completed'), '1')
+assert.equal(shell('settings','get','global','airplane_mode_on'), '1', 'Flugmodus einschalten')
+assert.equal(shell('settings','get','global','wifi_on'), '0', 'WLAN ausschalten')
+const tools = join(process.env.ANDROID_HOME,'build-tools/36.0.0')
+const info = execFileSync(join(tools,'aapt'),['dump','badging',apk],{encoding:'utf8'})
+assert(info.startsWith("package: name='"+pkg+"' "))
+const build = Number(info.match(/versionCode='(\d+)'/)[1])
+const sha256 = createHash('sha256').update(readFileSync(apk)).digest('hex')
+const installed = () => shell('dumpsys','package',pkg).match(/versionCode=(\d+)/)?.[1]
+const previous = Number(installed() ?? 0)
+assert(seed ? previous === 0 : previous > 0 && previous < build, 'Falsche Ausgangsversion '+previous)
+assert.match(adb('install',...(seed ? [] : ['-r']),apk), /Success/)
+assert.equal(Number(installed()),build)
+console.log('Android',shell('getprop','ro.build.version.release'),previous,'→',build,sha256)
+
+async function start(create) {
+  shell('am','force-stop',pkg)
+  shell('am','start','-W','-n',pkg+'/.MainActivity')
+  const devices = await _android.devices({omitDriverInstall:true})
+  try {
+    const device = devices.find(d => d.serial() === serial)
+    const view = await device.webView({pkg},{timeout})
+    const page = await view.page()
+    page.setDefaultTimeout(timeout)
+    await expect(page.locator('.workspace[data-pane=folders] .folder').first()).toBeVisible({timeout})
+    await expect(page.locator('.buildNumber')).toHaveText('Build '+build)
+    assert(await page.evaluate(() => !!window.__TAURI_INTERNALS__))
+    await page.locator('.folders .folder').first().click()
+    if (create) {
+      await page.locator('.notes footer button').last().click()
+      await page.locator('.ProseMirror').click()
+      await page.keyboard.insertText(marker)
+    } else {
+      await page.locator('.row').filter({hasText:marker}).click()
+    }
+    await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
+    await expect.poll(() => page.evaluate(async text => {
+      const records = await window.__TAURI_INTERNALS__.invoke('load_records')
+      return records.some(r => r.kind === 'document' && r.blocks[0].runs[0]?.text === text)
+    }, marker),{timeout}).toBe(true)
+    console.log('Build',build,'Ordnerübersicht und native Testnotiz OK, PID',shell('pidof',pkg))
+  } finally {
+    await Promise.all(devices.map(d => d.close()))
+  }
+}
+
+await start(seed)
+if (!seed) {
+  await start(false)
+  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2})+'\n')
+}

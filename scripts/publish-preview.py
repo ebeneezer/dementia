@@ -53,6 +53,13 @@ info = subprocess.check_output([tools/'aapt', 'dump', 'badging', apk], text=True
 check(f"name='{app_id}' versionCode='{build}' versionName='{version}'" in info and
       "native-code: 'arm64-v8a'" in info, 'APK-Version')
 check(signer(apk) == signer('artifacts/Dementia.apk'), 'Geänderte APK-Signatur')
+# The browser tests cannot detect crashes before Android creates its WebView.
+proof = release/'android-start.json'
+check(proof.is_file(), 'APK-Update und Neustart zuerst mit tests/android-start.mjs prüfen')
+android = json.loads(proof.read_text())
+check(android.get('sha256') == sha(apk.read_bytes()) and android.get('build') == build and
+      android.get('starts') == 2 and 0 < android.get('previous', 0) < build,
+      'Kein passender Android-Starttest für dieses APK')
 with zipfile.ZipFile(apk) as z:
     binary = z.read('lib/arm64-v8a/libdementia_app.so')
     check(all(f.name.encode() in binary for f in (web/'assets').iterdir()), 'APK-Webdateien')
