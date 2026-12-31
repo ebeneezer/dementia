@@ -1,4 +1,4 @@
-// Run against a VITE_SHARING=1 build, never against a live issuer or bucket.
+// Run against the sharing preview, never against a live issuer or bucket.
 import {chromium,webkit,expect} from '@playwright/test'
 import {build,preview} from 'vite'
 import {mkdtemp,rm} from 'node:fs/promises'
@@ -10,7 +10,6 @@ import assert from 'node:assert/strict'
 
 const tmp=process.env.DEMENTIA_TEST_DIST ? undefined : await mkdtemp(join(tmpdir(),'dementia-sharing-web-'))
 if(tmp) {
-  process.env.VITE_SHARING='1'
   await build({build:{outDir:tmp,emptyOutDir:true}})
 }
 const fixture=await sharingFixture(undefined,0)
@@ -38,7 +37,9 @@ const confirm=async(p,label)=>{
   await button(dialog(p),label).click()
 }
 async function profile(index) {
-  const page=await browser.newPage({locale:'de-DE',serviceWorkers:'block'})
+  // Keep the recipient in the phone layout through acceptance, role changes and leaving.
+  const page=await browser.newPage({locale:'de-DE',serviceWorkers:'block',
+    ...(index===2?{viewport:{width:360,height:720}}:{})})
   page.setDefaultTimeout(10000)
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('https://**/*',async route=>{
