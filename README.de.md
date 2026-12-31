@@ -6,7 +6,7 @@ Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optiona
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 4 · Build 4000 (0.4.0) · [Prüfstand](referenzen/Tranche-4-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor der ersten Sperre aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 4 · Build 4001 (0.4.1) · [Prüfstand](referenzen/Sperren-4001.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor der ersten Sperre aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
@@ -17,9 +17,9 @@ Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das unsignierte Window
 **Build 3010 und ältere Versionen können geschützte Einträge nicht lesen.** Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
 
 1. Wählen Sie **Notiz sperren** im Menü der Notiz oder **Ordner sperren** in den Listenoptionen. Im Kontextmenü heißt der Befehl **Sperren**. Beenden Sie bestehende Freigaben vorher.
-2. Vergeben Sie für die Sperre ein Passwort mit mindestens zwölf Zeichen. **Das Passwort lässt sich nicht zurücksetzen.** Auch der Wiederherstellungscode für den Abgleich öffnet die Sperre nicht.
-3. Öffnen Sie den gesperrten Eintrag mit dem Passwort. Auf geeigneten Geräten können Sie dabei die lokale Systemfreigabe einschalten. Eine separat gesperrte Notiz im Ordner braucht weiterhin ihre eigene Freigabe.
-4. **Jetzt sperren** schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert das Passwort und wirkt nach dem Abgleich auf allen Geräten.
+2. Bei eingerichteter Biometrie startet die Systemfreigabe in der App direkt. Bewahren Sie den beim ersten Mal angezeigten Sperrcode getrennt vom Gerät auf. Er gilt für alle auf diesem Gerät mit Biometrie eingerichteten Sperren. Alternativ wählen Sie **Eigenes Passwort verwenden** und vergeben mindestens zwölf Zeichen. Im Browser benötigen Sie für neue Sperren ein Passwort.
+3. Tippen Sie zum Öffnen auf den gesperrten Eintrag. Auf einem neuen Gerät oder nach Abbruch der Systemfreigabe geben Sie den Sperrcode oder das Passwort ein. **Beides lässt sich nicht zurücksetzen.** Der Wiederherstellungscode für den Abgleich öffnet keine Sperren. Eine separat gesperrte Notiz im Ordner braucht weiterhin ihre eigene Freigabe.
+4. **Jetzt sperren** schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
 
 Bereits vorhandene Kopien bleiben lesbar. Ein Export als Markdown oder PDF aus einer geöffneten Notiz übernimmt die Sperre nicht.
 

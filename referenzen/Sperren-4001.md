@@ -1,6 +1,6 @@
 # Sperren in Build 4001
 
-Lokaler Prüfstand · 0.4.1 · 31. Dezember 2026
+[Build 4001](https://github.com/ebeneezer/dementia/releases/tag/build-4001) · 0.4.1 · 31. Dezember 2026
 
 ## Bedienung
 
@@ -25,4 +25,8 @@ Zudem verwarf Build 4000 beim Abbruch der optionalen Systemeinrichtung den berei
 - [Native Tests](../tests/protection-native.mjs) mit simulierten Android-, Windows-Hello- und Touch-ID-Dialogen. Passwort mit Unicode, Abbruch, keine Passworteingabe während des Systemdialogs, Ersteinrichtung, erneutes Sperren, Anzeigen des Codes und Wiederherstellung nach Verlust der lokalen Zuordnung bestanden.
 - 113 Chromium-Tests bestanden. Neun Sperrtests in WebKit bestanden. Die Passkey-Simulation lief nur in Chromium. Das Web-Update von 4000 auf 4001 erhielt die Testnotiz beim Offline-Neustart.
 - Android-ARM64-APK gebaut. Version, Signaturgleichheit zu 4000 und eingebettete Webdateien geprüft. Zwei Robolectric-Tests bestanden, darunter der Ausschluss der WebView vom Autofill-Dienst.
+- [Android 15 im Emulator](https://github.com/ebeneezer/dementia/actions/runs/53043223037) hat das veröffentlichte APK offline über Build 4000 installiert. Die Testnotiz blieb nach zwei Kaltstarts erhalten. Galerie, Kameraneustart und Texterkennung bestanden. Das ohne Anmeldung von GitHub geladene Paket stimmte byteweise mit dem getesteten APK überein.
+- [Windows x64](https://github.com/ebeneezer/dementia/actions/runs/53043142441) hat Installation, Update, Wiederherstellung und Medienprüfung bestanden.
+- [macOS](https://github.com/ebeneezer/dementia/actions/runs/53043117323) hat beide Starts mit demselben Bestand bestanden. 24 WebKit-Tests bestanden, drei übersprungen.
+- Alle vier Pakete am festen GitHub-Download stimmten byteweise mit den geprüften Dateien überein. Auf Dev blieb die Testnotiz von 4000 beim Update auf 4001 erhalten. Offline ließen sich die Notiz sperren, nach einem Neustart öffnen und die Sperre wieder entfernen. Die Protokolle liegen in `artifacts/Tranche-4-Build-4001/`.
 - Auf einem Telefon mit Google-Passwortmanager und eingerichteter Biometrie bleiben der sichtbare Systemdialog, der Tastaturwechsel und das Verhalten bei Abbruch praktisch zu prüfen.
