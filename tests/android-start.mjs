@@ -56,6 +56,7 @@ assert.equal(Number(installed()),build)
 console.log('Android',shell('getprop','ro.build.version.release'),previous,'→',build,sha256)
 
 const checkScan=!seed && build>=3005
+const checkMedia=!seed && build>=3006
 if(checkScan) shell('pm','grant',pkg,'android.permission.CAMERA')
 
 async function start(create,offline=false) {
@@ -87,9 +88,9 @@ async function start(create,offline=false) {
       return records.some(r => r.kind === 'document' && r.blocks[0].runs[0]?.text === text)
     }, marker),{timeout}).toBe(true)
     if(checkScan) {
-      await scan(page,offline)
+      await scan(page,offline,checkMedia)
       await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
-      await attachments(page,adb,offline)
+      if(checkMedia) await attachments(page,adb,offline)
     }
     console.log('Build',build,'Ordnerübersicht und native Testnotiz OK, PID',shell('pidof',pkg))
   } finally {
@@ -100,5 +101,7 @@ async function start(create,offline=false) {
 await start(seed || recovery)
 if (!seed) {
   await start(false,true)
-  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkScan})+'\n')
+  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({
+    sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkMedia,cameraRetry:checkMedia,
+  })+'\n')
 }

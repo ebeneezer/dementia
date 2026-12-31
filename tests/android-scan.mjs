@@ -4,7 +4,7 @@ import {expect} from '@playwright/test'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 
-export async function scan(page,offline) {
+export async function scan(page,offline,checkRetry=false) {
   const downloaded=new Set()
   await page.exposeFunction('testLanguage',url=>{
     const match=/^https:\/\/raw\.githubusercontent\.com\/tesseract-ocr\/tessdata_fast\/4\.1\.0\/(deu|eng|fra|spa)\.traineddata$/.exec(url)
@@ -31,13 +31,30 @@ export async function scan(page,offline) {
     await expect(dialog).toHaveCount(0)
   }
   if(!offline) {
+    if(checkRetry) {
+      // Stall only the first request. The retry must use the emulator's
+      // actual camera and produce a preview in this same dialog.
+      await page.evaluate(()=>{
+        const devices=navigator.mediaDevices
+        devices.getUserMedia=()=>{
+          delete devices.getUserMedia
+          return new Promise(()=>{})
+        }
+      })
+    }
     await menu(/Take Photo|Foto aufnehmen/)
+    if(checkRetry) {
+      await expect(dialog.getByRole('status')).toBeVisible()
+      await expect(dialog.getByRole('alert')).toContainText(/not responding|antwortet nicht/,{timeout:22000})
+      await dialog.getByRole('button',{name:/Try Again|Erneut versuchen/}).click()
+    }
     const shutter=dialog.locator('.shutter')
     await expect(dialog.locator('.shutter:enabled,[role=alert]')).toBeVisible({timeout:15000})
+    if(checkRetry) await expect(shutter).toBeEnabled()
     if(await shutter.isVisible() && await shutter.isEnabled()) {
       await shutter.click()
       await expect(dialog.locator('.scanSheet img')).toBeVisible()
-      console.log('Emulatorkamera und Fotovorschau OK')
+      console.log('Emulatorkamera und Fotovorschau OK',checkRetry?'nach hängendem Kamerastart':'')
     } else console.log('Kamera im Emulator nicht verfügbar')
     await cancel()
   }

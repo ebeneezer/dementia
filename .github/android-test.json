@@ -1,13 +1,10 @@
 {
-  "test": "gallery",
   "previous": {
-    "id": 975572295,
-    "sha256": "b289e8f1de1d372708ac8294646a2fcc1ec81041de948f5e632e721278438d60",
-    "build": 3004
+    "id": 976315762,
+    "sha256": "36e1e2892042d6f78ac1170d01bd7b60da7c9fc1704715a620cf73ae5664a0da"
   },
   "candidate": {
-    "id": 976315762,
-    "sha256": "36e1e2892042d6f78ac1170d01bd7b60da7c9fc1704715a620cf73ae5664a0da",
-    "build": 3005
+    "id": 976433602,
+    "sha256": "20a4894854094a33c7ac083f4f09ea509b8bd4d3e2f882cb437576ed8fca2723"
   }
 }
