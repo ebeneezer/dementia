@@ -8,20 +8,15 @@ Dementia is a free, offline-first notes app for **macOS, Windows, Android and th
 
 ## Try the preview
 
-**Use test data.** The app is in active development. The download links below follow the latest published build. Keep your local data and keys when upgrading.
+**[Download Dementia for Android, Mac, Windows and the web](https://ebeneezer.github.io/dementia/)**
 
-| Platform | Download | Installation |
-| --- | --- | --- |
-| macOS | [Dementia-Mac.zip](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) | Apple Silicon. Quit Dementia, unzip the archive and move the app to Applications. This preview is ad hoc signed and has not been notarized. |
-| Windows | [Dementia-Windows-x64.exe](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) | Unsigned x64 installer. Requires WebView2. The [rolling preview](https://github.com/ebeneezer/dementia/releases/tag/windows-preview) may receive updates between releases. |
-| Android | [Dementia.apk](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) | ARM64 debug build. Install it over the previous version to keep your notes. |
-| Web | [Dementia-Web.zip](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) | Serve the extracted files at the root of an HTTPS site or on localhost. Use the same browser profile and origin after updates. |
+Bookmark this page in your regular browser. Each platform has a build number and a versioned filename. Downloads come directly from GitHub without signing in. The page refreshes when you return to it. A tested platform can arrive before the next [combined release](https://github.com/ebeneezer/dementia/releases/latest).
 
-[SHA-256 checksums](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS) · [All releases](https://github.com/ebeneezer/dementia/releases)
+Use test data and keep your local data and keys when upgrading. Install the Android ARM64 preview over the previous version. The Apple Silicon app is ad hoc signed and has not been notarized. The unsigned Windows x64 installer requires WebView2. Serve the extracted web archive at the root of an HTTPS site or on localhost and keep the same browser profile and origin after upgrades.
 
 ## Working with notes
 
-**[Preview build 4001](https://github.com/ebeneezer/dementia/releases/tag/build-4001)** opens system verification automatically for [note and folder locks](referenzen/Sperren-4001.md) on supported devices. Keep the generated lock code separate from the device. It covers all locks created with biometrics on that device. You can also choose an independent password of at least 12 characters. New locks in the browser require a password. Neither passwords nor lock codes can be reset. Unlocking a folder leaves independently locked notes closed. Use a separate test library and update every linked device first. Build 3010 cannot read locked entries.
+**Dementia** opens system verification automatically for [note and folder locks](referenzen/Sperren-4003.md) on supported devices. Keep the generated lock code separate from the device. It covers all locks created with biometrics on that device. You can also choose an independent password of at least 12 characters. New locks in the browser require a password. Neither passwords nor lock codes can be reset. Unlocking a folder leaves independently locked notes closed. Use a separate test library and update every linked device first. Build 3010 cannot read locked entries.
 
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
 - **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Audio clips show a play symbol and supported videos show a still frame in both the note and the note list.
