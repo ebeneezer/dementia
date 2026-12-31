@@ -101,12 +101,14 @@ test('Mac – kompakte Vorschau, neu aufnehmen und Original am Cursor einfügen'
 
 test('Mac – Enter nach dem letzten Bild zeigt die leere Schreibzeile vor dem ersten Zeichen',async({page})=>{
   const editor=page.locator('.ProseMirror')
-  await page.keyboard.press('End')
+  // End scrolls on macOS. Move across the six remaining characters.
+  for(let i=0;i<6;i++) await page.keyboard.press('ArrowRight')
   for(let i=0;i<15;i++) {
     await page.keyboard.press('Enter')
     await page.keyboard.insertText('Absatz '+i)
   }
   await page.keyboard.press('Enter')
+  await expect(editor.locator('p').last()).toHaveText('')
   await capture(page)
   await button(page,'Auslösen').click()
   await button(page,'Einfügen').click()
