@@ -67,12 +67,16 @@ test.afterEach(async({page})=>{
 })
 
 test('Mac – Dateiablage auf freier Notizfläche bei verlorenem Fokus',async({page})=>{
-  await page.locator('.tiptap').blur()
+  await page.locator('.tiptap').evaluate(el=>{
+    // Leave the app in the same event turn as the last caret movement.
+    document.getSelection()!.collapse(el.querySelector('p')!.firstChild,3)
+    el.blur()
+  })
   await page.locator('.page').drop({files:'public/192x192.png'})
   const card=page.locator('.attachment')
   await expect(card.locator('canvas')).toBeVisible()
   expect(await card.evaluate(el=>[el.previousSibling?.textContent,el.nextSibling?.textContent]))
-    .toEqual(['Links','Rechts'])
+    .toEqual(['Lin','ksRechts'])
 })
 
 test('Mac – kompakte Vorschau, neu aufnehmen und Original am Cursor einfügen',async({page})=>{
