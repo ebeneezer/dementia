@@ -15,9 +15,10 @@ function canvas(width:number,height:number) {
   return c
 }
 
-export function pixels(source:HTMLImageElement|HTMLVideoElement,rotate=false) {
-  const w=source instanceof HTMLImageElement ? source.naturalWidth : source.videoWidth
-  const h=source instanceof HTMLImageElement ? source.naturalHeight : source.videoHeight
+export function pixels(source:HTMLImageElement|HTMLVideoElement|HTMLCanvasElement,rotate=false) {
+  if(source instanceof HTMLCanvasElement && !rotate) return source
+  const w=source instanceof HTMLImageElement ? source.naturalWidth : source instanceof HTMLVideoElement ? source.videoWidth : source.width
+  const h=source instanceof HTMLImageElement ? source.naturalHeight : source instanceof HTMLVideoElement ? source.videoHeight : source.height
   if(!w || !h) throw Error('image')
   const scale=Math.min(1,2200/Math.max(w,h))
   const c=rotate ? canvas(h*scale,w*scale) : canvas(w*scale,h*scale)
@@ -29,7 +30,14 @@ export function pixels(source:HTMLImageElement|HTMLVideoElement,rotate=false) {
   return c
 }
 export function jpeg(c:HTMLCanvasElement) {
-  return new Promise<Blob>((resolve,reject)=>c.toBlob(blob=>blob ? resolve(blob) : reject(Error('image')),'image/jpeg',.92))
+  return new Promise<Blob>((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('image')),15000)
+    c.toBlob(blob=>{
+      clearTimeout(timer)
+      if(blob?.size) resolve(blob)
+      else reject(Error('image'))
+    },'image/jpeg',.92)
+  })
 }
 
 // Find the largest connected light surface on a small luminance image.

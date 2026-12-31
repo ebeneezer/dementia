@@ -8,7 +8,8 @@ import {recognize} from './recognize'
 
 const titles={photo:'Foto aufnehmen',video:'Video aufnehmen',document:'Dokument scannen',text:'Text scannen'} as const
 export type CaptureMode=keyof typeof titles
-type CameraProps={mode:CaptureMode;shoot:(file:File)=>void;save?:()=>void;undo?:()=>void}
+type Shot=File|HTMLCanvasElement
+type CameraProps={mode:CaptureMode;shoot:(shot:Shot)=>void;save?:()=>void;undo?:()=>void}
 
 function CameraView({mode,shoot,save,undo}:CameraProps) {
   const film=mode==='video'
@@ -22,17 +23,16 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
   const recorder=useRef<MediaRecorder>(null)
   const [front,setFront]=useState(false)
   const [attempt,setAttempt]=useState(0)
-  const [ready,setReady]=useState(false)
+  const [phase,setPhase]=useState<'opening'|'ready'|'taking'|'error'>('opening')
   const [recording,setRecording]=useState(false)
-  const [error,setError]=useState(false)
+  const error=phase==='error'
   const [reason,setReason]=useState('')
   useEffect(()=>{
     const controller=new AbortController()
     const {signal}=controller
     const video=view.current
-    setReady(false)
+    setPhase('opening')
     setRecording(false)
-    setError(false)
     setReason('')
     function stop() {
       controller.abort()
@@ -52,8 +52,7 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
       if(signal.aborted) return
       stop()
       setRecording(false)
-      setReady(false)
-      setError(true)
+      setPhase('error')
       setReason(reason==='timeout'?t('Die Kamera antwortet nicht. Bitte erneut versuchen.'):
         reason==='camera-missing'?t('Keine eingebaute Kamera verfügbar.'):
         reason==='camera-denied'?t('Erlauben Sie den Kamerazugriff in den Systemeinstellungen.'):'')
@@ -81,7 +80,7 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
         }
       }
       clearTimeout(timer)
-      if(!signal.aborted) setReady(true)
+      if(!signal.aborted) setPhase('ready')
     }
     void open().catch(failed)
     return stop
@@ -90,10 +89,16 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
   async function shutter() {
     try {
       if(!film) {
-        setReady(false)
-        const blob=macCamera?await photo.current!():await jpeg(pixels(view.current!))
+        // Commit the exact frame at the tap. Unmounting CameraView releases
+        // the stream before the review starts encoding the photo.
+        if(!macCamera) {
+          shoot(pixels(view.current!))
+          return
+        }
+        setPhase('taking')
+        const blob=await photo.current!()
         if(!blob.size) throw Error()
-        if(view.current || canvas.current) shoot(new File([blob],t('Foto.jpg'),{type:blob.type}))
+        if(canvas.current) shoot(new File([blob],t('Foto.jpg'),{type:blob.type}))
         return
       }
       if(recording) {
@@ -126,11 +131,12 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
     <div className="captureFrame">
       {macCamera?<canvas ref={canvas} aria-label={t('Kamera')} hidden={error}/>:
         <video ref={view} playsInline muted autoPlay aria-label={t('Kamera')}/>}
-      {!ready && <p role={error?'alert':'status'}>{error ?
+      {phase!=='ready' && <p role={error?'alert':'status'}>{error ?
         reason?reason:
         film?t('Kamera und Mikrofon nicht verfügbar. Bitte den Zugriff prüfen.'):
           scan?t('Keine Kamera verfügbar. Wählen Sie ein Bild oder erlauben Sie den Kamerazugriff.'):
-            t('Kamera nicht verfügbar. Bitte den Zugriff prüfen.') : t('Kamera wird geöffnet …')}</p>}
+            t('Kamera nicht verfügbar. Bitte den Zugriff prüfen.') :
+        phase==='taking'?t('Bild wird verarbeitet …'):t('Kamera wird geöffnet …')}</p>}
       {recording && <span className="recording" role="status">{t('Aufnahme läuft')}</span>}
     </div>
     <footer>
@@ -143,7 +149,7 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
       </>}
       {undo && <button aria-label={t('Seite entfernen')} title={t('Seite entfernen')} onClick={undo}><Undo2/></button>}
       {error ? <button onClick={()=>setAttempt(a=>a+1)}>{t('Erneut versuchen')}</button> :
-        <button className={'shutter'+(film?' film':'')} disabled={!ready} onClick={()=>void shutter()}
+        <button className={'shutter'+(film?' film':'')} disabled={phase!=='ready'} onClick={()=>void shutter()}
           aria-label={recording?t('Aufnahme beenden'):film?t('Aufnahme starten'):t('Auslösen')}>
           {recording?<Square/>:film?<Circle/>:<Camera/>}
         </button>}
@@ -225,13 +231,17 @@ function anchorCamera(panel:HTMLDialogElement,editor:Editor,pos:number) {
 export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;pos:number;close:(result?:File|string)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
   const image=useRef<HTMLImageElement>(null)
-  const [shot,setShot]=useState<File>()
+  const [shot,setShot]=useState<Shot>()
+  const frame=shot instanceof HTMLCanvasElement?shot:undefined
+  const preview=useRef<HTMLDivElement>(null)
+  const encoded=useRef<Promise<Blob|null>>(null)
   const [url,setUrl]=useState('')
   const [points,setPoints]=useState<Corners>()
   const [pages,setPages]=useState<string[]>([])
   const [message,setMessage]=useState('')
   const [error,setError]=useState('')
   const [text,setText]=useState<string>()
+  const editing=text!==undefined
   const session=useRef<AbortController>(null)
   const doc=mode==='document',ocr=mode==='text',film=mode==='video'
   const failed=t('Aufnahme konnte nicht verarbeitet werden.')
@@ -241,19 +251,33 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
     return ()=>{release?.();session.current?.abort()}
   },[editor,pos])
   useLayoutEffect(()=>{
-    if(!shot) return
+    if(!(shot instanceof File)) return
     const src=URL.createObjectURL(shot)
     setUrl(src)
     return ()=>URL.revokeObjectURL(src)
   },[shot])
-  function choose(file?:File) {
+  useLayoutEffect(()=>{
+    if(!frame || !preview.current) return
+    frame.setAttribute('role','img')
+    frame.setAttribute('aria-label',t('Bild prüfen'))
+    preview.current.append(frame)
+    return ()=>frame.remove()
+  },[frame])
+  useEffect(()=>{
+    if(!frame || mode!=='photo') return
+    // Keep this promise scoped to one shot. A late encoder callback after
+    // Retake or Cancel must never choose a photo on the user's behalf.
+    encoded.current=jpeg(frame).catch(()=>null)
+    return ()=>{encoded.current=null}
+  },[frame,mode])
+  function choose(file?:Shot) {
     setText(undefined)
     setError('')
-    setPoints(undefined)
+    setPoints(file instanceof HTMLCanvasElement?(doc?detectPage(file):fullPage()):undefined)
     setUrl('')
     setShot(file)
   }
-  async function process(action:'rotate'|'next'|'save'|'read') {
+  async function process(action:'rotate'|'next'|'save'|'read'|'insert') {
     const controller=new AbortController()
     session.current=controller
     const {signal}=controller
@@ -261,8 +285,13 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
     setMessage(t('Bild wird verarbeitet …'))
     setError('')
     try {
-      const current=image.current
-      if(action==='rotate' && current) {
+      const current=frame??image.current
+      if(action==='insert') {
+        if(!frame) throw Error('image')
+        const blob=await (encoded.current??jpeg(frame))
+        if(!blob?.size) throw Error('image')
+        if(!signal.aborted) close(new File([blob],t('Foto.jpg'),{type:blob.type}))
+      } else if(action==='rotate' && current) {
         choose(new File([await jpeg(pixels(current,true))],'Scan.jpg',{type:'image/jpeg'}))
       } else if(action==='read' && current) {
         const result=await recognize(await jpeg(pixels(current)),signal,setMessage)
@@ -280,6 +309,7 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
         }
       }
     } catch(e) {
+      if(action==='insert') encoded.current=null
       setError(!ocr?failed:e instanceof Error && e.message==='models'?
         t('Sprachdaten fehlen. Bitte Internetverbindung und freien Speicher prüfen.'):
         t('Der Text konnte nicht erkannt werden. Bitte erneut versuchen.'))
@@ -288,7 +318,6 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
       setMessage('')
     }
   }
-  const editing=text!==undefined
   return <dialog ref={dialog} className={macCamera?'capture macCapture':'capture'} aria-label={t(titles[mode])}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{
       if(!macCamera || e.target!==e.currentTarget) return
@@ -307,17 +336,17 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
     <>
       {editing ? <textarea aria-label={t('Erkannter Text')} value={text} onChange={e=>setText(e.target.value)}/> :
         <div className="captureFrame">
-          {url && (film ? <video src={url} controls playsInline onError={()=>setError(failed)}/> :
+          {film ? url && <video src={url} controls playsInline onError={()=>setError(failed)}/> :
             <div className="scanSheet">
-              <img src={url} ref={image} alt={t('Bild prüfen')} draggable={false} onError={()=>setError(failed)}
-                onLoad={e=>setPoints(doc?detectPage(pixels(e.currentTarget)):fullPage())}/>
+              {frame?<div ref={preview}/>:url && <img src={url} ref={image} alt={t('Bild prüfen')} draggable={false} onError={()=>setError(failed)}
+                onLoad={e=>setPoints(doc?detectPage(pixels(e.currentTarget)):fullPage())}/>}
               {doc && points && <Edges points={points} change={setPoints}/>}
-            </div>)}
+            </div>}
         </div>}
       {!message && <>
         {doc && <p>{t('Ecken an den Seitenrand ziehen')}</p>}
         {ocr && !editing && <p>{t('Erster Scan lädt 9 MB Sprachdaten. Erkennung auf diesem Gerät.')}</p>}
-        {film && shot.size>=100_000_000 && <p>{t('Aufnahme beendet. Größenlimit erreicht.')}</p>}
+        {film && shot instanceof File && shot.size>=100_000_000 && <p>{t('Aufnahme beendet. Größenlimit erreicht.')}</p>}
         <footer>
           <button aria-label={t('Neu aufnehmen')} title={t('Neu aufnehmen')} onClick={()=>choose()}><Camera/></button>
           {(ocr||doc) && !editing && <button disabled={!points} aria-label={t('Drehen')} title={t('Drehen')}
@@ -329,7 +358,9 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
               onClick={()=>void process('next')}><FilePlus2/></button>
             <button disabled={!points} onClick={()=>void process('save')}>{t('Sichern')}</button>
           </> : ocr && !editing ? <button disabled={!points} onClick={()=>void process('read')}><ScanText/>{t('Text erkennen')}</button> :
-            <button disabled={editing?!text.trim():film?!!error:!points} onClick={()=>close(text??shot)}><Check/>{t('Einfügen')}</button>}
+            <button disabled={editing?!text.trim():film?!!error:!points}
+              onClick={()=>text!==undefined?close(text):shot instanceof File?close(shot):void process('insert')}>
+              <Check/>{t('Einfügen')}</button>}
         </footer>
       </>}
     </>}
