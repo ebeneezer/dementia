@@ -69,7 +69,8 @@ export async function attachments(page,adb,afterRestart) {
     await page.keyboard.press('Enter')
     await pick(page,adb)
     await expect(page.locator('.attachment,aside[role=alert]').first()).toBeVisible({timeout:15000})
-    await expect(page.locator('aside[role=alert]')).toHaveCount(0)
+    const alerts=await page.locator('aside[role=alert]').allTextContents()
+    assert.equal(alerts.length,0,'Android gallery: '+alerts.join(' '))
     await expect(page.locator('.attachment canvas')).toBeVisible()
     // The gallery above is unmodified. Simulate a transient failure on
     // the final seven bytes of a separate, two-part synthetic attachment.

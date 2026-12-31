@@ -19,6 +19,7 @@ export async function native(p,{localOnly=false,save,languages=['de-DE']}={}) {
   p.on('close',()=>child.stdin.end())
   await p.exposeFunction('nativeInvoke',async(cmd,args)=>{
     if(cmd==='languages') return languages
+    if(cmd==='camera_open') throw Error('camera-missing')
     if(cmd==='local_only' && localOnly) return true
     if(cmd==='save_export' && save) return save(args.name,Buffer.from(args.data,'base64'))
     if(cmd==='write_part') args.data=Array.from(Buffer.from(args.data,'base64'))

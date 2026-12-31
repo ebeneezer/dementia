@@ -138,3 +138,45 @@ test('Mac – für Video nur Ton über WebKit anfordern',async({page})=>{
   await expect(page.locator('.ProseMirror')).toHaveText('LinksRechts')
   expect(await page.evaluate(()=>(window as any).cam.closes)).toEqual([1])
 })
+
+test('Mac – Videovorschau und Einfügen mit synthetischem Bild und Ton',async({page,browserName})=>{
+  test.skip(browserName!=='chromium','Synthetische Aufnahme mit Canvas und Web Audio')
+  await page.evaluate(()=>{
+    const start=MediaRecorder.prototype.start
+    MediaRecorder.prototype.start=function(ms?:number) {
+      this.addEventListener('dataavailable',e=>{if(e.data.size) document.body.dataset.encoded='yes'})
+      start.call(this,ms)
+    }
+  })
+  await capture(page,'Video aufnehmen')
+  await button(page,'Aufnahme starten').click()
+  await expect(page.locator('body')).toHaveAttribute('data-encoded','yes',{timeout:15000})
+  await button(page,'Aufnahme beenden').click()
+  await expect(page.locator('.macCapture video')).toBeVisible()
+  await expect.poll(()=>page.locator('.macCapture video').evaluate(e=>(e as HTMLVideoElement).videoWidth)).toBe(800)
+  await button(page,'Einfügen').click()
+  await expect(page.locator('.attachment')).toBeVisible()
+  expect(await page.evaluate(()=>(window as any).cam)).toMatchObject({audio:1,videoRequests:0,closes:[1]})
+})
+
+test('Mac – verspätete Freigabe schließt eine neue Aufnahme nicht',async({page})=>{
+  await page.evaluate(()=>{
+    const w=window as any,raw=w.__TAURI_INTERNALS__.invoke
+    w.__TAURI_INTERNALS__.invoke=async(cmd:string,args:any)=>{
+      const result=await raw(cmd,args)
+      if(cmd==='camera_open' && result===1) await new Promise(resolve=>w.release=resolve)
+      return result
+    }
+  })
+  await capture(page)
+  await expect.poll(()=>page.evaluate(()=>(window as any).cam.opens)).toBe(1)
+  await button(page,'Abbrechen').click()
+  await capture(page)
+  await expect(button(page,'Auslösen')).toBeEnabled()
+  await page.evaluate(()=>(window as any).release())
+  await expect.poll(()=>page.evaluate(()=>(window as any).cam.closes)).toEqual([1])
+  await button(page,'Auslösen').click()
+  await button(page,'Einfügen').click()
+  await expect(page.locator('.attachment canvas')).toBeVisible()
+  expect(await page.evaluate(()=>(window as any).cam)).toMatchObject({opens:2,closes:[1,2],videoRequests:0})
+})
