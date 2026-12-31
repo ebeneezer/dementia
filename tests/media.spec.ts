@@ -331,3 +331,42 @@ test('D-12 · Dauerhafter Lesefehler lässt die Notiz unverändert und meldet ke
   await expect(page.locator('.attachTool input')).toHaveValue('')
   await expect(page.locator('.ProseMirror')).toHaveText('Reisebericht')
 })
+
+test('D-12 · Speicherfehler unterscheiden und dasselbe Foto in eine Tabellenzelle einfügen',async({page})=>{
+  await page.addInitScript(()=>{
+    const add=IDBObjectStore.prototype.add
+    const failures=['UnknownError','QuotaExceededError']
+    IDBObjectStore.prototype.add=function(value:unknown,key?:IDBValidKey) {
+      if(this.name==='sync' && String(key).startsWith('media/') && failures.length) {
+        throw new DOMException('test',failures.shift())
+      }
+      return add.call(this,value,key)
+    }
+  })
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Reisebericht')
+  await button(page,'Tabelle einfügen').click()
+  const cell=page.locator('.ProseMirror td').first()
+  await page.keyboard.insertText('Abfahrt')
+  const insert=async()=>{
+    await button(page,'Anhängen').click()
+    const chooser=page.waitForEvent('filechooser')
+    await page.getByRole('menuitem',{name:'Foto oder Video auswählen'}).click()
+    await (await chooser).setFiles({name,buffer:png,mimeType:'image/png'})
+  }
+  for(const reason of ['lokalen Speicher','Nicht genügend Speicherplatz']) {
+    await insert()
+    await expect(page.getByRole('alert')).toContainText(reason)
+    await expect(cell).toHaveText('Abfahrt')
+    await expect(page.locator('.attachment,.fileWait')).toHaveCount(0)
+    await button(page,'OK').click()
+  }
+  await insert()
+  await expect(cell.locator('.attachment canvas')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.attachment')).toHaveCount(1)
+  await expect(cell.locator('.attachment canvas')).toBeVisible()
+  await expect(page.locator('.thumbnail canvas')).toBeVisible()
+  await original(page)
+})
