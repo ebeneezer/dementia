@@ -1,3 +1,4 @@
+import {androidLock} from './android-lock.mjs'
 import {attachments} from './android-attachments.mjs'
 // Exercise the packaged ARM64 app, including Activity, WebView and Keystore.
 // Only use an offline, disposable phone emulator. No pm clear or uninstall.
@@ -116,6 +117,7 @@ async function start(create,offline=false) {
       await scan(page,offline,checkMedia)
       await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
       if(checkMedia) await attachments(page,adb,offline)
+      if(offline && build>=4002) await androidLock(page,adb)
     }
     console.log('Build',build,'Ordnerübersicht und native Testnotiz OK, PID',shell('pidof',pkg))
   } finally {
@@ -127,6 +129,6 @@ await start(seed || recovery)
 if (!seed) {
   await start(false,true)
   writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({
-    sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkMedia,cameraRetry:checkMedia,
+    sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkMedia,cameraRetry:checkMedia,nativeLock:build>=4002,
   })+'\n')
 }

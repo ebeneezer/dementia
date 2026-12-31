@@ -18,11 +18,13 @@ internal fun excludeNoteAutofill(webView: WebView) {
 
 class MainActivity : TauriActivity() {
   private lateinit var shared: SharedFiles
+  private val lockEntry by lazy { LockEntry(this) }
 
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     excludeNoteAutofill(webView)
     shared.bind(webView)
+    lockEntry.bind(webView)
     if (android.os.Build.VERSION.SDK_INT >= 30) Biometry(this).bind(webView)
   }
 
@@ -32,6 +34,7 @@ class MainActivity : TauriActivity() {
   }
 
   override fun onDestroy() {
+    lockEntry.close()
     shared.close()
     super.onDestroy()
   }
