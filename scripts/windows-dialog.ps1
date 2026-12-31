@@ -59,6 +59,7 @@ for ($n = 0; $n -lt 65; ++$n) {
                     $actual = [DementiaDialog]::Text($edit.Current.NativeWindowHandle, '')
                     if ($actual -ne $path) { throw "Filename edit failed. Value $actual" }
                 }
+                $buttonName = $button.Current.Name
                 # BM_CLICK on the dialog's own Save or Cancel button.
                 if (![DementiaDialog]::PostMessage($button.Current.NativeWindowHandle, 0x00F5, 0, 0)) { throw 'Dialog button' }
                 if ($id -eq '1') {
@@ -67,10 +68,10 @@ for ($n = 0; $n -lt 65; ++$n) {
                         Start-Sleep -Milliseconds 200
                     }
                     if (!(Test-Path -LiteralPath $path)) {
-                        $found = Get-ChildItem -Path $env:RUNNER_TEMP,([Environment]::GetFolderPath('MyDocuments')) -File |
-                            Where-Object Name -Match '^(note|original|test)' | ForEach-Object Name
+                        $found = Get-ChildItem -Path $env:RUNNER_TEMP,$env:USERPROFILE,$env:GITHUB_WORKSPACE -Recurse -File -ErrorAction SilentlyContinue |
+                            Where-Object { $_.Name -match '^(note[.]|original[.]|test[_.]|Dementia-)' -and $_.LastWriteTime -gt (Get-Date).AddSeconds(-30) } | Select-Object -First 10 -ExpandProperty FullName
                         $window = [DementiaDialog]::Find($AppId)
-                        throw "Saved file missing. Matching files $found. Dialog handle $window"
+                        throw "Save button $buttonName, suggested $suggestion. Matching files $found. Dialog handle $window"
                     }
                 }
                 exit 0

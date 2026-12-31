@@ -19,6 +19,11 @@ function Install-Dementia($installer,$version) {
     if ($proc.ExitCode -ne 0 -or !(Test-Path $exe)) { throw "Setup failed $($proc.ExitCode)" }
     Get-Item $exe | Format-List Name,Length,VersionInfo
     if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'Installed version mismatch' }
+    # The NSIS bootstrap itself can be 32-bit. Inspect the installed PE.
+    $bytes = [IO.File]::ReadAllBytes($exe)
+    $pe = [BitConverter]::ToInt32($bytes, 0x3c)
+    if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw 'Expected x64 executable' }
+    Write-Host "Installed PE x64, version $version"
     Get-AuthenticodeSignature $exe | Format-List Status
 }
 function Get-DementiaManifest {

@@ -41,9 +41,11 @@ try {
     if(!browser) await wait(300)
   }
   assert(browser,'WebView2 unavailable')
+  console.log('WebView2',browser.version())
   const context=browser.contexts()[0]
   const page=context.pages()[0] ?? await context.waitForEvent('page',{timeout:15000})
   page.setDefaultTimeout(15000)
+  if(phase==='media') page.on('console',message=>console.log('WebView',message.text().slice(0,200)))
   page.on('pageerror',error=>console.error(error.message))
   await page.waitForURL(/^https?:\/\/tauri\.localhost/)
   console.log(phase,await page.evaluate(()=>[navigator.userAgent,innerWidth,innerHeight,devicePixelRatio]))
@@ -80,6 +82,12 @@ try {
     const {pairing}=await import('./windows-pairing.mjs')
     await pairing(page)
   } else if(['media','restore','capture','ocr','offlineOCR'].includes(phase)){
+    if(phase==='media') await page.evaluate(()=>{
+      new MutationObserver(()=>{
+        const message=document.querySelector('[role=alert]')?.textContent
+        if(message) console.log(message)
+      }).observe(document.body,{childList:true,subtree:true})
+    })
     const features=await import('./windows-media.mjs')
     if(phase==='offlineOCR' || phase==='ocr') await features.ocr(page,phase==='offlineOCR')
     else await features[phase](page,name=>features.saveDialog(app.pid,name))
