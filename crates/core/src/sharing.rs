@@ -37,6 +37,9 @@ pub fn scope(records: &[Record], root: Uuid, locked: &HashSet<Uuid>) -> Result<S
         }
         let record = by_id.get(&id).ok_or("missing-record")?;
         record.validate()?;
+        if record.protection.is_some() {
+            return Err("unavailable");
+        }
         ancestor = match record.content {
             Content::Directory {
                 parent,
@@ -59,6 +62,9 @@ pub fn scope(records: &[Record], root: Uuid, locked: &HashSet<Uuid>) -> Result<S
     while let Some(id) = pending.pop() {
         let record = by_id[&id];
         record.validate()?;
+        if record.protection.is_some() {
+            return Err("unavailable");
+        }
         if matches!(
             record.content,
             Content::Document { trashed: true, .. } | Content::Directory { trashed: true, .. }

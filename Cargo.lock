@@ -594,7 +594,7 @@ dependencies = [
 
 [[package]]
 name = "dementia"
-version = "0.3.10"
+version = "0.4.0"
 dependencies = [
  "base64 0.22.1",
  "cc",
@@ -606,6 +606,9 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-secure-storage",
  "tempfile",
+ "windows",
+ "windows-future",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 
@@ -620,6 +623,7 @@ dependencies = [
  "tempfile",
  "uuid",
  "wasm-bindgen",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 

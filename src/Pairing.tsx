@@ -1,4 +1,4 @@
-import {t} from './language'
+import {german,t} from './language'
 import {macCamera,openBuiltInCamera} from './macCamera'
 import {useEffect, useRef, useState} from 'react'
 import {displayQR, pairingQR} from './access'
@@ -92,7 +92,7 @@ export function DisplayQR({owner,scanned,received,approve}:DisplayProps) {
 
 export function Approval({name,submit}:{name?:string;submit:()=>void}) {
   return <>
-    <h3>{name || t('Neues Gerät')} verbinden?</h3>
+    <h3>{german?'':'Connect '}{name || t('Neues Gerät')}{german?' verbinden?':'?'}</h3>
     <p>{t('Das andere Gerät kann alle Notizen lesen, ändern und weitere Geräte verbinden. Erlauben Sie das nur auf einem eigenen Gerät.')}</p>
     <button className="wide primary" onClick={submit}>{t('Zugriff erlauben')}</button>
   </>

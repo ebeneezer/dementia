@@ -1,6 +1,6 @@
 [package]
 name = "dementia"
-version = "0.3.10"
+version = "0.4.0"
 edition = "2021"
 publish = false
 
@@ -14,13 +14,22 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
-tauri-plugin-secure-storage = "1.5"
 dementia-core = { path = "../crates/core" }
 base64 = "0.22"
 getrandom = "0.2"
 zeroize = "1"
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(not(windows))'.dependencies]
+tauri-plugin-secure-storage = "1.5"
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tempfile = "3"
 rfd = { version = "0.15", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSLocale", "NSString", "NSEnumerator"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Globalization"] }
+windows = { version = "0.62", features = ["System_UserProfile", "Security_Credentials_UI", "Win32_System_WinRT"] }
+windows-future = "0.3"

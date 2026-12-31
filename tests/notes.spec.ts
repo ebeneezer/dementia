@@ -487,3 +487,30 @@ test('D-04 · direkt nach der letzten Taste schließen', async ({page, context})
   await reopened.goto('/')
   await expect(editor(reopened).locator('p')).toHaveText(['Einkauf', 'Buttersuppe'])
 })
+
+for(const forced of [true,false]) test('R-03 · letzte Zeile offline nach '+(forced?'abgebrochener Transaktion':'regulärem Schließen'), async ({page,context})=>{
+  await open(page)
+  await startNote(page,'Offline')
+  const idle=()=>page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await idle()
+  if(forced) await page.evaluate(()=>{
+    // Simulate renderer loss after submit. The browser rolls back the
+    // transaction and the disappearing page gets no completion callback.
+    const commit=IDBTransaction.prototype.commit
+    IDBTransaction.prototype.commit=function(){
+      if(this.objectStoreNames.contains('records')) {this.onabort=null;this.abort()}
+      else commit.call(this)
+    }
+  })
+  await page.keyboard.insertText('Letzte Zeile 8451')
+  if(!forced) await idle()
+  const pending=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dementia.pending.')).map(k=>localStorage[k]))
+  expect(pending).toHaveLength(forced?1:0)
+  expect(JSON.stringify(pending)).not.toContain('Zeile')
+  await Promise.all([page.waitForEvent('close'),page.close({runBeforeUnload:!forced})])
+  await context.setOffline(true)
+  const reopened=await context.newPage()
+  await reopened.goto('/')
+  await expect(editor(reopened).locator('p')).toHaveText(['Offline','Letzte Zeile 8451'])
+  expect(await reopened.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('dementia.pending.')))).toBe(false)
+})

@@ -1,11 +1,11 @@
 import {german,t} from './language'
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
-import {FileText,FileDown,Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Share, Trash2} from 'lucide-react'
+import {LockKeyhole,LockKeyholeOpen,FileText,FileDown,Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Share, Trash2} from 'lucide-react'
 import {titleOf, type Folder, type Note, type hierarchy} from './model'
 
 export type Item = Folder | Note
-export type Task = 'share' | 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
-export type Context = {item: Item; x:number; y:number}
+export type Task = 'lock' | 'unlock' | 'close' | 'unprotect' | 'share' | 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
+export type Context = {item: Item; x:number; y:number; editor?:boolean}
 export type Prompt = {item?:Item; task:Task}
 type Tree = ReturnType<typeof hierarchy>
 const labelOf = (item: Item) => item.kind === 'directory' ? item.name : titleOf(item)
@@ -82,9 +82,9 @@ export function DateGrouping({options,folderId,close,contextMenu=false}: {
   </>
 }
 
-export function ContextMenu({context, close, run, purge, inTrash, grouping, share}: {
+export function ContextMenu({context, close, run, purge, inTrash, grouping, share, guarded, opened}: {
   context:Context; close:()=>void; run:(task:Task)=>void; purge:boolean; inTrash:boolean
-  share?:string
+  share?:string;guarded:boolean;opened:boolean
   grouping:GroupOptions
 }) {
   const {item,x,y} = context
@@ -122,11 +122,16 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
       items[(items.indexOf(e.target as HTMLButtonElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus()
       e.preventDefault()
     }}>
+      {item.protection ? option('unlock',t('Entsperren'),<LockKeyholeOpen/>) : <>
+      {!inTrash && item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
+      {!inTrash && !opened && option('lock',context.editor?t('Notiz sperren'):t('Sperren'),<LockKeyhole/>)}
+      {guarded && option('close',t('Jetzt sperren'),<LockKeyhole/>)}
+      {opened && option('unprotect',t('Sperre entfernen …'),<LockKeyholeOpen/>)}
+      {(!inTrash || guarded) && <hr/>}
       {inTrash ? <>
         {option('restore',t('Wiederherstellen'),<RotateCcw/>)}
         {purge && option('purge',t('Endgültig löschen …'),<Trash2/>)}
       </> : <>
-        {item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
         {option('rename',t('Umbenennen …'),<Pencil/>)}
         {item.kind === 'directory' ? option('create',t('Neuer Unterordner …'),<FolderPlus/>) : option('copy',t('Duplizieren'),<Copy/>)}
         {option('move',t('Verschieben …'),<FolderInput/>)}
@@ -138,6 +143,7 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
         {item.kind === 'directory' && <DateGrouping options={grouping} folderId={item.id} close={close} contextMenu/>}
         <hr/>
         {option('delete',t('In den Papierkorb'),<Trash2/>)}
+      </>}
       </>}
     </div>
   </>
@@ -170,7 +176,7 @@ export function LibraryDialog({prompt,tree,close,apply}:{
         (german?'„':'“')+name+t('“ wird mit allen Unterordnern und Notizen in den Papierkorb verschoben.')}</p>
         : move ? <select aria-label={t('Zielordner')} value={name} onChange={e => setName(e.target.value)}>
           {folder && <option value="">{t('Auf diesem Gerät')}</option>}
-          {tree.live.filter(({folder:f}) => !folder || !tree.within(f.id,item!.id)).map(({folder:f,depth}) =>
+          {tree.live.filter(({folder:f}) => !f.protection && (!folder || !tree.within(f.id,item!.id))).map(({folder:f,depth}) =>
             <option key={f.id} value={f.id}>{'　'.repeat(depth)+f.name}</option>)}
         </select> : <input aria-label={folder ? t('Ordnername') : t('Notiztitel')}
           value={name} onChange={e => setName(e.target.value)}/>}

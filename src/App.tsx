@@ -1,6 +1,11 @@
+import {LockDialog} from './LockDialog'
+import {biometric} from './biometry'
+import {v4 as uuid} from 'uuid'
+import {Locks,layer,type LockRequest} from './protection'
+import {LockKeyhole,LockKeyholeOpen} from 'lucide-react'
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
-import {android} from './platform'
+import {android,windowsApp} from './platform'
 import {macCamera} from './macCamera'
 import {t,locale} from './language'
 import {Backup} from './Backup'
@@ -80,10 +85,15 @@ export default function App({ store }: { store: Store }) {
   const [fileError,setFileError]=useState('')
   const actions:FileActions={store,open:setFile,error:setFileError,busy:delta=>sync.fileActivity(delta)}
   const [problem, setProblem] = useState('')
-  const [folders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
+  const [locks]=useState(()=>new Locks())
+  const [request,setRequest]=useState<LockRequest>()
+  const [epoch,refreshLocks]=useState(0)
+  const [rawFolders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
     .sort((a, b) => a.modified - b.modified))
+  const [rawNotes, setNotes] = useState(() => store.entries.filter(r => r.kind === 'document').sort(pinnedFirst('modified')))
+  const access=useMemo(()=>locks.view(rawFolders,rawNotes),[rawFolders,rawNotes,epoch])
+  const {folders,notes}=access
   const tree = useMemo(() => hierarchy(folders), [folders])
-  const [notes, setNotes] = useState(() => store.entries.filter(r => r.kind === 'document').sort(pinnedFirst('modified')))
   const [folderId, setFolderId] = useState(tree.live[0].folder.id)
   const folder = tree.live.find(f => f.folder.id === folderId)?.folder ?? tree.live[0].folder
   const [trash, setTrash] = useState(false)
@@ -150,30 +160,135 @@ export default function App({ store }: { store: Store }) {
   // Only explicitly trashed folders have their own row. Their children
   // return with the parent when the folder is restored.
   const trashedFolders = folders.filter(f => f.trashed)
-  const visibleFolders = trash ? trashedFolders.filter(f => f.name.toLocaleLowerCase().includes(query)) : []
+  const visibleFolders = trash ? trashedFolders.filter(f => !query || !f.protection && f.name.toLocaleLowerCase().includes(query)) : []
   // Count each matching note once at its root. Only opening that root reveals
   // the individual hits, even if a branch had been collapsed before searching.
   const counts = useMemo(() => {
     const result = new Map<string,number>()
     for (const note of notes) {
-      if (inTrash(note) || (folderQuery && !matches(note,folderQuery))) continue
+      if (inTrash(note) || (folderQuery && (note.protection || !matches(note,folderQuery)))) continue
       const id = folderQuery ? tree.path(note.folder)[0]?.id : note.folder
       if (id) result.set(id,(result.get(id) ?? 0)+1)
     }
     return result
   }, [notes,tree,folderQuery])
   const collect = (term: string, root?: string, deleted = trash) => notes.filter(n => inTrash(n) === deleted &&
-    (term ? (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || n.folder === folder.id)).sort(pinnedFirst(sort))
+    (term ? !n.protection && (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query,scoped ? folder.id : undefined), [notes,folder,query,scoped,sort,tree,trash])
   const pinned = !trash && visible[0]?.pinned
   const section = (n: Note) => n.pinned && !trash ? t('Angeheftet')
     : grouped ? dateGroup(n.modified) : pinned ? t('Notizen') : ''
   const summary = countLabel(visible.length, visibleFolders.length)
-  const current = notes.find(n => n.id === selected && inTrash(n) === trash)
+  const chosen = notes.find(n => n.id === selected && inTrash(n) === trash)
+  const offlineConflict=chosen && !chosen.protection && sync.replica?.conflicts.get(chosen.id)?.installed
+  const current = chosen?.protection || offlineConflict ? undefined : chosen
+  const closed = chosen?.protection ? chosen : !current && !trash && !query && folder.protection ? folder : undefined
   const lookup=(id:string)=>notes.find(n=>n.id===id) ?? tree.byId.get(id)
   const latest = useRef(current)
   latest.current = current
-  useEffect(() => { void sync.start() },[sync])
+  // The editor survives React renders. Its input callback must always use
+  // the current ancestry, including protection just received from a peer.
+  const currentAccess=useRef(access)
+  currentAccess.current=access
+  function dismissPrivateViews() {
+    setFile(undefined);setCapture(undefined);setMenu(false);setSharingId(undefined)
+    setContext(undefined);setPrompt(undefined);setRequest(undefined);setSharedMove(undefined)
+    setSearch('');setSearchScope('notes');setFormat(false)
+    dragging.current=undefined
+  }
+  function closeLocks() {
+    locks.close()
+    dismissPrivateViews()
+    refreshLocks(x=>x+1)
+  }
+  useEffect(()=>{
+    let timer:number
+    const hide=()=>{if(locks.active || request) flushSync(closeLocks)}
+    const hidden=()=>{if(document.hidden) hide()}
+    const reset=()=>{
+      clearTimeout(timer)
+      if(locks.active) timer=window.setTimeout(hide,5*60*1000)
+    }
+    reset()
+    document.addEventListener('visibilitychange',hidden)
+    window.addEventListener('pagehide',hide)
+    window.addEventListener('pointerdown',reset)
+    window.addEventListener('keydown',reset)
+    window.addEventListener('wheel',reset)
+    return ()=>{
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange',hidden)
+      window.removeEventListener('pagehide',hide)
+      window.removeEventListener('pointerdown',reset)
+      window.removeEventListener('keydown',reset)
+      window.removeEventListener('wheel',reset)
+    }
+  },[epoch,request])
+  function reloadRecords() {
+    const records=[...writer.saved.values()]
+    setFolders(records.filter(e=>e.kind==='directory').sort((a,b)=>a.modified-b.modified))
+    setNotes(records.filter(e=>e.kind==='document'))
+  }
+  async function submitLock(bytes:Uint8Array<ArrayBuffer>,device?:'save'|'delete') {
+    if(!request) return
+    const {mode,item,salt}=request
+    const generation=locks.generation
+    const valid=()=>generation===locks.generation && !document.hidden
+    const key=await layer(item.protection?.root??item.id,salt,bytes)
+    let keep=false
+    try {
+      if(!valid()) return
+      if(mode==='open' || mode==='compare') {
+        try {locks.verify(item,key)} catch {throw Error('wrong-password')}
+        if(mode==='compare') {
+          locks.compare(key)
+          keep=true
+          setRequest(undefined)
+          refreshLocks(x=>x+1)
+          return
+        }
+        if(item.kind==='directory' && sync.replica) {
+          const pending=[...sync.replica.pending.values()]
+          const changes=await access.pendingChildren(store,pending,item,key)
+          if(!valid()) return
+          if(changes.length) {
+            await sync.protect(changes)
+            reloadRecords()
+          }
+        }
+        if(device && valid()) {
+          try {
+            if(await biometric(device,salt,device==='save'?bytes:undefined)!=='ok') throw Error('enroll')
+          } catch {throw Error('enroll')}
+        }
+        if(!valid()) return
+        locks.unlock(key)
+        keep=true
+        refreshLocks(x=>x+1)
+        if(item.kind==='directory') {
+          setFolderId(item.id);setSelected(undefined)
+          if(!trash) navigate('list')
+        } else {setSelected(item.id);navigate('editor')}
+      } else {
+        if(mode==='set' && sharing?.outgoing.some(g=>access.contains(item,g.root) ||
+            g.scope?.records.some(id=>access.contains(item,id)) ||
+            g.kind==='folder' && tree.within(item.kind==='document'?item.folder:item.id,g.root))) throw Error('shared')
+        const raw=[...writer.saved.values()]
+        if(writer.dirty || sync.insertingFiles) throw Error('not-clean')
+        let changes
+        try {changes=await access.change(store,raw,item,key,mode==='remove')}
+        catch(e) {if(mode==='remove') throw Error('wrong-password');throw e}
+        if(!valid()) return
+        if(raw.length!==writer.saved.size || raw.some(e=>writer.saved.get(e.id)!==e)) throw Error('not-clean')
+        await sync.protect(changes)
+        reloadRecords()
+        closeLocks()
+        if(mode==='remove') void biometric('delete',salt).catch(()=>{})
+      }
+      setRequest(undefined)
+    } finally {if(!keep) key.vault.free()}
+  }
+  useEffect(() => { store.entries=[];void sync.start() },[sync,store])
   useEffect(() => {
     if (!current || (mobile && pane!=='editor')) return
     const read=()=>sync.noteRead()
@@ -192,13 +307,20 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !sharedMove && !draft.current && !file && !capture && !sync.insertingFiles
+  writer.canReceive = incoming => !request && (
+    !!(incoming && incoming.kind!=='deleted' && incoming.protection && locks.read(incoming).protection) ||
+    !editor.current?.view.composing && !context && !prompt && !sharedMove && !draft.current && !file && !capture && !sync.insertingFiles)
   writer.onReceive = entry => {
-    if (entry.kind === 'document' && latest.current?.id === entry.id && editor.current && scroll.current) {
-      latest.current = entry
-      receiveBlocks(editor.current,entry.blocks,scroll.current)
+    const old=entry.kind==='directory'?rawFolders.find(f=>f.id===entry.id):rawNotes.find(n=>n.id===entry.id)
+    const changed=old?.protection?.salt!==(entry.kind==='deleted'?undefined:entry.protection?.salt) ||
+      old && entry.kind!=='deleted' && locks.read(old).protection?.salt!==locks.read(entry).protection?.salt
+    const incoming=entry.kind==='document'?locks.read(entry) as Note:undefined
+    if (incoming && !incoming.protection && latest.current?.id === entry.id && editor.current && scroll.current) {
+      latest.current = incoming
+      receiveBlocks(editor.current,incoming.blocks,scroll.current)
     }
     flushSync(() => {
+      if(changed && old) closeLocks()
       if (entry.kind === 'directory') {
         setFolders(old => [...old.filter(e => e.id !== entry.id),entry].sort((a,b) => a.modified-b.modified))
       } else if (entry.kind === 'document') {
@@ -294,8 +416,9 @@ export default function App({ store }: { store: Store }) {
       const updated: Note = { ...latest.current, blocks, modified: Date.now() }
       if(updated.version===2 && attachments({...updated,version:3}).length) updated.version=3
       latest.current = updated
-      writer.write(updated)
-      setNotes(old => old.map(note => note.id === updated.id ? updated : note))
+      const durable=currentAccess.current.encode(updated) as Note
+      writer.write(durable)
+      setNotes(old => old.map(note => note.id === updated.id ? durable : note))
     },actions)
     editor.current = instance
     const stopDrops = watchFileDrops(page,instance,actions)
@@ -369,14 +492,15 @@ export default function App({ store }: { store: Store }) {
     navigate(destination)
   }
 
-  function write(item: Item) {
+  function write(source: Item) {
+    const item=access.encode(source)
     writer.write(item)
     const replace = <T extends Item,>(items:T[], next:T) => items.some(i => i.id === next.id)
       ? items.map(i => i.id === next.id ? next : i) : [...items,next]
     if (item.kind === 'directory') setFolders(old => replace(old,item))
     else {
       if (item.id === draft.current) draft.current = undefined
-      if (item.id === selected) latest.current = item
+      if (item.id === selected) latest.current = source as Note
       setNotes(old => replace(old,item))
     }
   }
@@ -390,6 +514,7 @@ export default function App({ store }: { store: Store }) {
   function apply(task:Task, item?:Item, value = '', confirmed=false) {
     setPrompt(undefined)
     setContext(undefined)
+    if(item?.protection || item && sync.replica?.conflicts.get(item.id)?.installed) return
     if (task === 'create') {
       const next = newFolder(value, item?.id)
       write(next)
@@ -398,6 +523,13 @@ export default function App({ store }: { store: Store }) {
       return
     }
     if (!item) return
+    if(task==='move' && (access.blocked.has(item.id) || access.inside(item) ||
+       value && (access.protectedIds.has(value) || !tree.byId.has(value)))) {
+      setFileError(t('Entfernen Sie vor dem Verschieben die betroffene Sperre.'));return
+    }
+    if(task==='restore' && access.inside(item) && tree.hidden.has(item.kind==='document'?item.folder:item.parent??'')) {
+      setFileError(t('Stellen Sie zuerst den geschützten Ordner wieder her.'));return
+    }
     // The local tree reflects a just-completed move before the next cloud
     // poll. A previous shared snapshot can still include the moved item.
     const source=item.kind==='document' ? item.folder : item.id
@@ -482,12 +614,33 @@ export default function App({ store }: { store: Store }) {
   function run(task: Task, item?:Item) {
     setMenu(false)
     setContext(undefined)
-    if(task==='share' && item) {setSharingId(item.id);return}
+    if(task==='close') { closeLocks();return }
+    if(item && task==='unlock' && item.protection) {
+      setRequest({item,mode:'open',salt:item.protection.salt});return
+    }
+    if(item?.protection) return
+    if(item && sync.replica?.conflicts.get(item.id)?.installed) {setShowSync(true);return}
+    if(item && (task==='lock' || task==='unprotect')) {
+      if(item.id===draft.current) {setFileError(t('Schreiben Sie zuerst in die neue Notiz.'));return}
+      const salt=locks.salt(item.id)
+      if(task==='unprotect' && !salt || task==='lock' && salt) return
+      setRequest({item,mode:salt?'remove':'set',salt:salt??uuid()});return
+    }
+    if(item && task==='copy' && locks.salt(item.id)) {
+      setFileError(t('Entfernen Sie vor dem Duplizieren die Notizsperre.'));return
+    }
+    if(task==='share' && item) {if(!access.blocked.has(item.id)) setSharingId(item.id);return}
     if((task==='markdown' || task==='pdf') && item?.kind==='document') {
       const note=latest.current?.id===item.id ? latest.current : item
+      const source=editor.current
+      const generation=locks.generation
       void (task==='markdown'?markdown:pdf)(store,note)
-        .then(data=>saveFile(data,titleOf(note).slice(0,170)+(task==='pdf'?'.pdf':'.md')))
+        .then(data=>{if(locks.generation===generation) return saveFile(data,titleOf(note).slice(0,170)+(task==='pdf'?'.pdf':'.md'))})
         .catch(()=>setFileError(t('Export fehlgeschlagen. Bitte die lokalen Originale und den Speicherplatz prüfen.')))
+        .finally(()=>{
+          if(windowsApp && source && source===editor.current && !source.isDestroyed &&
+             note.id===latest.current?.id && document.activeElement===document.body) source.view.focus()
+        })
       return
     }
     if (!mobile && task === 'create' && item) {
@@ -503,11 +656,12 @@ export default function App({ store }: { store: Store }) {
   }
 
   function compose() {
+    if(folder.protection) {run('unlock',folder);return}
     setMenu(false)
     setSearch('')
     setSearchScope('notes')
     setTrash(false)
-    if (!trash && current?.folder === folder.id && isEmpty(current)) {
+    if (!trash && current?.folder === folder.id && isEmpty(current) && !locks.salt(current.id)) {
       if (mobile && pane !== 'editor') focusNew.current = true
       else editor.current?.view.focus()
     } else {
@@ -567,7 +721,7 @@ export default function App({ store }: { store: Store }) {
 
   const newAction = <Action label={t('Neue Notiz')} onClick={compose}><SquarePen /></Action>
   const folderAction = <Action label={t('Neuer Ordner')} onClick={() => run('create')}><FolderPlus /></Action>
-  const shareAction=sharingEnabled && current && !trash &&
+  const shareAction=sharingEnabled && current && !trash && !access.blocked.has(current.id) &&
     <Action label={shareLabel(current,sharing)} onClick={()=>run('share',current)}><Share className="shareIcon"/></Action>
   const historyTools = <>
     <Action label={t('Rückgängig')} disabled={!toolbar?.undo || trash} onClick={() => editor.current?.chain().focus().undo().run()}><Undo2 /></Action>
@@ -594,7 +748,7 @@ export default function App({ store }: { store: Store }) {
     <FormatPanel editor={editor.current} mobile={mobile} close={closeFormat}/>
   const moreAction = current && <Action label={t('Notizoptionen')} onClick={() => {
     const anchor = host.current!.closest('.editor')!.querySelector('[aria-label="'+t('Notizoptionen')+'"]')!.getBoundingClientRect()
-    setContext({item:current,x:anchor.left,y:anchor.bottom})
+    setContext({item:current,x:anchor.left,y:anchor.bottom,editor:true})
   }}><CircleEllipsis/></Action>
   const searchBox = <label className="search"><Search />
     <input ref={searchField} placeholder={t('Suchen')} type="search" aria-label={t('Notizen durchsuchen')}
@@ -650,8 +804,9 @@ export default function App({ store }: { store: Store }) {
                 setDropTarget(undefined)
                 if (!inTrash(note) && note.folder !== f.id) apply('move',note,f.id)
               }}
-              aria-current={!trash && f.id === folder.id && (!term || scoped)} onClick={() => chooseFolder(f,'list',!!folderQuery)}>
-              <FolderIcon/><span>{f.name}</span><small>{counts.get(f.id) ?? 0}</small>
+              aria-current={!trash && f.id === folder.id && (!term || scoped)} onClick={() => f.protection?run('unlock',f):chooseFolder(f,'list',!!folderQuery)}>
+              {f.protection?<LockKeyhole/>:locks.salt(f.id)?<LockKeyholeOpen/>:<FolderIcon/>}
+              <span>{f.name}</span><small>{f.protection?'':counts.get(f.id) ?? 0}</small>
               {mobile && <ChevronRight/>}
             </button>
             {creating && <div className="folderDraft" style={{paddingLeft:24 + depth*14}}>
@@ -692,7 +847,10 @@ export default function App({ store }: { store: Store }) {
         {menu && <>
           <div className="scrim" onClick={() => setMenu(false)} />
           <div className="menu" role="group" aria-label={t('Listenoptionen')}>
-            {sharingEnabled && !trash && !query &&
+            {locks.active && <button onClick={()=>run('close')}><LockKeyhole/>{t('Jetzt sperren')}</button>}
+            {!trash && !query && <button onClick={()=>run(folder.protection?'unlock':locks.salt(folder.id)?'unprotect':'lock',folder)}>
+              <LockKeyhole/>{folder.protection?t('Entsperren'):locks.salt(folder.id)?t('Sperre entfernen …'):t('Ordner sperren')}</button>}
+            {sharingEnabled && !trash && !query && !access.blocked.has(folder.id) &&
               <button onClick={()=>run('share',folder)}><Share className="shareIcon"/>{shareLabel(folder,sharing)}</button>}
             <h3>{t('Sortieren nach')}</h3>
             {(['modified', 'title'] as const).map(s =>
@@ -730,11 +888,13 @@ export default function App({ store }: { store: Store }) {
         {visibleFolders.length > 0 && <h2>{t('Ordner')}</h2>}
         {visibleFolders.map(f =>
           <LibraryItem key={f.id} item={f} show={setContext}>
-            <button className="folder" onClick={() => run('restore',f)} title={t('Ordner wiederherstellen')}>
+            <button className="folder" onClick={() => run(f.protection?'unlock':'restore',f)} title={t('Ordner wiederherstellen')}>
               <FolderIcon/><span>{f.name}</span><RotateCcw/>
             </button>
           </LibraryItem>)}
-        {!visible.length && !visibleFolders.length &&
+        {folder.protection && !query && !trash ?
+          <div className="empty"><button onClick={()=>run('unlock',folder)}><LockKeyhole/>{t('Entsperren')}</button></div>
+          : !visible.length && !visibleFolders.length &&
           <div className="empty">{query ? t('Keine Treffer') : trash ? t('Papierkorb ist leer') : t('Keine Notizen')}
             {!query && !trash && !sync.connection && !store.localOnly && sync.pristine &&
               <button disabled={sync.enrolling} onClick={()=>setShowSync(true)}>{t('Gerät verbinden')}</button>}
@@ -746,16 +906,18 @@ export default function App({ store }: { store: Store }) {
             {label && (!i || section(visible[i-1]) !== label) && <h2>{label}</h2>}
             <LibraryItem item={note} show={setContext}>
               <button className="row" data-item={note.id} aria-current={note.id === selected}
-                draggable={!mobile && !trash} onDragStart={e => {
+                draggable={!mobile && !trash && !note.protection} onDragStart={e => {
                   dragging.current = note.id
                   e.dataTransfer.effectAllowed = 'move'
                   e.dataTransfer.setData('application/x-dementia-note','move')
                 }} onDragEnd={() => {dragging.current = undefined; setDropTarget(undefined)}} onClick={() => {
-                setSelected(note.id); navigate('editor')
+                if(note.protection) run('unlock',note)
+                else {setSelected(note.id); navigate('editor')}
               }}>
                 {firstFile && <Thumbnail key={firstFile.id} file={firstFile} store={store}/>}
-                <strong>{note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
-                <span><time>{(dateGroup(note.modified) === t('Heute') ? clock : shortDate).format(note.modified)}</time> {previewOf(note)}</span>
+                <strong>{note.protection?<LockKeyhole className="lockIcon"/>:locks.salt(note.id)?<LockKeyholeOpen className="lockIcon"/>:null}
+                  {note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
+                <span><time>{(dateGroup(note.modified) === t('Heute') ? clock : shortDate).format(note.modified)}</time> {note.protection?'':previewOf(note)}</span>
                 {(query || trash) && <small><FolderIcon/>{scoped ? tree.path(note.folder).map(f => f.name).join(' › ') : tree.byId.get(note.folder)?.name}</small>}
               </button>
             </LibraryItem>
@@ -785,6 +947,10 @@ export default function App({ store }: { store: Store }) {
       {trash && current && <div className="restoreBar">{t('Im Papierkorb')}
         <button onClick={() => run('restore',current)}><RotateCcw/>{t('Wiederherstellen')}</button></div>}
       <div className="page" ref={scroll}>
+        {offlineConflict && <div className="lockScreen">
+          <button onClick={()=>setShowSync(true)}>{t('Konflikt prüfen')}</button></div>}
+        {closed && <div className="lockScreen"><LockKeyhole/><h2>{closed.kind==='document'?t('Gesperrte Notiz'):t('Gesperrter Ordner')}</h2>
+          <button onClick={()=>run('unlock',closed)}>{t('Entsperren')}</button></div>}
         {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
         <div ref={host} className="paper" inert={trash}/>
       </div>
@@ -795,13 +961,14 @@ export default function App({ store }: { store: Store }) {
       if(newNote) flushSync(()=>compose())
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
+    {request && <LockDialog request={request} close={()=>setRequest(undefined)} submit={submitLock}/>}
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
     {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)
       if(history.state?.capture) history.back()
       const {editor:ed,pos}=capture
       if(!result) {
-        if(macCamera) requestAnimationFrame(()=>{if(ed===editor.current && !ed.isDestroyed) ed.view.focus()})
+        if(macCamera || windowsApp) requestAnimationFrame(()=>{if(ed===editor.current && !ed.isDestroyed) ed.view.focus()})
         return
       }
       if(ed!==editor.current || ed.isDestroyed || !ed.isEditable) {
@@ -818,7 +985,9 @@ export default function App({ store }: { store: Store }) {
       if(!mobile && !android) editor.current?.view.focus()
     }}/>}
     {fileError && <aside role="alert">{fileError}<button onClick={()=>setFileError('')}>OK</button></aside>}
-    {showSync && <SyncDialog sync={sync} close={() => setShowSync(false)}/>}
+    {showSync && <SyncDialog sync={sync} inspect={access.inspect}
+      compare={item=>setRequest({item,mode:'compare',salt:item.protection!.salt})}
+      encode={entry=>entry.kind==='deleted'?entry:access.encode(entry)} close={() => setShowSync(false)}/>}
     {sharedMove && <SharedMove cancel={()=>setSharedMove(undefined)} move={()=>{
       setSharedMove(undefined)
       if(tree.byId.has(sharedMove.folder)) apply('move',lookup(sharedMove.id),sharedMove.folder,true)
@@ -827,7 +996,8 @@ export default function App({ store }: { store: Store }) {
       <SharingDialog key={sharingId} manager={sharing} store={store} item={lookup(sharingId)}
         lookup={lookup} close={()=>setSharingId(undefined)} choose={setSharingId}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
-      share={sharingEnabled ? shareLabel(context.item,sharing) : undefined}
+      guarded={access.protectedIds.has(context.item.id)} opened={!!locks.salt(context.item.id)}
+      share={sharingEnabled && !access.blocked.has(context.item.id) ? shareLabel(context.item,sharing) : undefined}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}
     {prompt && !inlineParent && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}

@@ -2,6 +2,7 @@ import { openDB, unwrap, type DBSchema, type IDBPDatabase } from 'idb'
 import { v4 as uuid } from 'uuid'
 import init, { Vault, mergeRecords } from './wasm/dementia_core'
 import { upgrade, type Entry } from './model'
+import {base64,unbase64} from './binary'
 
 interface KeyEnvelope {
   wrappingKey: CryptoKey
@@ -89,6 +90,43 @@ export async function openBrowserStore() {
   }
   const vault = await browserKey(db)
   const decode = ({id, bytes}: Records['records']['value']): Entry => upgrade(JSON.parse(vault.open(id, bytes)))
+  // A tab can be destroyed between the input event and IndexedDB's commit.
+  // Journal the already sealed bytes synchronously. A later tab may replay
+  // them only over a known predecessor of this exact chain of writes.
+  const prefix='dementia.pending.'
+  const tab=prefix+uuid()+'.'
+  const chains=new Map<string,(string|null)[]>()
+  function forget(key:string) {
+    try {localStorage.removeItem(key)} catch { /* IndexedDB is authoritative. */ }
+  }
+  function journals() {
+    try {return Object.keys(localStorage).filter(k=>k.startsWith(prefix))} catch {return []}
+  }
+  const pending=journals()
+  if(pending.length && navigator.locks &&
+      (await navigator.locks.query()).held?.filter(l=>l.name==='dementia-profile').length===1) {
+    for(const key of pending) {
+      const id=key.split('.').at(-1)!
+      let next,chain,parent
+      try {
+        const data=JSON.parse(localStorage.getItem(key)!)
+        next={id,slot:data.slot as string,bytes:unbase64(data.bytes)}
+        chain=data.chain as (string|null)[]
+        const entry=decode(next)
+        if(entry.kind!=='document' || !Array.isArray(chain)) throw Error('journal')
+        parent=entry.folder
+      } catch {forget(key);continue}
+      const tx=db.transaction('records','readwrite',{durability:'strict'})
+      const index=tx.store.index('byId')
+      const current=await index.getKey(id)
+      if(chain.includes(current??null) && await index.getKey(parent)) {
+        if(current) await tx.store.delete(current)
+        await tx.store.add(next)
+      }
+      await tx.done
+      forget(key)
+    }
+  }
   const rows = await db.getAll('records')
   const entries = rows.map(decode)
   const locations = new Map(entries.filter(e => e.kind === 'document').map(e => [e.id, e.folder]))
@@ -114,6 +152,18 @@ export async function openBrowserStore() {
       if(prior && (prior.length!==data.length || !data.every((b,i)=>prior[i]===b))) throw Error('part-conflict')
       if(!prior) await tx.store.add(data,key)
       await tx.done
+    },
+    async replaceRecords(entries:Entry[]) {
+      const next=entries.map(e=>({slot:uuid(),id:e.id,bytes:vault.seal(JSON.stringify(e))}))
+      await navigator.locks.request('dementia-open',async()=>{
+        await alone()
+        const tx=db.transaction('records','readwrite',{durability:'strict'})
+        const keys=await tx.store.getAllKeys()
+        const expected=expectedSlots()
+        if(keys.length!==expected.size || keys.some(k=>!expected.has(k))) throw Error('profile-in-use')
+        await Promise.all([...next.flatMap(row=>[tx.store.delete(slots.get(row.id)!),tx.store.add(row)]),tx.done])
+        for(const row of next) slots.set(row.id,row.slot)
+      })
     },
     async restore(empty:string,entries:Entry[]) {
       const next=entries.map(e=>({slot:uuid(),id:e.id,bytes:vault.seal(JSON.stringify(e))}))
@@ -155,6 +205,9 @@ export async function openBrowserStore() {
         await Promise.all([tx.objectStore('records').clear(),tx.objectStore('keys').clear(),
           tx.objectStore('sync').clear(),tx.done])
         vault.free()
+        journals().forEach(forget)
+        try {Object.keys(localStorage).filter(k=>k.startsWith('dementia.passkey.')).forEach(forget)}
+        catch { /* Optional local passkey envelopes. */ }
         try { localStorage.removeItem('dateGrouping') } catch { /* Optional display preference. */ }
         db.close()
       })
@@ -173,7 +226,10 @@ export async function openBrowserStore() {
         const records = tx.objectStore('records')
         let conflict = false
         const finish = () => {
-          if (queued.get(entry.id) === slot) queued.delete(entry.id)
+          if (queued.get(entry.id) === slot) {
+            queued.delete(entry.id)
+            if(chains.delete(entry.id)) forget(tab+entry.id)
+          }
         }
         tx.oncomplete = () => {
           slots.set(entry.id, slot)
@@ -210,6 +266,13 @@ export async function openBrowserStore() {
           if (previous) records.delete(previous)
           records.add({ slot, id: entry.id, bytes })
           if (!structural && !destination) tx.commit()
+          if(!structural) {
+            const chain=chains.get(entry.id)??[]
+            chain.push(previous??null)
+            chains.set(entry.id,chain)
+            try {localStorage.setItem(tab+entry.id,JSON.stringify({slot,chain,bytes:base64(bytes)}))}
+            catch {forget(tab+entry.id)} // Quota or disabled storage. Keep the strict transaction.
+          }
           queued.set(entry.id, slot)
         } catch (error) {
           tx.abort()

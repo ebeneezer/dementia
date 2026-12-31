@@ -1,6 +1,6 @@
 import {validate} from 'uuid'
 import {hierarchy,type Entry} from './model'
-import {decryptPart,fileMap,partLength,parts} from './media'
+import {verifyPart,transferFiles,partLength,parts} from './media'
 import type {Store} from './storage'
 
 // DMNT0001 | salt (16) | IV (12) | manifest length (u32 BE) | sealed
@@ -24,7 +24,7 @@ function check(entries:Entry[]) {
       !['document','directory'].includes(e.kind))) throw Error('invalid-archive')
   const tree=hierarchy(entries.filter(e=>e.kind==='directory'))
   if(!tree.live.length || entries.some(e=>e.kind==='document' && !tree.byId.has(e.folder))) throw Error('invalid-tree')
-  return fileMap(entries)
+  return transferFiles(entries)
 }
 
 export async function archive(store:Store,snapshot:Entry[],password:string) {
@@ -42,7 +42,7 @@ export async function archive(store:Store,snapshot:Entry[],password:string) {
     for(let i=0;i<parts(file);i++) {
       const part=await store.readPart(file.id,i)
       if(!part) throw Error('missing-part')
-      await decryptPart(file,i,part)
+      await verifyPart(file,i,part)
       output.push(new Blob([part]))
     }
   }
@@ -67,7 +67,7 @@ export async function inspectArchive(source:File,password:string) {
     for(const f of files.values()) for(let i=0;i<parts(f);i++) {
       const end=offset+partLength(f,i)
       const bytes=new Uint8Array(await source.slice(offset,end).arrayBuffer())
-      await decryptPart(f,i,bytes)
+      await verifyPart(f,i,bytes)
       if(store) await store.writePart(f.id,i,bytes)
       offset=end
     }

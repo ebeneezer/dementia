@@ -681,3 +681,18 @@ dialog.macCapture[open]:has(.captureFrame [role=alert]) { height:168px }
 .macCapture .captureFrame p[role=alert] { color:var(--ink); background:none; text-wrap:balance }
 .macCapture textarea { overflow:auto }
 .macCapture .scanSheet:not(:has(.scanEdges)) img { max-width:100cqw; max-height:100cqh }
+
+.lockScreen { display:grid; justify-items:center; gap:12px; padding:16vh 12px 0; color:var(--secondary) }
+.lockScreen > svg { width:42px; height:42px; stroke-width:1.4 }
+.lockScreen h2 { margin:0; font-size:18px; font-weight:500 }
+.lockScreen button { color:var(--accent); min-height:44px; font-weight:600 }
+.row strong svg.lockIcon { fill:none }
+.lockDialog h2, .lockDialog label.enroll { display:flex; gap:8px; align-items:center }
+.lockDialog h2 svg { color:var(--accent); width:20px }
+.lockDialog label.enroll input { width:auto; margin:0; accent-color:var(--accent) }
+.lockDialog .wide { gap:8px; color:var(--accent) }
+.lockDialog label { display:block; font-size:14px; margin:12px 0 6px }
+.lockDialog input[type=password] { display:block; margin-top:5px; font-size:16px }
+.lockDialog p { font-size:14px; line-height:1.45 }
+.lockDialog small { color:var(--secondary) }
+.lockDialog [role=alert] { color:var(--ink); font-weight:500 }

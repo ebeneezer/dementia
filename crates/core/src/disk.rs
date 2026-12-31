@@ -20,9 +20,19 @@ impl Store {
             .open(dir.join("lock"))
             .map_err(|_| "storage")?;
         lock.try_lock().map_err(|_| "in-use")?;
-        let empty = records(dir)?.is_empty()
-            && !dir.join("account.sync").exists()
-            && !dir.join("restore.pending").exists();
+        // A missing note must not cause key creation over a partial library.
+        let mut empty = true;
+        for entry in fs::read_dir(dir).map_err(|_| "storage")? {
+            let path = entry.map_err(|_| "storage")?.path();
+            if matches!(
+                path.extension().and_then(|e| e.to_str()),
+                Some("note" | "media" | "sync")
+            ) || path.ends_with("restore.pending")
+            {
+                empty = false;
+                break;
+            }
+        }
         let store = Self {
             dir: dir.into(),
             vault: key(empty)?,
@@ -162,6 +172,28 @@ impl Store {
             r.validate()?;
         }
         let json = serde_json::to_string(&(empty, entries)).map_err(|_| "invalid-record")?;
+        self.install(json)
+    }
+
+    // One durable journal covers the complete subtree. A nil placeholder
+    // distinguishes an in-place replacement from a restore of an empty profile.
+    pub fn replace_records(&self, entries: &[Record]) -> Result<()> {
+        if entries.is_empty() || self.dir.join("restore.pending").exists() {
+            return Err("invalid-batch");
+        }
+        let mut seen = std::collections::HashSet::new();
+        for r in entries {
+            if r.revision < 2 || !seen.insert(r.id) {
+                return Err("invalid-batch");
+            }
+            self.stage(r)?;
+        }
+        let json =
+            serde_json::to_string(&(uuid::Uuid::nil(), entries)).map_err(|_| "invalid-record")?;
+        self.install(json)
+    }
+
+    fn install(&self, json: String) -> Result<()> {
         let bytes = self.vault.seal_state("restore", &json)?;
         let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
         tmp.write_all(&bytes).map_err(|_| "storage")?;
@@ -185,25 +217,91 @@ impl Store {
             tmp.as_file().sync_all().map_err(|_| "storage")?;
             self.commit(tmp, self.dir.join(format!("{}.note", r.id)))?;
         }
+        if empty.is_nil() {
+            return self.retire(journal);
+        }
         let original = self.dir.join(format!("{empty}.note"));
-        if !entries.iter().any(|e| e.id == empty) && original.exists() {
-            fs::remove_file(original).map_err(|_| "storage")?;
+        if !entries.iter().any(|e| e.id == empty) {
+            self.retire(original)?;
         }
-        let account = self.state_path("account")?;
-        if account.exists() {
-            fs::remove_file(account).map_err(|_| "storage")?;
-        }
-        let dir = File::open(&self.dir).map_err(|_| "storage")?;
-        dir.sync_all().map_err(|_| "storage")?;
-        fs::remove_file(journal).map_err(|_| "storage")?;
-        dir.sync_all().map_err(|_| "storage")
+        self.retire(self.state_path("account")?)?;
+        // Never retire the journal until every replacement and removal is durable.
+        self.retire(journal)
     }
 
-    fn commit(&self, tmp: NamedTempFile, path: PathBuf) -> Result<()> {
-        tmp.persist(path).map_err(|_| "storage")?;
+    fn retire(&self, path: PathBuf) -> Result<()> {
+        if !path.try_exists().map_err(|_| "storage")? {
+            return Ok(());
+        }
+        #[cfg(windows)]
+        {
+            // Move the file out of the live namespace with write-through.
+            // A crash during cleanup leaves at most an ignored temporary file.
+            let discarded = NamedTempFile::new_in(&self.dir)
+                .map_err(|_| "storage")?
+                .into_temp_path();
+            move_through(&path, &discarded)
+        }
+        #[cfg(not(windows))]
+        {
+            fs::remove_file(path).map_err(|_| "storage")?;
+            self.sync_dir()
+        }
+    }
+
+    #[cfg(not(windows))]
+    fn sync_dir(&self) -> Result<()> {
         File::open(&self.dir)
             .and_then(|d| d.sync_all())
             .map_err(|_| "storage")
+    }
+
+    fn commit(&self, tmp: NamedTempFile, path: PathBuf) -> Result<()> {
+        #[cfg(windows)]
+        {
+            // keep clears FILE_ATTRIBUTE_TEMPORARY. All callers have already
+            // flushed the file contents and staged them on this same volume.
+            let (file, source) = tmp.keep().map_err(|_| "storage")?;
+            drop(file);
+            let result = move_through(&source, &path);
+            if result.is_err() {
+                let _ = fs::remove_file(source);
+            }
+            result
+        }
+        #[cfg(not(windows))]
+        {
+            tmp.persist(path).map_err(|_| "storage")?;
+            self.sync_dir()
+        }
+    }
+}
+
+#[cfg(windows)]
+fn move_through(source: &Path, destination: &Path) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+    };
+    let wide = |path: &Path| {
+        path.as_os_str()
+            .encode_wide()
+            .chain([0])
+            .collect::<Vec<_>>()
+    };
+    let (from, to) = (wide(source), wide(destination));
+    // SAFETY: both UTF-16 paths are terminated and alive until the call returns.
+    let moved = unsafe {
+        MoveFileExW(
+            from.as_ptr(),
+            to.as_ptr(),
+            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+        )
+    };
+    if moved == 0 {
+        Err("storage")
+    } else {
+        Ok(())
     }
 }
 
@@ -222,6 +320,27 @@ fn records(dir: &Path) -> Result<Vec<PathBuf>> {
 mod tests {
     use super::*;
     use std::{env, process};
+
+    #[test]
+    fn missing_key_never_reinitializes_a_partial_library() {
+        for name in [
+            "a.note",
+            "a.sync",
+            "account.sync",
+            "a.0.media",
+            "restore.pending",
+        ] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join(name);
+            fs::write(&path, b"preserve").unwrap();
+            let loaded = Store::load(dir.path(), |empty| {
+                assert!(!empty);
+                Err("missing-key")
+            });
+            assert!(matches!(loaded, Err("missing-key")));
+            assert_eq!(fs::read(path).unwrap(), b"preserve");
+        }
+    }
 
     #[test]
     fn interrupted_save() {

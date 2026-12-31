@@ -2,7 +2,12 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use dementia_core::{disk::Store, Record, Result, Vault};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
+#[cfg(windows)]
+mod windows;
+#[cfg(not(windows))]
 use tauri_plugin_secure_storage::{OptionsRequest, SecureStorageExt};
+#[cfg(windows)]
+use windows::vault;
 use zeroize::Zeroizing;
 
 type Local = Mutex<Option<Store>>;
@@ -12,6 +17,7 @@ fn local_only() -> bool {
     std::env::var("DEMENTIA_LOCAL_ONLY").as_deref() == Ok("1")
 }
 
+#[cfg(not(windows))]
 fn vault(app: &AppHandle, empty: bool) -> Result<Vault> {
     let request = |data| OptionsRequest {
         prefixed_key: Some("io.github.ebeneezer.dementia.local.v1".into()),
@@ -113,6 +119,16 @@ fn write_part(state: State<'_, Local>, id: String, part: u32, data: String) -> R
 }
 
 #[tauri::command(async)]
+fn replace_records(state: State<'_, Local>, entries: Vec<Record>) -> Result<()> {
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .replace_records(&entries)
+}
+
+#[tauri::command(async)]
 fn restore_collection(state: State<'_, Local>, empty: String, entries: Vec<Record>) -> Result<()> {
     state
         .lock()
@@ -131,13 +147,16 @@ fn languages() -> Vec<String> {
         .collect()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(windows, target_os = "macos"))]
 #[tauri::command(async)]
-fn save_export(name: String, data: String) -> Result<()> {
+fn save_export(_window: tauri::Window, name: String, data: String) -> Result<()> {
     if name.contains(['/', '\\', '\0']) {
         return Err("invalid-name");
     }
-    if let Some(path) = rfd::FileDialog::new().set_file_name(name).save_file() {
+    let dialog = rfd::FileDialog::new().set_file_name(name);
+    #[cfg(windows)]
+    let dialog = dialog.set_parent(&_window);
+    if let Some(path) = dialog.save_file() {
         use std::io::Write;
         let bytes = STANDARD.decode(data).map_err(|_| "invalid-export")?;
         let mut file = tempfile::NamedTempFile::new_in(path.parent().ok_or("storage")?)
@@ -169,10 +188,53 @@ fn open_remote(key: Vec<u8>, id: String, bytes: Vec<u8>) -> Result<Record> {
 #[cfg(target_os = "macos")]
 mod camera;
 
+#[cfg(target_os = "macos")]
+#[tauri::command(async)]
+fn biometric(action: String, salt: String, data: String, reason: String) -> Result<String> {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn dm_biometric(
+            action: *const c_char,
+            salt: *const c_char,
+            reason: *const c_char,
+            key: *mut u8,
+        ) -> i32;
+    }
+    let mut key = Zeroizing::new([0u8; 32]);
+    if action == "save"
+        && STANDARD
+            .decode_slice(Zeroizing::new(data).as_bytes(), &mut *key)
+            .map_err(|_| "invalid-key")?
+            != 32
+    {
+        return Err("invalid-key");
+    }
+    let action = CString::new(action).map_err(|_| "invalid-action")?;
+    let salt = CString::new(salt).map_err(|_| "invalid-id")?;
+    let reason = CString::new(reason).map_err(|_| "invalid-reason")?;
+    // The FFI call is synchronous. All strings and the 32-byte buffer stay alive.
+    match unsafe {
+        dm_biometric(
+            action.as_ptr(),
+            salt.as_ptr(),
+            reason.as_ptr(),
+            key.as_mut_ptr(),
+        )
+    } {
+        1 => Ok("ok".into()),
+        2 => Ok("available".into()),
+        3 => Ok("saved".into()),
+        4 => Ok(STANDARD.encode(&*key)),
+        _ => Err("unavailable"),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_secure_storage::init())
+    let builder = tauri::Builder::default();
+    #[cfg(not(windows))]
+    let builder = builder.plugin(tauri_plugin_secure_storage::init());
+    builder
         .manage(Local::default())
         .invoke_handler(tauri::generate_handler![
             local_only,
@@ -183,10 +245,19 @@ pub fn run() {
             read_part,
             write_part,
             restore_collection,
-            #[cfg(target_os = "macos")]
+            replace_records,
+            #[cfg(any(windows, target_os = "macos"))]
             save_export,
+            #[cfg(windows)]
+            windows::languages,
+            #[cfg(windows)]
+            windows::biometric,
+            #[cfg(windows)]
+            windows::regional_locale,
             #[cfg(target_os = "macos")]
             languages,
+            #[cfg(target_os = "macos")]
+            biometric,
             #[cfg(target_os = "macos")]
             camera::camera_open,
             #[cfg(target_os = "macos")]

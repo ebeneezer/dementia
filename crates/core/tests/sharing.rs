@@ -5,6 +5,7 @@ use uuid::Uuid;
 fn folder(id: Uuid, parent: Option<Uuid>) -> Record {
     Record {
         version: 2,
+        protection: None,
         id,
         revision: 1,
         modified: 1,
@@ -100,4 +101,60 @@ fn missing_ambiguous_and_cyclic_ancestry_never_grants_access() {
     assert!(scope(&data, note, &unlocked).is_err());
     data[0] = folder(data[0].id, Some(data[1].id));
     assert!(scope(&data[..3], note, &unlocked).is_err());
+}
+
+#[test]
+fn password_envelopes_cannot_be_shared_even_without_a_client_exclusion_list() {
+    let mut data = library();
+    let lock = serde_json::json!({
+        "root":data[1].id,"salt":Uuid::from_u128(42),"body":"A".repeat(48),"files":[]
+    });
+    let vault = dementia_core::Vault::from_key(&[9; 32]).unwrap();
+    data[1].protection = Some(serde_json::from_value(lock).unwrap());
+    assert!(vault.seal(&data[1]).is_err());
+    data[1].version = 4;
+    assert!(vault.seal(&data[1]).is_err()); // clear folder name
+    let Content::Directory { name, .. } = &mut data[1].content else {
+        unreachable!()
+    };
+    name.clear();
+    let bytes = vault.seal(&data[1]).unwrap();
+    assert_eq!(vault.open(data[1].id, &bytes).unwrap(), data[1]);
+    for record in &data[..3] {
+        assert_eq!(
+            scope(&data, record.id, &HashSet::new()).unwrap_err(),
+            "unavailable"
+        );
+    }
+    assert!(scope(&data, data[3].id, &HashSet::new()).is_ok());
+}
+
+#[test]
+fn replacing_a_subtree_checks_every_revision_and_keeps_the_account() {
+    use dementia_core::{disk::Store, Vault};
+    let dir = tempfile::tempdir().unwrap();
+    let open = || Store::load(dir.path(), |_| Vault::from_key(&[6; 32])).unwrap();
+    let store = open();
+    let mut records = library();
+    for record in &mut records {
+        record.revision = 1;
+        store.save(record).unwrap();
+    }
+    store.write_state("account", "unchanged").unwrap();
+    let mut next = records.clone();
+    for record in &mut next {
+        record.revision = 2;
+    }
+    next[3].revision = 3;
+    assert!(store.replace_records(&next).is_err());
+    assert!(store.all().unwrap().iter().all(|e| e.revision == 1));
+    next[3].revision = 2;
+    store.replace_records(&next).unwrap();
+    drop(store);
+    let reopened = open();
+    assert!(reopened.all().unwrap().iter().all(|e| e.revision == 2));
+    assert_eq!(
+        reopened.read_state("account").unwrap().as_deref(),
+        Some("unchanged")
+    );
 }

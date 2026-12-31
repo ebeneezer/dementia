@@ -1,5 +1,5 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
-import {android} from './platform'
+import {android,macApp,windowsApp} from './platform'
 
 async function preferences():Promise<readonly string[]> {
   if(isTauri()) {
@@ -12,7 +12,7 @@ async function preferences():Promise<readonly string[]> {
           channel.postMessage(JSON.stringify({op:'locale'}))
         })
       }
-      if(/Macintosh/.test(navigator.userAgent)) return await invoke<string[]>('languages')
+      if(macApp || windowsApp) return await invoke<string[]>('languages')
     } catch { /* Fall back to the WebView's language list. */ }
   }
   return navigator.languages?.length ? navigator.languages : [navigator.language]
@@ -25,9 +25,14 @@ function supported(preferred:readonly string[]) {
   }
   return 'en'
 }
-export const locale=supported(await preferences())
-export const german=/^de(-|$)/i.test(locale)
-document.documentElement.lang=locale
+const language=supported(await preferences())
+export const german=/^de(-|$)/i.test(language)
+document.documentElement.lang=language
+
+// Windows lets a user select regional formats independently of the UI language.
+export const locale=windowsApp
+  ? await invoke<string>('regional_locale').then(tag=>Intl.getCanonicalLocales(tag)[0] || language).catch(()=>language)
+  : language
 
 // Only explicit interface literals enter this dictionary. User-created names
 // and document contents pass through unchanged, even if they match a label.
@@ -36,6 +41,31 @@ export function t(source:keyof typeof english):string {
 }
 
 const english = {
+  "Entfernte Fassung entsperren": "Unlock Remote Version",
+  "Entsperren Sie den Inhalt, um beide Fassungen zu prüfen.": "Unlock this item to compare both versions.",
+  "Gesperrte Notiz": "Locked Note",
+  "Gesperrter Ordner": "Locked Folder",
+  "Entsperren": "Unlock",
+  "Sperren": "Lock",
+  "Jetzt sperren": "Lock Now",
+  "Sperre entfernen …": "Remove Lock …",
+  "Sperre entfernen": "Remove Lock",
+  "Ordner sperren": "Lock Folder",
+  "Notiz sperren": "Lock Note",
+  "Biometrie": "Biometrics",
+  "Passkey": "Passkey",
+  "Geschützten Inhalt in Dementia öffnen": "Open protected content in Dementia",
+  "Beenden Sie zuerst alle Freigaben für diesen Inhalt.": "Stop sharing this content first.",
+  "Entfernen Sie vor dem Verschieben die betroffene Sperre.": "Remove the affected lock before moving this item.",
+  "Stellen Sie zuerst den geschützten Ordner wieder her.": "Restore the protected folder first.",
+  "Schreiben Sie zuerst in die neue Notiz.": "Write something in the new note first.",
+  "Entfernen Sie vor dem Duplizieren die Notizsperre.": "Remove the note lock before duplicating this note.",
+  "Bewahren Sie das Passwort sicher auf. Es lässt sich nicht zurücksetzen. Bereits weitergegebene Kopien bleiben lesbar.": "Keep this password safe. It cannot be reset. Previously shared copies remain readable.",
+  "Geben Sie das Passwort ein, um die Sperre auf allen Geräten zu entfernen.": "Enter the password to remove this lock on all devices.",
+  "Systemfreigabe abgebrochen oder nicht verfügbar. Verwenden Sie Ihr Passwort.": "System verification canceled or unavailable. Use your password.",
+  "Falsches Passwort oder beschädigter Inhalt.": "Wrong password or damaged content.",
+  "Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.": "Could not change the lock. Check sync and your local originals.",
+
   "Nach dem Verschieben können weitere Personen auf diesen Inhalt zugreifen. Fortfahren?": "More people will have access to this item after the move. Continue?",
   "Ablehnen": "Decline",
   "Annehmen": "Accept",

@@ -19,6 +19,9 @@ enum Command {
         part: u32,
         data: Vec<u8>,
     },
+    ReplaceRecords {
+        entries: Vec<Record>,
+    },
     RestoreCollection {
         empty: uuid::Uuid,
         entries: Vec<Record>,
@@ -56,6 +59,7 @@ fn run(store: &Store, command: Command) -> Result<Value> {
         LoadRecords => json!(store.all()?),
         ReadPart { id, part } => json!(store.read_part(id, part)?),
         WritePart { id, part, data } => json!(store.write_part(id, part, &data)?),
+        ReplaceRecords { entries } => json!(store.replace_records(&entries)?),
         RestoreCollection { empty, entries } => json!(store.restore(empty, &entries)?),
         SaveRecord { record } => json!(store.save(&record)?),
         ReadState { slot } => json!(store.read_state(&slot)?),
