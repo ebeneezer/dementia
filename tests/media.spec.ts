@@ -274,3 +274,60 @@ test.describe('Mobile Anhangsvorschau',()=>{
     await expect(page.locator('.ProseMirror')).not.toBeFocused()
   })
 })
+
+test('D-12 · Galerie behält die Auswahl bis zum Lesen und fügt nach einem kurzen Ausfall nur ein Bild ein',async({page})=>{
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Reisebericht')
+  await page.keyboard.press('Enter')
+  await page.evaluate(size=>{
+    const read=Blob.prototype.arrayBuffer
+    const attempts:number[]=[]
+    Object.assign(window,{attempts})
+    Blob.prototype.arrayBuffer=async function() {
+      if(this.size===size) {
+        const input=document.querySelector<HTMLInputElement>('.attachTool input')!
+        attempts.push(input.files!.length)
+        if(attempts.length===1) throw new DOMException('test','NotReadableError')
+        Blob.prototype.arrayBuffer=read
+      }
+      return read.call(this)
+    }
+  },png.length)
+  await button(page,'Anhängen').click()
+  const chooser=page.waitForEvent('filechooser')
+  await page.getByRole('menuitem',{name:'Foto oder Video auswählen'}).click()
+  await (await chooser).setFiles({name,buffer:png,mimeType:'image/png'})
+  await expect(page.locator('.attachment canvas')).toBeVisible()
+  expect(await page.evaluate(()=>(window as any).attempts)).toEqual([1,1])
+  await expect(page.locator('.attachTool input')).toHaveValue('')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.attachment')).toHaveCount(1)
+  await original(page)
+})
+
+test('D-12 · Dauerhafter Lesefehler lässt die Notiz unverändert und meldet keinen Speichermangel',async({page})=>{
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Reisebericht')
+  await page.evaluate(size=>{
+    const read=Blob.prototype.arrayBuffer
+    let tries=0
+    Blob.prototype.arrayBuffer=async function() {
+      if(this.size!==size) return read.call(this)
+      document.body.dataset.tries=String(++tries)
+      return new ArrayBuffer(size-1)
+    }
+  },png.length)
+  await button(page,'Anhängen').click()
+  const chooser=page.waitForEvent('filechooser')
+  await page.getByRole('menuitem',{name:'Foto oder Video auswählen'}).click()
+  await (await chooser).setFiles({name,buffer:png,mimeType:'image/png'})
+  await expect(page.getByRole('alert')).toContainText('nicht gelesen')
+  await expect(page.getByRole('alert')).not.toContainText('Speicher')
+  await expect(page.locator('body')).toHaveAttribute('data-tries','2')
+  await expect(page.locator('.attachment,.fileWait')).toHaveCount(0)
+  await expect(page.locator('.attachTool input')).toHaveValue('')
+  await expect(page.locator('.ProseMirror')).toHaveText('Reisebericht')
+})

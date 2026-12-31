@@ -1,6 +1,8 @@
 export function base64(bytes:Uint8Array) {
+  // WebViews can have a smaller call stack than desktop Chromium.
+  const step=4096
   let text=''
-  for(let i=0;i<bytes.length;i+=32768) text+=String.fromCharCode(...bytes.subarray(i,i+32768))
+  for(let i=0;i<bytes.length;i+=step) text+=String.fromCharCode(...bytes.subarray(i,i+step))
   return btoa(text)
 }
 

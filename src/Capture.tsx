@@ -19,13 +19,24 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
   const [ready,setReady]=useState(false)
   const [recording,setRecording]=useState(false)
   const [error,setError]=useState(false)
+  const [timedOut,setTimedOut]=useState(false)
   useEffect(()=>{
     let closed=false
     let stream:MediaStream|undefined
     const video=view.current!
     setReady(false)
     setError(false)
+    setTimedOut(false)
     const stop=()=>stream?.getTracks().forEach(track=>track.stop())
+    // Both getUserMedia and play can remain pending indefinitely. A late
+    // grant belongs to this attempt only, never to a subsequent retry.
+    const timer=setTimeout(()=>{
+      closed=true
+      stop()
+      video.srcObject=null
+      setTimedOut(true)
+      setError(true)
+    },15000)
     async function open() {
       try {
         stream=await navigator.mediaDevices.getUserMedia({audio:film,video:{
@@ -33,17 +44,25 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
         }})
         if(closed) {stop();return}
         video.srcObject=stream
-        stream.getVideoTracks()[0].onended=()=>{if(!closed) {setReady(false);setError(true);stop()}}
+        stream.getVideoTracks()[0].onended=()=>{
+          if(closed) return
+          closed=true
+          clearTimeout(timer)
+          setReady(false)
+          setError(true)
+          stop()
+        }
         await video.play()
         if(!closed) setReady(true)
       } catch {
         stop()
         if(!closed) setError(true)
-      }
+      } finally {clearTimeout(timer)}
     }
     void open()
     return ()=>{
       closed=true
+      clearTimeout(timer)
       const current=recorder.current
       if(current) {
         current.onstop=current.onerror=current.ondataavailable=null
@@ -93,6 +112,7 @@ function CameraView({mode,shoot,save,undo}:CameraProps) {
     <div className="captureFrame">
       <video ref={view} playsInline muted autoPlay aria-label={t('Kamera')}/>
       {!ready && <p role={error?'alert':'status'}>{error ?
+        timedOut?t('Die Kamera antwortet nicht. Bitte erneut versuchen.'):
         film?t('Kamera und Mikrofon nicht verfügbar. Bitte den Zugriff prüfen.'):
           scan?t('Keine Kamera verfügbar. Wählen Sie ein Bild oder erlauben Sie den Kamerazugriff.'):
             t('Kamera nicht verfügbar. Bitte den Zugriff prüfen.') : t('Kamera wird geöffnet …')}</p>}

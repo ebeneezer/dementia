@@ -7,7 +7,7 @@ import {closeHistory} from '@tiptap/pm/history'
 import {Camera,Video,ScanLine,ScanText,Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,X,Check,FileText,Scan} from 'lucide-react'
 import type {Store} from './storage'
 import type {Attachment} from './model'
-import {ingest,original,safeName} from './media'
+import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
 import {drawPreview,previewType} from './preview'
 import {saveFile,shareFile} from './files'
 import {android} from './platform'
@@ -36,6 +36,7 @@ export async function insertFiles(editor:Editor,actions:FileActions,files:File[]
   spinner.textContent=files[0].name
   const decoration=Decoration.widget(start,spinner,{side:-1,token})
   view.dispatch(state.tr.setMeta(pending,{decoration}))
+  actions.error('')
   actions.busy(1)
   try {
     const nodes=[]
@@ -52,8 +53,11 @@ export async function insertFiles(editor:Editor,actions:FileActions,files:File[]
     view.dispatch(tr.setMeta(pending,{token}).scrollIntoView())
     view.focus()
   } catch(e) {
-    actions.error(String(e).includes('moved') ? t('Einfügestelle nicht mehr vorhanden. Bitte erneut anhängen.') :
-      t('Datei konnte nicht gesichert werden. Prüfen Sie den freien Speicherplatz.'))
+    actions.error(e instanceof Error && e.message==='moved' ? t('Einfügestelle nicht mehr vorhanden. Bitte erneut anhängen.') :
+      e instanceof AttachmentReadError ? t('Datei konnte nicht gelesen werden. Bitte lokal verfügbar machen und erneut auswählen.') :
+      e instanceof AttachmentWriteError ? e.message==='quota' ? t('Nicht genügend Speicherplatz für diesen Anhang.') :
+        t('Der Anhang konnte nicht im lokalen Speicher abgelegt werden.') :
+      t('Anhang konnte nicht eingefügt werden. Bitte erneut versuchen.'))
     if(!editor.isDestroyed) view.dispatch(editor.state.tr.setMeta(pending,{token}))
   } finally {actions.busy(-1)}
 }
@@ -204,10 +208,16 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
     } catch {stream?.getTracks().forEach(t=>t.stop());actions.error(t('Aufnahme nicht möglich. Bitte Mikrofonzugriff prüfen.'))}
   }
   return <div className="attachTool">
-    <input ref={input} hidden type="file" multiple onChange={event=>{
-      const files=Array.from(event.target.files ?? [])
-      event.target.value=''
-      if(target.current) void insertFiles(target.current,actions,files)
+    <input ref={input} hidden type="file" multiple onChange={async event=>{
+      const picker=event.currentTarget
+      const files=Array.from(picker.files ?? [])
+      // Retain the selection while the WebView reads the provider's data.
+      // A newer selection may already be in progress when this one finishes.
+      try {
+        if(target.current) await insertFiles(target.current,actions,files)
+      } finally {
+        if(picker.files?.[0]===files[0]) picker.value=''
+      }
     }}/>
     {recorder ? <dialog ref={recording} className="fileDialog" aria-label={t('Audio aufnehmen')}
       onCancel={()=>setRecorder(undefined)}>

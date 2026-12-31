@@ -31,21 +31,41 @@ export async function decryptPart(f:Attachment,i:number,bytes:Uint8Array<ArrayBu
   return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.subarray(0,12),additionalData:aad(f,i)},key,bytes.subarray(12))
 }
 
+export class AttachmentReadError extends Error {}
+export class AttachmentWriteError extends Error {}
+
+// A provider may expose a selection before its bytes are readable. Only
+// repeat the affected read, never the write or the editor transaction.
+async function readBlock(source:File,offset:number,length:number) {
+  for(let attempt=0;attempt<2;attempt++) {
+    try {
+      const data=await source.slice(offset,offset+length).arrayBuffer()
+      if(data.byteLength===length) return data
+    } catch(e) {
+      if(!(e instanceof DOMException) || !['NotReadableError','NotFoundError','AbortError'].includes(e.name)) break
+    }
+    if(!attempt) await new Promise(resolve=>setTimeout(resolve,300))
+  }
+  throw new AttachmentReadError('unreadable')
+}
+
 // Only the encrypted note contains the file key, metadata and display preference.
 // An insertion is committed to the editor only after the last durable chunk.
 export async function ingest(store:Store,source:File):Promise<Attachment> {
-  if(source.size>2**40) throw Error('file-size')
+  if(source.size>2**40) throw new AttachmentReadError('file-size')
+  if(!source.size && /^(image|video)\//.test(source.type)) throw new AttachmentReadError('empty-media')
   const key=Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('')
   const file={id:uuid(),key,name:safeName(source.name),size:source.size,small:false,
     mime:source.type.split(';')[0].replace(/[^\x21-\x7e]/g,'').slice(0,255) || 'application/octet-stream'}
   const secret=await keyOf(file)
   for(let i=0;i<parts(file);i++) {
-    const raw=await source.slice(i*blockSize,(i+1)*blockSize).arrayBuffer()
-    const bytes=new Uint8Array(partLength(file,i))
-    if(raw.byteLength+28!==bytes.length) throw Error('truncated')
+    const length=partLength(file,i)
+    const raw=await readBlock(source,i*blockSize,length-28)
+    const bytes=new Uint8Array(length)
     const iv=crypto.getRandomValues(bytes.subarray(0,12))
     bytes.set(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(file,i)},secret,raw)),12)
-    await store.writePart(file.id,i,bytes)
+    try {await store.writePart(file.id,i,bytes)}
+    catch(e) {throw new AttachmentWriteError(e instanceof DOMException && e.name==='QuotaExceededError'?'quota':'write')}
   }
   return file
 }

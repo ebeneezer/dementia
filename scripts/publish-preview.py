@@ -60,6 +60,9 @@ android = json.loads(proof.read_text())
 check(android.get('sha256') == sha(apk.read_bytes()) and android.get('build') == build and
       android.get('starts') == 2 and 0 < android.get('previous', 0) < build,
       'Kein passender Android-Starttest für dieses APK')
+if build >= 3006:
+    check(android.get('gallery') is True and android.get('ocr') is True,
+          'Android-Galerie und Texterkennung vor der Freigabe prüfen')
 with zipfile.ZipFile(apk) as z:
     binary = z.read('lib/arm64-v8a/libdementia_app.so')
     check(all(f.name.encode() in binary for f in (web/'assets').iterdir()), 'APK-Webdateien')

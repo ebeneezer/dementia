@@ -202,3 +202,29 @@ test('OCR erkennt echten Drucktext, korrigiert am Cursor einfügen und offline w
     await expect(page.locator('.ProseMirror')).toContainText('Prüfung')
   }
 })
+
+test('Hängenden Kamerastart wiederholen und verspätete Freigabe zurückgeben',async({page})=>{
+  await open(page)
+  await page.clock.install()
+  await page.evaluate(()=>{
+    let attempt=0
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>{
+      if(++attempt===1) return new Promise(resolve=>{
+        Object.assign(window,{grantLate:()=>resolve({
+          getTracks:()=>[{stop(){document.body.dataset.late='closed'}}],
+        })})
+      })
+      return Promise.reject(Error('denied'))
+    }}})
+  })
+  await capture(page,'Foto aufnehmen')
+  await expect(page.locator('.capture [role=status]')).toBeVisible()
+  await page.clock.fastForward(16000)
+  await expect(page.locator('.capture [role=alert]')).toContainText('antwortet nicht')
+  await button(page,'Erneut versuchen').click()
+  await expect(page.locator('.capture [role=alert]')).toContainText('Zugriff')
+  await page.evaluate(()=>(window as any).grantLate())
+  await expect(page.locator('body')).toHaveAttribute('data-late','closed')
+  await button(page,'Abbrechen').click()
+  await expect(page.locator('.ProseMirror')).toHaveText('LinksRechts')
+})

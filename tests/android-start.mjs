@@ -100,5 +100,5 @@ async function start(create,offline=false) {
 await start(seed || recovery)
 if (!seed) {
   await start(false,true)
-  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2,recovery,ocr:checkScan})+'\n')
+  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkScan})+'\n')
 }

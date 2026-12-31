@@ -67,48 +67,31 @@ export async function attachments(page,adb,afterRestart) {
     await page.locator('.ProseMirror').fill(title)
     await page.keyboard.press('End')
     await page.keyboard.press('Enter')
-    // Diagnostics for synthetic files only. No user filenames or content.
-    await page.evaluate(()=>{
-      const stats=window.attachmentTest=[]
-      const read=Blob.prototype.arrayBuffer
-      Blob.prototype.arrayBuffer=async function() {
-        try {
-          const value=await read.call(this)
-          stats.push(['blob',this.size,value.byteLength])
-          return value
-        } catch(e) {stats.push(['blob-error',e.name]);throw e}
-      }
-      const api=window.__TAURI_INTERNALS__
-      const invoke=api.invoke
-      if(Object.getOwnPropertyDescriptor(api,'invoke')?.writable) {
-        api.invoke=async function(cmd,args,...rest) {
-          if(cmd!=='write_part') return invoke.call(api,cmd,args,...rest)
-          try {
-            const result=await invoke.call(api,cmd,args,...rest)
-            stats.push(['write',args.part,args.data.length])
-            return result
-          } catch(e) {stats.push(['write-error',String(e).slice(0,80)]);throw e}
-        }
-      }
-      try {String.fromCharCode(...new Uint8Array(32768));stats.push('base64 OK')}
-      catch(e) {stats.push(['base64',e.name])}
-      document.addEventListener('change',event=>{
-        if(event.target.files) stats.push(['selected',event.target.files[0]?.size])
-      },true)
-    })
-    console.log('Preflight',await page.evaluate(()=>window.attachmentTest))
     await pick(page,adb)
     await expect(page.locator('.attachment,aside[role=alert]').first()).toBeVisible({timeout:15000})
-    console.log('Picker result',await page.evaluate(()=>window.attachmentTest),await page.locator('aside[role=alert]').allTextContents())
+    await expect(page.locator('aside[role=alert]')).toHaveCount(0)
     await expect(page.locator('.attachment canvas')).toBeVisible()
+    // The gallery above is unmodified. Simulate a transient failure on
+    // the final seven bytes of a separate, two-part synthetic attachment.
     await page.locator('.attachTool input').evaluate(input=>{
+      const read=Blob.prototype.arrayBuffer
+      const sizes=window.attachmentReads=[]
+      Blob.prototype.arrayBuffer=async function() {
+        if(this.size===1048576 || this.size===7) sizes.push(this.size)
+        if(this.size===7) {
+          if(sizes.length===2) throw new DOMException('retry','NotReadableError')
+          Blob.prototype.arrayBuffer=read
+        }
+        return read.call(this)
+      }
       const transfer=new DataTransfer()
       transfer.items.add(new File([new Uint8Array(1048583)],'Two-parts.bin',{type:'application/octet-stream'}))
       input.files=transfer.files
       input.dispatchEvent(new Event('change',{bubbles:true}))
     })
     await expect(page.locator('.attachment').nth(1).or(page.locator('aside[role=alert]')).first()).toBeVisible({timeout:15000})
-    console.log('Chunk result',await page.evaluate(()=>window.attachmentTest),await page.locator('aside[role=alert]').allTextContents())
+    assert.deepEqual(await page.evaluate(()=>window.attachmentReads),[1048576,7,7])
+    console.log('Nur den vorübergehend unlesbaren letzten Block erneut gelesen')
   }
   await expect(page.locator('.attachment canvas')).toBeVisible()
   await expect(page.locator('.attachment')).toHaveCount(2)
