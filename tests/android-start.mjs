@@ -17,7 +17,7 @@ const serial = process.env.ANDROID_SERIAL
 assert.match(serial ?? '', /^emulator-\d+$/, 'ANDROID_SERIAL des Testemulators angeben')
 const pkg = 'io.github.ebeneezer.dementia'
 const marker = 'Dementia APK upgrade test'
-const timeout = 600_000
+const timeout = process.env.CI ? 30_000 : 600_000
 const adb = (...args) => execFileSync('adb', ['-s',serial,...args], {
   encoding:'utf8', timeout,
 }).trim()
@@ -46,26 +46,28 @@ console.log('Android',shell('getprop','ro.build.version.release'),previous,'→'
 
 async function start(create) {
   shell('am','force-stop',pkg)
-  shell('am','start','-n',pkg+'/.MainActivity')
+  console.log(shell('am','start','-W','-n',pkg+'/.MainActivity'))
   const devices = await _android.devices({omitDriverInstall:true})
   try {
     const device = devices.find(d => d.serial() === serial)
     device.setDefaultTimeout(timeout)
     const view = await device.webView({pkg},{timeout})
+    console.log('WebView',view.pid())
     const page = await view.page()
     page.setDefaultTimeout(timeout)
     await expect(page.locator('.workspace[data-pane=folders] .folder').first()).toBeVisible({timeout})
     await expect(page.locator('.buildNumber')).toHaveText('Build '+build)
+    console.log('Ordnerübersicht',build)
     assert(await page.evaluate(() => !!window.__TAURI_INTERNALS__))
     await page.locator('.folders .folder').first().click()
     if (create) {
       await page.locator('.notes footer button').last().click()
-      await page.locator('.ProseMirror').click()
-      await page.keyboard.insertText(marker)
+      await page.locator('.ProseMirror').fill(marker)
     } else {
       await page.locator('.row').filter({hasText:marker}).click()
     }
     await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
+    console.log('Testnotiz im Editor sichtbar')
     await expect.poll(() => page.evaluate(async text => {
       const records = await window.__TAURI_INTERNALS__.invoke('load_records')
       return records.some(r => r.kind === 'document' && r.blocks[0].runs[0]?.text === text)
