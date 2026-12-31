@@ -43,10 +43,26 @@
         {
           "id": "e16f0610-3ccb-4917-bd01-1c9408f45d79",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-18 · Aufwand für den Cloudbetrieb kalkulieren",
-          "description": "Speicher, Übertragung und Sicherungen bei typischer Nutzung mit und ohne Medien abschätzen. Kostenfreie Grundfunktionen und ein tragfähiges Angebot getrennt betrachten.",
+          "title": "D-18 · Restliche Klärungen – kostenloser Cloud-Speicher und Aufbewahrung",
+          "description": "Letzte Tranche. Die Grundfunktionen sollen kostenfrei bleiben. Die Cloud-Kopie entfällt in der Vorschau nach einem Kalendermonat ohne Lese- oder Schreibzugriff eines verbundenen Geräts. Alternativen und Kosten prüfen. Preis, Frist und Kontingent bleiben bis zur Entscheidung offen.",
           "labels": [],
-          "checkboxes": [],
+          "checkboxes": [
+            {
+              "id": "e576155d-aab8-4ed1-b11e-68be2f733626",
+              "title": "Speicher, Übertragung und Sicherungen für Text, Fotos, Scans und Videos kalkulieren.",
+              "checked": false
+            },
+            {
+              "id": "ae1d385c-b064-46c1-8c76-87526255e542",
+              "title": "Monatsfrist mit zwei Alternativen vergleichen. Wegfall gegen einen kleinen Beitrag oder kostenloses S3-Kontingent ohne Frist mit optionalem Mehrspeicher. 100 MB nur als Beispiel rechnen.",
+              "checked": false
+            },
+            {
+              "id": "32aa383a-8bbc-45d2-8d87-83d69a901ec6",
+              "title": "Entscheidung und Folgen für volle Kontingente, Tarifwechsel, lokale Kopien, Abgleich, Export und Wiederherstellung dokumentieren.",
+              "checked": false
+            }
+          ],
           "comments": []
         },
         {
