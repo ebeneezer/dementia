@@ -4,12 +4,14 @@ import {Node,type Editor} from '@tiptap/core'
 import {Plugin,PluginKey,NodeSelection,TextSelection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import {closeHistory} from '@tiptap/pm/history'
-import {Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Trash2} from 'lucide-react'
+import {Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,X,Check,FileText,Scan} from 'lucide-react'
 import type {Store} from './storage'
 import type {Attachment} from './model'
 import {ingest,original,safeName} from './media'
 import {drawPreview,previewType} from './preview'
-import {saveFile} from './files'
+import {saveFile,shareFile} from './files'
+import {android} from './platform'
+import {previewZoom} from './previewZoom'
 
 const pending=new PluginKey<DecorationSet>('inserting')
 export type SelectedFile={editor:Editor;file:Attachment;position:()=>number|undefined}
@@ -86,9 +88,10 @@ export function fileNode(actions:FileActions) {
           if(!type || !active) return
           dom.classList.add('loading')
           try {
-            const {canvas,pages}=await drawPreview(actions.store,file,file.small?320:1080)
+            const {canvas,pages}=await drawPreview(actions.store,file,1080)
             if(!active) return
             dom.classList.add('preview',type)
+            dom.style.setProperty('--file-ratio',String(canvas.width/canvas.height))
             dom.replaceChildren(canvas)
             if(type==='pdf') {
               size.textContent=pages+' '+(pages===1?t('Seite'):t('Seiten'))+' · '+sizeOf(file)
@@ -204,9 +207,9 @@ export function Attach({editor,actions,disabled}:{editor:()=>Editor|null;actions
     {recorder ? <dialog ref={recording} className="fileDialog" aria-label={t('Audio aufnehmen')}
       onCancel={()=>setRecorder(undefined)}>
       <h2><Mic/> {t('Audio aufnehmen')}</h2>
-      <div>
-        <button onClick={()=>setRecorder(undefined)}>{t('Abbrechen')}</button>
-        <button className="danger" onClick={()=>{if(recorder.state!=='inactive') recorder.stop()}}><Square/>{t('Aufnahme beenden')}</button>
+      <div className="viewerActions">
+        <button onClick={()=>{if(recorder.state!=='inactive') recorder.stop()}}><Square/>{t('Aufnahme beenden')}</button>
+        <button onClick={()=>setRecorder(undefined)}><X/>{t('Abbrechen')}</button>
       </div>
     </dialog> :
       <button className="action" disabled={disabled} aria-label={t('Anhängen')} title={t('Anhängen')} aria-expanded={menu}
@@ -245,55 +248,152 @@ export function FileDialog({selected,store,close}:{selected:SelectedFile;store:S
   const [page,setPage]=useState(1)
   const [pages,setPages]=useState(1)
   const [data,setData]=useState<File>()
+  const [mode,setMode]=useState<'view'|'rename'|'share'|'remove'>('view')
+  const [busy,setBusy]=useState(false)
+  const [zoomed,setZoomed]=useState(false)
+  const zoom=useRef<ReturnType<typeof previewZoom>>(undefined)
+  const rename=useRef<HTMLInputElement>(null)
   const kind=previewType(file)
-  useLayoutEffect(()=>{ref.current!.showModal()},[])
+  const canShare=!!android || !!(data && navigator.canShare?.({files:[data]}))
+  const extension=file.name.lastIndexOf('.')
+  const split=extension>0 && file.name.length-extension<=12 ? extension : file.name.length
+  useLayoutEffect(()=>{
+    editor.view.dom.blur()
+    ref.current!.showModal()
+    if(history.state?.pane==='editor' && !history.state.attachment) {
+      history.pushState({...history.state,attachment:true},'')
+    }
+  },[])
+  useLayoutEffect(()=>{
+    if(mode==='rename') {
+      rename.current?.focus()
+      rename.current?.setSelectionRange(0,split)
+    }
+  },[mode,split])
   useEffect(()=>{
+    let active=true
+    const load=()=>void original(store,file).then(blob=>{
+      if(active) {setProblem('');setData(blob)}
+    }).catch(()=>{if(active)setProblem(t('Original noch nicht verfügbar oder beschädigt.'))})
+    const ready=(e:Event)=>{if((e as CustomEvent).detail===file.id) load()}
+    window.addEventListener('media-ready',ready)
+    load()
+    return ()=>{active=false;window.removeEventListener('media-ready',ready)}
+  },[store,file])
+  useEffect(()=>{
+    if(!data) return
+    const stage=display.current!
     let active=true,url=''
     setProblem('')
-    original(store,file).then(blob=>{
+    setZoomed(false)
+    if(kind) void drawPreview(store,file,2048,page,data).then(result=>{
       if(!active) return
-      setData(blob)
-      if(kind) void drawPreview(store,file,1650,page).then(result=>{
-        if(!active) return
-        display.current?.replaceChildren(result.canvas)
-        setPages(result.pages)
-      }).catch(()=>{if(active)setProblem(t('Keine Vorschau verfügbar.'))})
-      else if(/^(audio|video)\//.test(blob.type)) {
-        const media=document.createElement(blob.type.startsWith('audio')?'audio':'video')
-        media.controls=true
-        media.src=url=URL.createObjectURL(blob)
-        display.current?.replaceChildren(media)
-      }
-    }).catch(()=>{if(active)setProblem(t('Original noch nicht verfügbar oder beschädigt.'))})
-    return ()=>{active=false;if(url) URL.revokeObjectURL(url)}
-  },[page,store,file])
-  function change(remove=false,toggle=false) {
-    if(!editor.isDestroyed && (remove || toggle || safeName(name)!==file.name)) {
+      stage.replaceChildren(result.canvas)
+      setPages(result.pages)
+      zoom.current=previewZoom(stage,result.canvas,setZoomed)
+    }).catch(()=>{if(active)setProblem(t('Keine Vorschau verfügbar.'))})
+    else if(/^(audio|video)\//.test(data.type)) {
+      const media=document.createElement(data.type.startsWith('audio')?'audio':'video')
+      media.controls=true
+      media.src=url=URL.createObjectURL(data)
+      stage.replaceChildren(media)
+    }
+    return ()=>{
+      active=false
+      zoom.current?.dispose()
+      zoom.current=undefined
+      stage.replaceChildren()
+      if(url) URL.revokeObjectURL(url)
+    }
+  },[page,store,file,data,kind])
+
+  function change(remove=false) {
+    if(!editor.isDestroyed && (remove || safeName(name)!==file.name)) {
       const pos=position()
       if(pos!==undefined && editor.state.doc.nodeAt(pos)?.attrs.file?.id===file.id) {
         const tr=editor.state.tr
         editor.view.dispatch(remove?tr.delete(pos,pos+1):tr.setNodeMarkup(pos,undefined,{
-          file:{...file,name:safeName(name),small:toggle?!file.small:file.small}}))
+          file:{...file,name:safeName(name)}}))
       }
     }
     close()
   }
-  return <dialog ref={ref} className="fileDialog" aria-label={t('Anhang')} onCancel={close}>
-    <h2>{file.name}</h2>
-    <div ref={display} className="fileDisplay"/>
-    {pages>1 && <div>
-      <button aria-label={t('Vorherige Seite')} disabled={page<=1} onClick={()=>setPage(page-1)}><ChevronLeft/></button>
-      {page} / {pages}
-      <button aria-label={t('Nächste Seite')} disabled={page>=pages} onClick={()=>setPage(page+1)}><ChevronRight/></button></div>}
-    <input aria-label={t('Anhang umbenennen')} value={name} onChange={e=>setName(e.target.value)}/>
-    <small>{sizeOf(file)}</small>
-    {problem && <p role="alert">{problem}</p>}
-    <div>
-      <button disabled={!data} onClick={()=>void saveFile(data!,name).catch(()=>setProblem(t('Speichern fehlgeschlagen.')))}><Download/>{t('Original sichern')}</button>
-      {data && navigator.canShare?.({files:[data]}) && <button onClick={()=>void navigator.share({files:[data]}).catch(()=>{})}><Share/>{t('Teilen')}</button>}
-      {kind && <button onClick={()=>change(false,true)}>{file.small?t('Groß anzeigen'):t('Klein anzeigen')}</button>}
-      <button className="danger" onClick={()=>change(true)}><Trash2/>{t('Entfernen')}</button>
-      <button className="primary" disabled={!name.trim()} onClick={()=>change()}>{t('Fertig')}</button>
+  function cancel() {
+    if(mode==='view') return close()
+    setMode('view')
+    setName(file.name)
+  }
+  async function send(share:boolean) {
+    if(!data || busy) return
+    setBusy(true)
+    setMode('view')
+    setProblem('')
+    try {
+      if(share) await shareFile(data)
+      else await saveFile(data,file.name)
+    } catch(error) {
+      if(!(error instanceof DOMException && error.name==='AbortError'))
+        setProblem(share?t('Teilen fehlgeschlagen.'):t('Speichern fehlgeschlagen.'))
+    } finally {setBusy(false)}
+  }
+  const editing=mode==='rename'
+  const overlay=mode==='share' || mode==='remove'
+  const nameBreak=Math.min(split,Math.max(1,file.name.length-12))
+  return <dialog ref={ref} className="fileDialog attachmentViewer" aria-label={t('Anhang')}
+    onCancel={e=>{e.preventDefault();cancel()}}>
+    <form className="viewerTitle" inert={overlay} onSubmit={e=>{e.preventDefault();if(editing && name.trim()) change()}}>
+      <button type="button" aria-label={editing?t('Abbrechen'):t('Fertig')} title={editing?t('Abbrechen'):t('Schließen')}
+        onClick={cancel}><X/></button>
+      {editing ? <>
+        <input ref={rename} aria-label={t('Anhang umbenennen')} value={name} onChange={e=>setName(e.target.value)}
+          autoCapitalize="off" spellCheck={false} enterKeyHint="done"/>
+        <button key="confirm" type="submit" disabled={!name.trim()} aria-label={t('Fertig')} title={t('Fertig')}><Check/></button>
+      </> : <>
+        <h2 title={file.name}>
+          <span className="viewerName"><span>{file.name.slice(0,nameBreak)}</span>{file.name.slice(nameBreak)}</span>
+          <small>{sizeOf(file)}</small>
+        </h2>
+        <button key="rename" type="button" aria-label={t('Anhang umbenennen')} title={t('Anhang umbenennen')}
+          onClick={()=>setMode('rename')}><Pencil/></button>
+      </>}
+    </form>
+    <div className="viewerBody" inert={overlay}>
+      <div ref={display} className="fileDisplay" data-zoomable={!!kind} tabIndex={kind?0:undefined} aria-label={file.name}/>
+      {data && !kind && !/^(audio|video)\//.test(data.type) && <span className="filePlaceholder"><FileText/>{file.name}</span>}
+      {zoomed && <button className="resetZoom" aria-label={t('Ansicht zurücksetzen')} title={t('Ansicht zurücksetzen')}
+        onPointerUp={e=>{
+          // A pinch can suppress the following synthetic mouse click in WebView.
+          if(e.pointerType==='touch' && e.currentTarget.contains(document.elementFromPoint(e.clientX,e.clientY)))
+            zoom.current?.reset()
+        }}
+        onClick={()=>zoom.current?.reset()}><Scan/></button>}
     </div>
+    {problem && <p role="alert">{problem}</p>}
+    {busy && <p role="status">{t('Bitte warten …')}</p>}
+    {!editing && <footer className="viewerTools" inert={overlay}>
+      {canShare ? <button aria-expanded={mode==='share'} aria-label={t('Teilen')} title={t('Teilen')}
+        disabled={!data || busy} onClick={()=>setMode('share')}>{android?<Share2/>:<Share/>}</button> :
+        <button disabled={!data || busy} aria-label={t('Original sichern')} title={t('Original sichern')}
+          onClick={()=>void send(false)}><Download/></button>}
+      {pages>1 && <span className="viewerPages">
+        <button aria-label={t('Vorherige Seite')} disabled={page<=1} onClick={()=>setPage(page-1)}><ChevronLeft/></button>
+        {page} / {pages}
+        <button aria-label={t('Nächste Seite')} disabled={page>=pages} onClick={()=>setPage(page+1)}><ChevronRight/></button>
+      </span>}
+      <button disabled={busy} aria-label={t('Entfernen')} title={t('Entfernen')} onClick={()=>setMode('remove')}><Trash2/></button>
+    </footer>}
+    {overlay && <div className="viewerOverlay" onClick={cancel}>
+      <div className="viewerActions" role="group" aria-label={mode==='share'?t('Teilen'):t('Anhang entfernen?')}
+        onClick={e=>e.stopPropagation()}>
+        {mode==='share' ? <>
+          <button autoFocus onClick={()=>void send(true)}><Share2/>{t('Mit anderer App teilen')}</button>
+          <button onClick={()=>void send(false)}><Download/>{t('Auf Gerät sichern')}</button>
+        </> : <>
+          <p>{t('Anhang entfernen?')}</p>
+          <button className="danger" onClick={()=>change(true)}><Trash2/>{t('Entfernen')}</button>
+        </>}
+        <button autoFocus={mode==='remove'} onClick={cancel}><X/>{t('Abbrechen')}</button>
+      </div>
+    </div>}
   </dialog>
 }

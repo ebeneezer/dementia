@@ -1,4 +1,5 @@
 import {AndroidShare} from './AndroidShare'
+import {android} from './platform'
 import {t,locale} from './language'
 import {Backup} from './Backup'
 import {saveFile} from './files'
@@ -21,7 +22,8 @@ import { OfflineNotice } from './OfflineNotice'
 import { FormatPanel, insertTable, TableHandles } from './Formatting'
 import { ContextMenu, DateGrouping, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
 
-const narrow = matchMedia('(max-width: 720px)')
+// Keep the editor in one column when a phone is turned sideways.
+const narrow = matchMedia('(max-width:720px), (pointer:coarse) and (max-width:1100px) and (max-height:540px)')
 const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' })
 const clock = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
 const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: 'short' })
@@ -90,7 +92,19 @@ export default function App({ store }: { store: Store }) {
     return {default:true,folders:{}}
   })
   const [automatic, setAutomatic] = useState(() => localStorage.getItem('sortCompleted') !== 'manual')
+  const [previewSize,setPreviewSize]=useState(()=>localStorage.getItem('attachmentSize'))
   const [menu, setMenu] = useState(false)
+  const indicatedSize=useMemo(()=>{
+    if(!menu || previewSize) return previewSize
+    // Older builds stored individual sizes. Mixed notes have no single choice
+    // until the user sets a device-wide preference.
+    const sizes=new Set<boolean>()
+    for(const note of notes) {
+      for(const file of attachments(note)) sizes.add(file.small)
+      if(sizes.size>1) return
+    }
+    return sizes.has(true)?'small':'large'
+  },[menu,notes,previewSize])
   const [format, setFormat] = useState(false)
   const [context, setContext] = useState<Context>()
   const [prompt, setPrompt] = useState<Prompt>()
@@ -243,6 +257,7 @@ export default function App({ store }: { store: Store }) {
     if (narrow.matches) history.replaceState({pane:'folders'},'')
     const back = (event: PopStateEvent) => {
       setMenu(false)
+      setFile(undefined)
       setPane(event.state?.pane === 'editor' ? 'editor' : event.state?.pane === 'list' ? 'list' : 'folders')
     }
     const retry = () => { if (document.visibilityState === 'hidden') void writer.flush() }
@@ -559,7 +574,7 @@ export default function App({ store }: { store: Store }) {
     {searchScope !== 'folders' && search && <button aria-label={t('Suche löschen')} onClick={() => filter('')}><X /></button>}
   </label>
 
-  return <main className={'workspace ' + (sidebar ? '' : 'collapsed')} data-pane={pane}>
+  return <main className={'workspace ' + (sidebar ? '' : 'collapsed')} data-pane={pane} data-previews={previewSize}>
     <section className="folders" aria-label={t('Ordner')} inert={mobile && pane !== 'folders'} aria-hidden={mobile && pane !== 'folders'}>
       <header>
         {!mobile && <Action label={t('Seitenleiste ausblenden')} onClick={() => setSidebar(false)}><PanelLeft /></Action>}
@@ -660,6 +675,15 @@ export default function App({ store }: { store: Store }) {
               localStorage.setItem('sortCompleted', automatic ? 'manual' : 'auto')
               setAutomatic(!automatic); setMenu(false)
             }}>{automatic && <Check />} {t('Erledigtes nach unten')}</button>
+            <div className="previewSize" role="group" aria-label={t('Anhänge')}>
+              <span>{t('Anhänge')}</span>
+              {(['small','large'] as const).map(size=>
+                <button key={size} aria-pressed={indicatedSize===size} onClick={()=>{
+                  localStorage.setItem('attachmentSize',size)
+                  setPreviewSize(size)
+                  setMenu(false)
+                }}>{size==='small' ? t('Klein') : t('Groß')}</button>)}
+            </div>
             <hr/>
             <button disabled={!sync.canBackup} title={sync.canBackup?undefined:t('Erst verfügbar, wenn der Status „Abgeglichen“ lautet.')}
               onClick={()=>{setMenu(false);setBackup('save')}}>{t('Sicherung erstellen …')}</button>
@@ -738,7 +762,11 @@ export default function App({ store }: { store: Store }) {
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
-    {file && <FileDialog selected={file} store={store} close={()=>{setFile(undefined);editor.current?.view.focus()}}/>}
+    {file && <FileDialog selected={file} store={store} close={()=>{
+      setFile(undefined)
+      if(history.state?.attachment) history.back()
+      if(!mobile && !android) editor.current?.view.focus()
+    }}/>}
     {fileError && <aside role="alert">{fileError}<button onClick={()=>setFileError('')}>OK</button></aside>}
     {showSync && <SyncDialog sync={sync} close={() => setShowSync(false)}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}

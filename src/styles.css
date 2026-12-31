@@ -160,18 +160,18 @@ aside { z-index: 7; position: fixed; bottom: 65px; left: 50%; transform: transla
   .action:not(:disabled):hover, :is(.folder,.trash):not([aria-current=true]):hover, .row:not([aria-current=true]):hover { background: var(--hover) }
   .menu button:hover { color: white; background: var(--blue) }
 }
-@media (min-width: 721px) {
+@media (min-width:721px) and ((pointer:fine) or (min-height:541px) or (min-width:1101px) or (pointer:none)) {
   .collapsed { grid-template-columns: clamp(245px, 24vw, 332px) 1fr }
   .collapsed .folders { display: none }
 }
-@media (min-width: 721px) and (max-width: 900px) {
+@media (min-width:721px) and ((pointer:fine) or (min-height:541px) or (min-width:1101px) or (pointer:none)) and (max-width: 900px) {
   .workspace:not(.collapsed) { grid-template-columns: 152px 198px 1fr }
   .editor header { padding-inline: 8px; gap: 1px }
   .action { width: 31px }
   .separator { margin: 0 3px }
   .search { width: 140px }
 }
-@media (max-width: 720px) {
+@media (max-width:720px), (pointer:coarse) and (max-width:1100px) and (max-height:540px) {
   body { font-size: 17px }
   .workspace {
     display: block; position: fixed; inset: var(--visible-top, 0px) 0 auto; overflow: clip;
@@ -351,19 +351,19 @@ dialog p { overflow-wrap: anywhere }
 .gridMenu { width: 216px; right:auto; overflow-y:auto }
 .gridMenu button { min-height: 32px }
 
-@media (min-width:721px) {
+@media (min-width:721px) and ((pointer:fine) or (min-height:541px) or (min-width:1101px) or (pointer:none)) {
   .notes footer { padding: 5px 18px 9px }
   .editor { position:relative }
   .editor header { flex-wrap:wrap; height:auto; min-height:58px; padding-block: 7px }
   .editor header .search { flex: 1; max-width:212px }
   .editor header .spacer { flex: 1 }
 }
-@media (min-width:721px) and (max-width:1070px) {
+@media (min-width:721px) and ((pointer:fine) or (min-height:541px) or (min-width:1101px) or (pointer:none)) and (max-width:1070px) {
   .editor header { gap:1px; padding-inline:7px }
   .editor header .action { width: 30px }
   .editor header .separator { margin-inline:3px }
 }
-@media (max-width:720px) {
+@media (max-width:720px), (pointer:coarse) and (max-width:1100px) and (max-height:540px) {
   .folderRows .libraryItem .folder { border-radius:0 }
   .folderRows .libraryItem:first-of-type .folder { border-radius:13px 13px 0 0 }
   .folderRows .libraryItem:last-of-type .folder { border-radius:0 0 13px 13px }
@@ -397,7 +397,7 @@ dialog p { overflow-wrap: anywhere }
   .formatRow button { flex-shrink:1; padding-inline: 3px }
 }
 
-@media (min-width:721px) and (max-width:900px) {
+@media (min-width:721px) and ((pointer:fine) or (min-height:541px) or (min-width:1101px) or (pointer:none)) and (max-width:900px) {
   .folderRows { padding-inline:6px }
   .folderRows h3 { margin-inline:4px; font-size:11px }
   .folderRows :is(.folder,.trash) { font-size:13px; padding-inline:6px; gap:6px }
@@ -452,32 +452,104 @@ dialog p { overflow-wrap: anywhere }
 .attachment > span { display:flex; flex-direction:column; min-width:0 }
 .attachment strong,.fileWait { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550 }
 .attachment b { background:var(--accent); color:var(--canvas); border-radius:4px; padding:8px 5px; font-size:11px }
-.attachment.preview { gap:0; flex-direction:column; align-items:stretch; padding:0; max-width:min(100%,520px) }
-.attachment.preview.small { max-width:min(100%,145px) }
-.attachment.pdf { max-width:min(100%,370px) }
+.attachment.preview {
+  gap:0; flex-direction:column; align-items:stretch; padding:0;
+  width:min(calc(100% - 4px), calc(max(120px, 100dvh - var(--file-bars, 146px)) * var(--file-ratio)))
+}
+.attachment.pdf { --file-bars:202px }
+[data-previews=small] .attachment.preview, .workspace:not([data-previews]) .attachment.preview.small { max-width:145px }
 .attachment.preview span { padding:8px 12px }
-.attachment canvas { display:block; max-width:100%; max-height:58dvh; object-fit:contain; height:auto }
+.attachment canvas { display:block; width:100%; height:auto }
 .attachment.ProseMirror-selectednode { outline:3px solid var(--blue); outline-offset:1px; background:var(--active) }
 .attachment.ProseMirror-selectednode canvas { opacity:.74 }
 .row .thumbnail { float:right; width:48px; height:48px; border-radius:6px; margin-inline-start:8px; background:var(--hover); display:grid; place-items:center }
 .thumbnail canvas { width:100%; height:100%; object-fit:cover }
-dialog.fileDialog { width:min(660px,94vw); max-height:90dvh; overflow:auto }
-.fileDialog h2 { overflow-wrap:anywhere }
-.fileDialog div { justify-content:center; flex-wrap:wrap; align-items:center }
-.fileDialog .fileDisplay { display:block; margin:0 auto 12px; text-align:center }
-.fileDisplay :is(canvas,video,audio) { max-height:55dvh; max-width:100%; object-fit:contain }
-.fileDialog button { gap:6px; padding:8px 10px }
-.fileDialog input { margin-block:12px 4px }
-@media (min-width:721px) and (max-width:970px) {
+dialog.fileDialog { width:min(380px,94vw); max-height:90dvh; overflow:auto; padding:0 }
+.fileDialog:not(.attachmentViewer) h2 { font-size:17px; text-align:center; margin:16px; overflow-wrap:anywhere }
+.fileDialog:not(.attachmentViewer) h2 svg { color:var(--accent); vertical-align:middle }
+.fileDialog:not(.attachmentViewer) p { text-align:center; margin:12px }
+.fileDialog > .viewerActions { display:block; margin:0; border-top:1px solid var(--line) }
+@media (min-width:721px) and ((pointer:fine) or (min-height:541px) or (min-width:1101px) or (pointer:none)) and (max-width:970px) {
   .editor header { gap:0; padding-inline:7px }
   .editor header .action { width:29px }
   .editor header .separator { display:none }
 }
-@media (max-width:720px) {
+@media (max-width:720px), (pointer:coarse) and (max-width:1100px) and (max-height:540px) {
   .attachTool .menu { top:auto; bottom:49px; left:0; transform:translateX(-46%) }
   .editor footer { gap:1px; padding-inline:9px }
-  .fileDialog button { min-height:42px }
 }
 .backup label,.backup small { display:block; margin-top:10px }
 .backup input { margin-top:5px }
 .backup [role=alert],.fileDialog [role=alert] { margin-top:12px; color:var(--text-red) }
+
+/* The display size is a local reading preference shared by all notes. */
+.previewSize { display:flex; align-items:center; padding:2px 6px 2px 26px; gap:4px }
+.previewSize span { flex:1; padding-right:8px }
+.menu .previewSize button { width:auto; padding:6px 9px; justify-content:center; color:var(--secondary) }
+.menu .previewSize button[aria-pressed=true] { color:var(--accent); background:var(--hover); font-weight:600 }
+.menu .previewSize button:hover { background:var(--hover); color:var(--accent) }
+
+/* Attachment viewer. Only the preview surface owns pinch and pan gestures. */
+dialog.attachmentViewer[open] {
+  display:flex; flex-direction:column; padding:0; width:min(820px,94vw); height:min(850px,90dvh);
+  max-width:100%; overflow:hidden; color:var(--ink); background:var(--canvas)
+}
+.attachmentViewer::backdrop { background:#0007 }
+.attachmentViewer div { margin:0; gap:0; flex-wrap:nowrap; justify-content:center; align-items:center }
+.attachmentViewer button {
+  min-width:48px; min-height:48px; padding:0; gap:12px; color:var(--accent); background:none; border-radius:0; touch-action:manipulation
+}
+.attachmentViewer button svg { width:22px; height:22px; stroke-width:1.75 }
+.attachmentViewer button:active { opacity:.55 }
+.attachmentViewer .viewerTitle, .attachmentViewer .viewerTools {
+  display:flex; position:relative; flex:none; align-items:center; justify-content:space-between;
+  min-height:56px; padding:3px 8px; gap:4px; background:var(--canvas); color:var(--ink)
+}
+.viewerTitle { border-bottom:1px solid var(--line) }
+.viewerTitle h2 { margin:0; text-align:center; font-size:16px; font-weight:600; min-width:0 }
+.viewerTitle small { display:block; font-size:12px; font-weight:400; margin-top:1px }
+.viewerName { display:flex; white-space:pre; justify-content:center; overflow:hidden }
+.viewerName span { overflow:hidden; text-overflow:ellipsis }
+.attachmentViewer .viewerTitle input {
+  background:var(--sidebar); font-size:16px; min-width:0; margin:0; padding:8px; outline-color:var(--accent)
+}
+.viewerBody { flex:1; min-height:0; position:relative; background:color-mix(in srgb,var(--sidebar) 65%,var(--canvas)) }
+.attachmentViewer .fileDisplay { position:absolute; inset:0; overflow:hidden; outline:none }
+.fileDisplay[data-zoomable=true] { touch-action:none }
+.fileDisplay canvas { position:absolute; left:50%; top:50%; transform-origin:center; pointer-events:none }
+.fileDisplay :is(video,audio) { width:100%; max-height:100%; object-fit:contain }
+.fileDisplay audio { max-width:min(90%,420px) }
+.filePlaceholder { max-width:85%; text-align:center; overflow-wrap:anywhere; max-height:100%; overflow:auto }
+.filePlaceholder svg { display:block; width:62px; height:62px; margin:0 auto 16px; color:var(--accent); stroke-width:1.25 }
+.attachmentViewer .resetZoom {
+  position:absolute; bottom:10px; right:10px; border-radius:50%; background:var(--canvas); box-shadow:0 1px 5px #0002
+}
+.attachmentViewer .viewerTools { border-top:1px solid var(--line) }
+.viewerPages { display:flex; align-items:center; font-size:14px; font-variant-numeric:tabular-nums }
+.attachmentViewer p { margin:0; padding:10px 16px; font-size:14px; text-align:center }
+.attachmentViewer .viewerOverlay { position:absolute; inset:0; background:#0003; justify-content:flex-start; align-items:flex-end; padding:12px }
+.attachmentViewer .viewerActions {
+  display:block; min-width:min(100%,255px); max-width:100%; overflow:auto; max-height:100%; background:var(--canvas);
+  border:1px solid var(--line); border-radius:15px; box-shadow:0 5px 35px #0003
+}
+.viewerActions button {
+  width:100%; min-height:48px; padding-inline:18px; font-size:16px; color:var(--ink);
+  justify-content:flex-start; background:none; border-radius:0; gap:12px
+}
+.viewerActions button svg { color:var(--accent); width:20px; height:20px }
+.viewerActions > :not(:first-child) { border-top:1px solid var(--line) }
+.viewerActions .danger, .viewerActions .danger svg { color:var(--text-red) }
+.viewerActions p { color:var(--secondary) }
+@media (hover:hover) {
+  .viewerActions button:hover { background:var(--hover) }
+}
+@media (max-width:720px), (pointer:coarse) {
+  dialog.attachmentViewer[open] {
+    position:fixed; inset:var(--visible-top,0px) 0 auto; margin:0; border:none; border-radius:0;
+    width:100%; height:var(--visible-height,100dvh); max-height:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+  }
+  .attachmentViewer .viewerOverlay { padding-bottom:calc(12px + env(safe-area-inset-bottom)); justify-content:center }
+  .attachmentViewer .viewerActions { width:min(100%,430px) }
+  .menu .previewSize button { min-height:42px }
+}

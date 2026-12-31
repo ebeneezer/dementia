@@ -9,8 +9,8 @@ export function previewType(file:Attachment) {
 }
 
 // Render untrusted files as pixels only. Never navigate the webview to a blob.
-export async function drawPreview(store:Store,file:Attachment,width:number,page=1) {
-  const blob=await original(store,file)
+export async function drawPreview(store:Store,file:Attachment,width:number,page=1,source?:File) {
+  const blob=source ?? await original(store,file)
   const canvas=document.createElement('canvas')
   const context=canvas.getContext('2d')!
   if(previewType(file)==='pdf') {

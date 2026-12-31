@@ -1,14 +1,21 @@
 package io.github.ebeneezer.dementia
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.WebView
+import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.Executors
@@ -25,6 +32,23 @@ class SharedFiles(private val activity: MainActivity) {
     private var input: InputStream? = null
     private var saving = false
     private var receiving = false
+    private val exports = File(activity.cacheDir, "outgoing")
+    private data class Share(val file: File, val name: String, val mime: String, val size: Long)
+    private var outgoing: Share? = null
+
+    // Only an explicit external share needs a readable copy. Keep its actual
+    // filename random, and resume cleanup after Android kills the process.
+    private companion object {
+        fun expire(file: File) {
+            val remaining = file.lastModified() + 15 * 60_000L - System.currentTimeMillis()
+            if (remaining <= 0) file.delete()
+            else Handler(Looper.getMainLooper()).postDelayed({ file.delete() }, remaining.coerceAtMost(15 * 60_000L))
+        }
+    }
+
+    init {
+        worker.execute { exports.listFiles()?.forEach { expire(it) } }
+    }
 
     @Suppress("DEPRECATION")
     fun receive(intent: Intent) {
@@ -91,9 +115,50 @@ class SharedFiles(private val activity: MainActivity) {
     private fun finish(result: String) {
         val closed = runCatching { output?.close() }
         output = null
+        val share = outgoing
+        outgoing = null
         activity.runOnUiThread {
             saving = false
-            send("export", if (closed.isSuccess) result else "error")
+            var status = if (closed.isSuccess) result else "error"
+            if (share != null) {
+                if (status == "done") {
+                    try {
+                        check(share.file.length() == share.size && !activity.isDestroyed)
+                        val uri = FileProvider.getUriForFile(activity, activity.packageName + ".fileprovider", share.file, share.name)
+                        val sendFile = Intent(Intent.ACTION_SEND).apply {
+                            type = share.mime
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri(share.name, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        val chooser = Intent.createChooser(sendFile, null).apply {
+                            putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(activity, MainActivity::class.java)))
+                        }
+                        activity.startActivity(chooser)
+                        expire(share.file)
+                    } catch (_: Exception) { status = "error" }
+                }
+                if (status != "done") share.file.delete()
+            }
+            send("export", status)
+        }
+    }
+
+    private fun share(request: JSONObject) {
+        if (saving) return
+        saving = true
+        worker.execute {
+            try {
+                val name = request.getString("name")
+                val size = request.getLong("size")
+                val mime = request.getString("mime").substringBefore(';').ifEmpty { "application/octet-stream" }
+                val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "bin"
+                check(exports.isDirectory || exports.mkdirs())
+                val file = File.createTempFile("share-", ".$extension", exports)
+                outgoing = Share(file, name, mime, size)
+                output = file.outputStream()
+                send("export", "next")
+            } catch (_: Exception) { finish("error") }
         }
     }
 
@@ -137,6 +202,7 @@ class SharedFiles(private val activity: MainActivity) {
                     "skip" -> incoming.clear()
                     "more" -> read()
                     "save" -> save(request)
+                    "share" -> share(request)
                     "abort" -> worker.execute { finish("error") }
                     "write" -> worker.execute {
                         try {
@@ -158,6 +224,7 @@ class SharedFiles(private val activity: MainActivity) {
         worker.execute {
             runCatching { input?.close() }
             runCatching { output?.close() }
+            outgoing?.file?.delete()
         }
         worker.shutdown()
     }

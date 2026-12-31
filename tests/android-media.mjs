@@ -9,12 +9,12 @@ import assert from 'node:assert/strict'
 const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TEST_DIST||'dist'},
   preview:{host:'localhost',port:4194,strictPort:true}})
 const browser=await chromium.launch()
-const p=await browser.newPage({locale:'de-DE',viewport:{width:375,height:720},
+const p=await browser.newPage({locale:'de-DE',viewport:{width:375,height:720},hasTouch:true,isMobile:true,colorScheme:'dark',
   userAgent:'Mozilla/5.0 (Linux; Android 15)'})
 p.setDefaultTimeout(7500)
 const device=await native(p,{localOnly:true})
 const image=readFileSync('public/192x192.png')
-const name='Grüße.png'
+const name='Grüße vom Bildschirmfoto 2026-12-30 um 02.54.45.png'
 const chunks=[]
 const button=name=>p.getByRole('button',{name,exact:true})
 try {
@@ -34,7 +34,10 @@ try {
         send(incoming.shift())
         if(incoming[0]?.chunk) send(incoming.shift())
       }
-      if(req.op==='save') send({export:'next'})
+      if(req.op==='save' || req.op==='share') {
+        window.lastExport=req
+        send({export:'next'})
+      }
       if(req.op==='write') {
         if(req.data) await window.savedPart(req.data)
         send({export:req.data?'next':'done'})
@@ -47,17 +50,62 @@ try {
   await expect(p.locator('.attachment')).toHaveCount(0)
   await p.locator('dialog').getByRole('button',{name:'New Note'}).click()
   await expect(p.locator('.attachment')).toHaveCount(2)
-  await p.locator('.attachment canvas').click()
-  await expect(p.locator('.fileDialog h2')).toHaveText(name)
-  await button('Save Original').click()
+  await p.locator('.attachment canvas').tap()
+  const viewer=p.locator('.attachmentViewer')
+  const icon=label=>viewer.getByRole('button',{name:label,exact:true})
+  const canvas=viewer.locator('.fileDisplay canvas')
+  await expect(viewer.locator('.viewerName')).toHaveText(name)
+  await expect(viewer.locator('input')).toHaveCount(0)
+  await expect(icon('Save Original')).toHaveCount(0)
+  await expect(icon('Share')).toHaveCSS('color','rgb(255, 202, 67)')
+  await expect(icon('Share')).toBeInViewport()
+  await expect(canvas).toBeVisible()
+  const width=()=>canvas.evaluate(c=>c.getBoundingClientRect().width)
+  await expect.poll(width).toBeCloseTo(375,0)
+  const cdp=await p.context().newCDPSession(p)
+  const touch=async(type,points)=>cdp.send('Input.dispatchTouchEvent',{type,
+    touchPoints:points.map(([x,y],id)=>({x,y,id}))})
+  await touch('touchStart',[[142,360],[232,360]])
+  await touch('touchMove',[[80,360],[294,360]])
+  await touch('touchEnd',[])
+  await expect.poll(width).toBeGreaterThan(750)
+  const before=await canvas.boundingBox()
+  await touch('touchStart',[[150,360]])
+  await touch('touchMove',[[220,360]])
+  await touch('touchEnd',[])
+  await expect.poll(async()=>(await canvas.boundingBox()).x).toBeGreaterThan(before.x+40)
+  await cdp.detach()
+  await p.setViewportSize({width:915,height:412})
+  await expect(icon('Reset Zoom')).toBeVisible()
+  await expect.poll(width).toBeCloseTo(300*214/90,0)
+  await icon('Reset Zoom').tap()
+  await expect.poll(width).toBeCloseTo(300,0)
+  await expect(canvas).toBeInViewport({ratio:0.99})
+  await p.setViewportSize({width:375,height:720})
+  await expect.poll(width).toBeCloseTo(375,0)
+  await icon('Rename Attachment').tap()
+  await expect(viewer.locator('input')).toBeFocused()
+  await icon('Cancel').tap()
+  await expect(viewer.locator('input')).toHaveCount(0)
+  await icon('Share').tap()
+  await icon('Share with Another App').tap()
   await expect.poll(()=>Buffer.concat(chunks).equals(image)).toBe(true)
-  await button('Done').last().click()
+  assert.deepEqual(await p.evaluate(()=>window.lastExport),{op:'share',name,mime:'image/png',size:image.length})
   chunks.length=0
-  await p.locator('.attachment').last().click()
-  await button('Save Original').click()
+  await icon('Share').tap()
+  await icon('Save to Device').tap()
+  await expect.poll(()=>Buffer.concat(chunks).equals(image)).toBe(true)
+  assert.equal(await p.evaluate(()=>window.lastExport.op),'save')
+  await icon('Done').tap()
+  await expect(viewer).toHaveCount(0)
+  await expect(p.locator('.ProseMirror')).not.toBeFocused()
+  chunks.length=0
+  await p.locator('.attachment').last().tap()
+  await icon('Share').tap()
+  await icon('Save to Device').tap()
   await expect.poll(()=>Buffer.concat(chunks).toString()).toBe('abcdef')
   assert.equal(await p.locator('.row').count(),1)
-  console.log('Simulierter Android-Kanal, OS-Sprache, zwei eingehende Dateien und bytegleiche Ausgabe OK')
+  console.log('Simulierter Android-Kanal, OS-Sprache, Pinch, Verschieben, Drehen, Teilen und bytegleiches Sichern OK')
 } finally {
   await browser.close()
   await device.exit
