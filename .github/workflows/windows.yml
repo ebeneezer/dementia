@@ -47,14 +47,16 @@ jobs:
           Start-Process $setup.FullName -ArgumentList "/S /D=$env:RUNNER_TEMP\Dementia" -Wait
       - name: Check WebView2 in the installed application
         run: |
-          $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
           $proc = Start-Process "$env:RUNNER_TEMP\Dementia\dementia.exe" -PassThru
-          Start-Sleep 5
-          Get-Process -Id $proc.Id | Format-List Name,MainWindowTitle,Responding
-          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object ParentProcessId -eq $proc.Id | Format-List CommandLine
-          Get-ChildItem "$env:LOCALAPPDATA\io.github.ebeneezer.dementia" -Recurse -Filter *.note
-          foreach ($endpoint in 'http://127.0.0.1:9222/json/version','http://localhost:9222/json/list') {
-            try { Invoke-RestMethod $endpoint | ConvertTo-Json } catch { Write-Host $_ }
-          }
-          npm ci --no-fund --no-audit
-          node -e "require('playwright').chromium.connectOverCDP('http://127.0.0.1:9222').then(b=>{console.log(b.contexts()[0].pages().map(p=>p.url()));return b.close()})"
+          Start-Sleep 9
+          Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+          Add-Type -AssemblyName System.Windows.Forms
+          $r=[System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+          $r.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { Write-Host $_.Current.Name $_.Current.ClassName $_.Current.AutomationId }
+          Get-ChildItem "$env:LOCALAPPDATA\io.github.ebeneezer.dementia" | Select-Object Name
+          Get-ChildItem "$env:LOCALAPPDATA\io.github.ebeneezer.dementia\records" -ErrorAction Continue | Select-Object Name
+          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Select-Object ProcessId,ParentProcessId
+          cmdkey.exe /list | Select-String -SimpleMatch 'dementia'
+          Get-WinUserLanguageList | Format-List LanguageTag
+          Set-WinUserLanguageList 'de-DE' -Force
+          Get-WinUserLanguageList | Format-List LanguageTag
