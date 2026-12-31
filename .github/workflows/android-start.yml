@@ -1,0 +1,64 @@
+name: Dementia Android-Start
+on:
+  push:
+    branches: [ci/macos-tranche-1-5]
+    paths: [.github/android-test.json]
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Geprüfte Pakete aus dem privaten Repository laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for name in previous candidate; do
+            id=$(jq -er --arg key "$name" '.[$key].id | numbers' .github/android-test.json)
+            digest=$(jq -er --arg key "$name" '.[$key].sha256' .github/android-test.json)
+            gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > "$name.apk"
+            echo "$digest  $name.apk" | sha256sum --check
+          done
+      - name: Android 15 mit ARM64-Unterstützung
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chown "$(id -un)" /dev/kvm
+          npm ci --no-fund --no-audit
+          image="system-images;android-35;google_apis;x86_64"
+          sdkmanager "emulator" "platform-tools" "build-tools;36.0.0" "$image" >/dev/null
+          echo no | avdmanager create avd -n dementia -k "$image" -d pixel_5
+          "$ANDROID_HOME/emulator/emulator" -avd dementia -port 5554 -accel on -gpu swiftshader_indirect -no-window -noaudio -no-snapshot -no-boot-anim -no-metrics -dns-server 127.0.0.1 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'tail -40 "$RUNNER_TEMP/emulator.log"' ERR
+          export ANDROID_SERIAL=emulator-5554
+          timeout 150 adb wait-for-device
+          for i in {1..100}; do
+            if [[ "$(adb shell getprop sys.boot_completed)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          adb shell getprop ro.product.cpu.abilist | grep arm64-v8a
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell wm dismiss-keyguard
+          adb shell 'dumpsys webviewupdate | head -8'
+          trap 'adb logcat -b crash -t 25' ERR
+          node tests/android-start.mjs previous.apk --seed
+          node tests/android-start.mjs candidate.apk
+          cat android-start.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-start
+          path: android-start.json
+          if-no-files-found: error
+          retention-days: 7
