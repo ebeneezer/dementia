@@ -65,6 +65,8 @@ npx playwright install chromium
 npm test
 ```
 
+Windows x64 is in testing on [the Windows branch](https://github.com/ebeneezer/dementia/tree/ci/windows-tranche-3-5). With MSVC, the Windows SDK and WebView2, run `npm run tauri -- build --ci --bundles nsis -- --locked`. The [Windows test report](referenzen/Windows-Pruefstand.md) covers the unsigned installer, checksum and remaining device checks.
+
 For macOS, install Xcode and run `npm run tauri -- build --bundles app`. For Android, use JDK 21, the Android SDK and NDK, and the ARM64 Rust target. The [native build guide in German](README.de.md#native-apps) includes exact commands and release checks.
 
 ## Contributing

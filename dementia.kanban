@@ -84,15 +84,6 @@
           "comments": []
         },
         {
-          "id": "81186e65-cbcc-45af-89ca-716cdb45bc20",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-43 · Windows-Version",
-          "description": "Letzte Tranche – Restliche Klärungen. Entscheiden, ob Dementia für Windows erscheinen soll. Bedarf, Nutzen gegenüber der Web-App und Aufwand für Entwicklung, Schlüsselspeicher, Tests, Updates und laufende Pflege bewerten.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
           "id": "36bee3cb-0a9a-4964-af1f-355578b143b8",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-19 · Aus Apple Notizen umziehen",
@@ -753,6 +744,101 @@
               "id": "27ecca94-7194-4e9a-b065-1dce7f91485f",
               "title": "Reale Systemvorgaben, regionale Formate und Sprachausgabe auf Mac und Android abnehmen.",
               "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "81186e65-cbcc-45af-89ca-716cdb45bc20",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-43 · Windows – App bauen, installieren und offline starten",
+          "description": "Tranche 3.5. Windows ist die vierte Zielplattform. Im separaten Chat mit STARTPROMPT-WINDOWS.md beginnen. Gemeinsame Tauri-2-App, WebView2 und nativen Rust-Kern verwenden. Die laufende Vorschau für Web, macOS und Android bleibt unabhängig. Windows Server 2025 x64 · 0.3.7 / 3007 · NSIS installiert, offline neu gestartet, Update und Schlüsselverlust mit identischen Dateihashes geprüft. Prozessabbruch vor und nach Bestätigung bestanden. Praxistest am Windows-PC offen. Siehe referenzen/Windows-Pruefstand.md und CI-Lauf 52938106333.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "24706f3b-c750-4eeb-a088-5a501376fe5e",
+              "title": "Automatischen Windows-Build mit Tests, installierbarem Paket und Prüfsumme einrichten. Windows-Version, Architektur und Signaturstatus dokumentieren.",
+              "checked": true
+            },
+            {
+              "id": "623c74f9-9260-45b7-b1d7-bc5ca6264be6",
+              "title": "In einem isolierten Profil eine Testnotiz schreiben. Ohne Netz neu starten und nach einem Update mit demselben Schlüssel wieder öffnen.",
+              "checked": true
+            },
+            {
+              "id": "2e35292e-be4a-4e1b-803e-b3694d794a60",
+              "title": "Schreibabbruch vor und nach Bestätigung prüfen. Bei fehlendem Schlüssel den vorhandenen Bestand unverändert lassen.",
+              "checked": true
+            },
+            {
+              "id": "2bacb54d-3dbb-4268-a27d-38363a42a0b1",
+              "title": "Installation und Start unter Windows belegen. Offene Geräteprüfungen in referenzen/Windows-Pruefstand.md festhalten.",
+              "checked": true
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "f924e1a3-e899-48d9-9b54-d1f2bdea9745",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-44 · Windows – Editor und Abgleich mit vier Clients prüfen",
+          "description": "Tranche 3.5 nach D-43. Die Abläufe aus Tranche 1, 1.5 und 2 in der installierten App nachholen. Der bestätigte Dreifachabgleich aus D-09 bleibt dokumentiert. Windows Server 2025 x64 · 0.3.7 / 3007 · Einkauf und Projekt in der installierten App geprüft. Vier isolierte Laborprofile mit Oldfire, QR, manuellem Code, Widerruf und Wiederbeitritt. Gerätevergleich und Messung an vier physischen Geräten offen. Siehe referenzen/Windows-Pruefstand.md und CI-Lauf 52938106333.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "953b5b90-b4bf-4296-b201-0caafb0f6d78",
+              "title": "„Einkauf Samstag“ und „Projekt“ mit der Mac-Referenz vergleichen. Strg-Kürzel, Rechtsklick, Auswahl, Fokus, Tabelle, Ordner, Papierkorb und Offline-Suche prüfen.",
+              "checked": false
+            },
+            {
+              "id": "1c4fb1d8-70c5-4c42-9916-605ba739338b",
+              "title": "QR-Code und manuellen Gerätecode testen. Windows im Client und Vergabedienst korrekt anzeigen. Abbruch, Entzug der Gerätefreigabe und Wiederherstellung prüfen.",
+              "checked": true
+            },
+            {
+              "id": "18c50bcc-8f11-4f90-b3b0-187eee54363d",
+              "title": "Mit Web, macOS, Android und Windows Ende-zu-Ende-verschlüsselt abgleichen. Im Test aus dem Implementierungsplan „Äpfel“ und das Häkchen bei „Butter“ nach Offline-Neustart auf allen vier Clients prüfen.",
+              "checked": false
+            },
+            {
+              "id": "890a1805-84f8-44d5-ac95-779104b4a2c0",
+              "title": "Bei guter Verbindung die Übertragungszeit zwischen aktiven Apps messen. Cursor, Auswahl und parallele Eingaben bleiben erhalten.",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "99d1e214-0601-4d57-89ae-329c4a14f2b1",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-45 · Windows – Anhänge, Export, Kamera und Texterkennung abnehmen",
+          "description": "Tranche 3.5 nach D-44. Die Desktop-Funktionen aus Tranche 3 und 3.5 unter Windows nachziehen. Gemeinsame Änderungen aus der laufenden Tranche übernehmen. Ab 3.6 gilt die gemeinsame Abnahme auf vier Plattformen. Windows Server 2025 x64 · 0.3.7 / 3007 · Export und Rücksicherung, Sprachwechsel, simulierte Aufnahmen und Offline-OCR geprüft. Übertragungsabbruch und zweiseitiges PDF im Vierfachlabor. Reale Geräte, Kamera, Ton und Narrator offen. Siehe referenzen/Windows-Pruefstand.md und CI-Lauf 52938106333.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "05b88b08-502a-46da-aacc-7a7655c83909",
+              "title": "D-12 und D-24 · Dateiauswahl, Drag & Drop, Bild und mehrseitiges PDF vom Telefon prüfen. Großen Upload unterbrechen, fortsetzen und Originaldateien vergleichen.",
+              "checked": false
+            },
+            {
+              "id": "31b4ed29-9793-4163-bfbc-aa0d40e391b5",
+              "title": "D-13 · Markdown und PDF offline ausgeben. Sicherung nur bei „Abgeglichen“ erstellen und in ein leeres, unverbundenes Profil einlesen. Papierkorb und Originale vergleichen.",
+              "checked": true
+            },
+            {
+              "id": "1630c720-cd98-474d-9067-e31030e755e6",
+              "title": "D-37 · Systemsprachen, regionale Formate und Beschriftungen für die Sprachausgabe nach einem Offline-Neustart prüfen.",
+              "checked": false
+            },
+            {
+              "id": "053d1655-f7bf-4454-a4e2-1b3a77b82be3",
+              "title": "D-39 · Foto, Video und Ton aufnehmen. Abbruch, verweigerte Berechtigung und Rückkehr in die Tabellenzelle prüfen. Ohne Kamera bleiben Dateiauswahl und Gerätecode verfügbar.",
+              "checked": false
+            },
+            {
+              "id": "c3a5c544-f355-459d-939d-c9f62e053c05",
+              "title": "D-40 · Gemeinsame Texterkennung nach dem ersten Laden offline prüfen. Erkannten Text korrigieren und am Cursor einfügen. Ergebnisse und offene Punkte im Windows-Prüfstand festhalten.",
+              "checked": true
             }
           ],
           "comments": []

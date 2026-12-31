@@ -8,6 +8,8 @@ Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem versc
 
 **Tranche 3.5 · Build 3007 (0.3.7) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
+**Windows x64** wird auf dem separaten [Windows-Zweig](https://github.com/ebeneezer/dementia/tree/ci/windows-tranche-3-5) geprüft. Das unsignierte NSIS-Testpaket, die Prüfsumme und die offenen Geräteprüfungen sind im [Windows-Prüfstand](referenzen/Windows-Pruefstand.md) dokumentiert.
+
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
 Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
@@ -131,6 +133,7 @@ Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F f
 
 Der gemeinsame Tauri-Client liegt in `src-tauri/`. Die vorläufige App-Kennung lautet `io.github.ebeneezer.dementia`. Die Plattformen verwenden dieselbe Oberfläche und den nativen Rust-Kern.
 
+- **Windows x64** mit MSVC, Windows SDK und WebView2. Nach der gemeinsamen Einrichtung erzeugt `npm run tauri -- build --ci --bundles nsis -- --locked` das Setup in `target/release/bundle/nsis/`. Den [Installationstest](scripts/test-windows.ps1) nur im isolierten Profil des [Windows-Workflows](.github/workflows/windows.yml) ausführen. Er entfernt dort gezielt den Testschlüssel.
 - **macOS** mit Xcode und dem Rust-Ziel für den jeweiligen Mac. `npm run tauri -- dev` startet die App, `npm run tauri -- build --bundles app` erstellt das App-Paket.
 - **Android ARM64** mit JDK 21, SDK 36, Build-Tools 36.0.0 und NDK. `JAVA_HOME`, `ANDROID_HOME` und `NDK_HOME` auf die jeweiligen Installationen setzen. Das Gradle-Projekt ist bereits enthalten.
 
