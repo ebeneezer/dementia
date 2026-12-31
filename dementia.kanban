@@ -183,36 +183,6 @@
           "comments": []
         },
         {
-          "id": "9fbf6aec-e544-42e7-a903-bee1da0b747d",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-30 · Notizen und Ordner mit anderen Personen teilen",
-          "description": "Auf Mac, Android und im Web zum Original einladen. Leserecht und Bearbeitungsrecht je Person verwalten. Eine einzelne Notiz zusätzlich als Kopie senden. Siehe BEDIENKONZEPT.md und APPLE-NOTIZEN-VERGLEICH.md.",
-          "labels": [],
-          "checkboxes": [
-            {
-              "id": "a294df72-12a0-4512-aabf-f69622abc82f",
-              "title": "Nur ausgewählte Inhalte und deren Anhänge freigeben. Getrennte Konten oder Bestände für Eigentümer, Leser und Bearbeiter testen.",
-              "checked": false
-            },
-            {
-              "id": "e76d2c54-4112-4c64-98ca-4367b244ca4c",
-              "title": "Parallele Änderungen, später hinzugefügte Notizen, geerbte Rechte, gesperrte Inhalte und Verschieben in beide Richtungen prüfen.",
-              "checked": false
-            },
-            {
-              "id": "10e77adc-4c42-4519-af6b-56eb838989b7",
-              "title": "Einladung widerrufen, einzelne Person entfernen, Rechte ändern, selbst austreten und Freigabe für alle beenden.",
-              "checked": false
-            },
-            {
-              "id": "f39815f1-95a0-437a-bccc-9e0ac745dd34",
-              "title": "Entzug bei Offlinegerät und Neustart prüfen. Original und weitere gültige Freigaben erhalten. Grenzen bei gespeicherten Kopien erklären.",
-              "checked": false
-            }
-          ],
-          "comments": []
-        },
-        {
           "id": "24b9ee83-b38a-4dae-be54-0ac3c5e5fcfb",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-31 · Dokumentierte API für externe Anwendungen",
@@ -342,6 +312,36 @@
             {
               "id": "deacb5d7-7d4e-400f-bbbe-96b2f277e059",
               "title": "D-09 · Einkaufstest einschließlich Offline-Änderung und Apple-Bedienvergleich auf den Zielgeräten protokollieren.",
+              "checked": false
+            }
+          ],
+          "comments": []
+        },
+        {
+          "id": "9fbf6aec-e544-42e7-a903-bee1da0b747d",
+          "listId": "708bf922-0db5-4dc0-8e95-431fb0f06369",
+          "title": "D-30 · Tranche 3.6 – Notizen und Ordner teilen und Zugriff entziehen",
+          "description": "Fest nach Tranche 3.5 und vor Tranche 4 eingeplant. Auf Mac, Android und im Web zum Original einladen. Leserecht und Bearbeitungsrecht je Person verwalten. Eine einzelne Notiz zusätzlich als Kopie senden. Siehe BEDIENKONZEPT.md und APPLE-NOTIZEN-VERGLEICH.md.",
+          "labels": [],
+          "checkboxes": [
+            {
+              "id": "a294df72-12a0-4512-aabf-f69622abc82f",
+              "title": "Nur ausgewählte Inhalte und deren Anhänge freigeben. Getrennte Konten oder Bestände für Eigentümer, Leser und Bearbeiter testen.",
+              "checked": false
+            },
+            {
+              "id": "e76d2c54-4112-4c64-98ca-4367b244ca4c",
+              "title": "Parallele Änderungen, später hinzugefügte Notizen, geerbte Rechte, gesperrte Inhalte und Verschieben in beide Richtungen prüfen.",
+              "checked": false
+            },
+            {
+              "id": "10e77adc-4c42-4519-af6b-56eb838989b7",
+              "title": "Einladung widerrufen, einzelne Person entfernen, Rechte ändern, selbst austreten und Freigabe für alle beenden.",
+              "checked": false
+            },
+            {
+              "id": "f39815f1-95a0-437a-bccc-9e0ac745dd34",
+              "title": "Entzug bei Offlinegerät und Neustart prüfen. Original und weitere gültige Freigaben erhalten. Grenzen bei gespeicherten Kopien erklären.",
               "checked": false
             }
           ],

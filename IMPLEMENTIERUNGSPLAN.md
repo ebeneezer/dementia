@@ -147,6 +147,14 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 - **D-13** · Eine Einzelnotiz als Markdown und PDF ausgeben. Die Sicherung des Bestands ist nur bei **Abgeglichen** aktiv. Auch bei einer Unterbrechung im geöffneten Dialog müssen die Schaltflächen dem Status folgen. Die verschlüsselte Kopie in einem getrennten, leeren Bestand öffnen und Inhalte, Papierkorb und Originaldateien vergleichen.
 - **D-37** · Dieselbe Notiz bei verschiedenen [System- und Browsersprachen](BEDIENKONZEPT.md#sprache-der-oberfläche) öffnen. Nur die Browservorgabe ändern und die Web-App offline neu laden. Sprache und regionale Formate prüfen. Die installierten Apps und der Notizinhalt bleiben unverändert.
 
+## Tranche 3.6 – Notizen und Ordner teilen und Zugriff entziehen
+
+**D-30 ist direkt nach [Tranche 3.5](referenzen/Tranche-3-Pruefstand.md#tranche-35--build-3006) vor Tranche 4 eingeplant.** Die Umsetzung folgt dem [Bedienkonzept](BEDIENKONZEPT.md#notizen-und-ordner-teilen) und dem [Vergleich mit Apple Notizen](APPLE-NOTIZEN-VERGLEICH.md#zusammenarbeit-und-systemfunktionen) auf Mac, Android und im Web. Build 3006 gehört zur Geräteprüfung von 3.5.
+
+- Eine Person zum Lesen oder Bearbeiten des Originals einer Notiz oder eines Ordners einladen. Für einzelne Notizen zusätzlich eine Kopie versenden. Freigaben nur für den gewählten Inhalt einschließlich zugehöriger Anhänge erteilen. Der Gerätecode für den Gesamtbestand bleibt davon getrennt.
+- In der Freigabeverwaltung eine offene Einladung widerrufen, das Recht einer einzelnen Person ändern, **Zugriff entziehen** oder mit **Nicht mehr teilen** die Freigabe für alle beenden. Bei geerbtem Zugriff den zuständigen Ordner anzeigen.
+- Zur Abnahme mit drei getrennten Beständen prüfen, dass nach einem Entzug weder neue Lese- noch Schreibzugriffe über das entzogene Recht möglich sind. Eine Person beim Widerruf offline lassen und später erneut verbinden. Original, parallele Änderungen, verbleibende Freigaben, Unterordner, Vorschauen, Suche und Anhänge auf allen drei Plattformen prüfen.
+
 ## Vorgeschlagene Reihenfolge nach Meilenstein 1
 
 | Tranche | Ziel und Abnahme | Karten |
