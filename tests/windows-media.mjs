@@ -18,7 +18,10 @@ const attach=async(page,name)=>{
 export async function saveDialog(pid,name) {
   const {stdout}=await promisify(execFile)('pwsh',['-NoProfile','-File','scripts/windows-dialog.ps1',String(pid),name],{timeout:25000})
   console.log(stdout.trim())
-  if(name==='cancel') return
+  if(name==='cancel') {
+    assert(stdout.includes('Test_ Reise_.md'),'Windows filename suggestion')
+    return
+  }
   await expect.poll(()=>existsSync(path(name))).toBe(true)
   return readFileSync(path(name))
 }

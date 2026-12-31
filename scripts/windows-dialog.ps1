@@ -50,4 +50,4 @@ if ($items) {
     $controls = $items | ForEach-Object { "$($_.Current.ClassName)/$($_.Current.AutomationId)" }
     throw "File controls unavailable. Found $controls"
 }
-throw 'Save As window unavailable'\n
+throw 'Save As window unavailable'
