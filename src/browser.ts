@@ -74,13 +74,16 @@ export async function openBrowserStore() {
       }).catch(reject)
     })
   }
+  // IndexedDB reads follow previously queued writes, even when their
+  // completion events have not yet updated the in-memory slot map.
+  const expectedSlots = () => new Set(new Map([...slots, ...queued]).values())
   async function alone() {
     if (!navigator.locks) throw new Error('profile-lock')
     const locks = await navigator.locks.query()
     if (locks.held?.filter(l => l.name === 'dementia-profile').length !== 1) throw new Error('profile-in-use')
     // A tab that closed before setup could have committed changes after our
     // snapshot. Never activate or clear the profile from a stale library.
-    const expected = new Set(slots.values())
+    const expected = expectedSlots()
     const keys = await db.getAllKeys('records')
     if (expected.size !== keys.length || keys.some(k => !expected.has(k))) throw new Error('profile-in-use')
   }
@@ -185,7 +188,7 @@ export async function openBrowserStore() {
         }
         try {
           if (structural) {
-            const expected = new Set(new Map([...slots, ...queued]).values())
+            const expected = expectedSlots()
             const keys = records.getAllKeys()
             keys.onsuccess = () => {
               if (keys.result.length !== expected.size || keys.result.some(k => !expected.has(String(k)))) {
