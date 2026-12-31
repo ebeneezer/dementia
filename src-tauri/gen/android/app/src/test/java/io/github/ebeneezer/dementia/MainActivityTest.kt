@@ -25,6 +25,7 @@ class MainActivityTest {
     @Test
     fun lockSecretIsNotAnAutofillOrCredentialTarget() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        activity.setTheme(R.style.Theme_dementia)
         val field = LockField(activity)
         assertEquals(View.AUTOFILL_TYPE_NONE, field.autofillType)
         assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, field.importantForAutofill)

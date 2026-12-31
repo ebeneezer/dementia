@@ -18,6 +18,7 @@ val tauriProperties = Properties().apply {
 
 android {
     compileSdk = 36
+    testOptions.unitTests.isIncludeAndroidResources = true
     namespace = "io.github.ebeneezer.dementia"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"

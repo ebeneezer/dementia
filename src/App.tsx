@@ -3,7 +3,8 @@ import {biometric} from './biometry'
 import {forgetDevice,hasDeviceCode} from './deviceLock'
 import {v4 as uuid} from 'uuid'
 import {Locks,layer,type LockRequest} from './protection'
-import {LockKeyhole,LockKeyholeOpen} from 'lucide-react'
+import {LockKeyhole} from 'lucide-react'
+import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
 import {android,windowsApp} from './platform'
@@ -483,6 +484,24 @@ export default function App({ store }: { store: Store }) {
     setPane(next)
   }
 
+  // A locked mobile detail has no editor. Return to the item that can
+  // request verification, including after automatic or remote locking.
+  useLayoutEffect(()=>{
+    if(!mobile || request) return
+    if(!trash && !query && folder.protection && pane!=='folders') navigate('folders')
+    else if(pane==='editor' && closed) navigate('list')
+  },[mobile,pane,closed,folder.protection,request,trash,query])
+
+  function showItem(context:Context) {
+    if(context.item.protection) run('unlock',context.item)
+    else setContext(context)
+  }
+  function lockSymbol(item:Item) {
+    return item.protection || locks.salt(item.id)
+      ? <LockSymbol open={!item.protection} pending={request?.mode==='open' && request.item.id===item.id}/>
+      : null
+  }
+
   function chooseFolder(next?: Folder, destination: 'folders' | 'list' = 'list', filtered = false) {
     setTrash(!next)
     if (next) setFolderId(next.id)
@@ -789,7 +808,7 @@ export default function App({ store }: { store: Store }) {
           if (folderQuery ? depth || !counts.has(f.id) : [...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
           const creating = inlineParent?.id === f.id
           const parent = !folderQuery && (creating || tree.children.get(f.id)?.some(c => !c.trashed))
-          return <LibraryItem key={f.id} item={f} show={setContext}>
+          return <LibraryItem key={f.id} item={f} show={showItem}>
             {parent && <button className="branch" style={{left:depth*14}} aria-label={collapsed.has(f.id) ? t('Unterordner anzeigen') : t('Unterordner ausblenden')}
               aria-expanded={!collapsed.has(f.id)} onClick={() => {
                 const next = new Set(collapsed)
@@ -816,7 +835,7 @@ export default function App({ store }: { store: Store }) {
                 if (!inTrash(note) && note.folder !== f.id) apply('move',note,f.id)
               }}
               aria-current={!trash && f.id === folder.id && (!term || scoped)} onClick={() => f.protection?run('unlock',f):chooseFolder(f,'list',!!folderQuery)}>
-              {f.protection?<LockKeyhole/>:locks.salt(f.id)?<LockKeyholeOpen/>:<FolderIcon/>}
+              {lockSymbol(f)??<FolderIcon/>}
               <span>{f.name}</span><small>{f.protection?'':counts.get(f.id) ?? 0}</small>
               {mobile && <ChevronRight/>}
             </button>
@@ -859,8 +878,8 @@ export default function App({ store }: { store: Store }) {
           <div className="scrim" onClick={() => setMenu(false)} />
           <div className="menu" role="group" aria-label={t('Listenoptionen')}>
             {locks.active && <button onClick={()=>run('close')}><LockKeyhole/>{t('Jetzt sperren')}</button>}
-            {!trash && !query && <button onClick={()=>run(folder.protection?'unlock':locks.salt(folder.id)?'unprotect':'lock',folder)}>
-              <LockKeyhole/>{folder.protection?t('Entsperren'):locks.salt(folder.id)?t('Sperre entfernen …'):t('Ordner sperren')}</button>}
+            {!trash && !query && !folder.protection && <button onClick={()=>run(locks.salt(folder.id)?'unprotect':'lock',folder)}>
+              <LockKeyhole/>{locks.salt(folder.id)?t('Sperre entfernen …'):t('Ordner sperren')}</button>}
             {sharingEnabled && !trash && !query && !access.blocked.has(folder.id) &&
               <button onClick={()=>run('share',folder)}><Share className="shareIcon"/>{shareLabel(folder,sharing)}</button>}
             <h3>{t('Sortieren nach')}</h3>
@@ -894,18 +913,16 @@ export default function App({ store }: { store: Store }) {
           </div>
         </>}
       </header>
-      {mobile && <><h1>{listTitle}</h1>{searchBox}</>}
+      {mobile && <><h1>{!trash && !query && lockSymbol(folder)}{listTitle}</h1>{searchBox}</>}
       <div className="rows" ref={list}>
         {visibleFolders.length > 0 && <h2>{t('Ordner')}</h2>}
         {visibleFolders.map(f =>
-          <LibraryItem key={f.id} item={f} show={setContext}>
+          <LibraryItem key={f.id} item={f} show={showItem}>
             <button className="folder" onClick={() => run(f.protection?'unlock':'restore',f)} title={t('Ordner wiederherstellen')}>
               <FolderIcon/><span>{f.name}</span><RotateCcw/>
             </button>
           </LibraryItem>)}
-        {folder.protection && !query && !trash ?
-          <div className="empty"><button onClick={()=>run('unlock',folder)}><LockKeyhole/>{t('Entsperren')}</button></div>
-          : !visible.length && !visibleFolders.length &&
+        {(!folder.protection || query || trash) && !visible.length && !visibleFolders.length &&
           <div className="empty">{query ? t('Keine Treffer') : trash ? t('Papierkorb ist leer') : t('Keine Notizen')}
             {!query && !trash && !sync.connection && !store.localOnly && sync.pristine &&
               <button disabled={sync.enrolling} onClick={()=>setShowSync(true)}>{t('Gerät verbinden')}</button>}
@@ -915,7 +932,7 @@ export default function App({ store }: { store: Store }) {
           const firstFile=attachments(note)[0]
           return <div key={note.id}>
             {label && (!i || section(visible[i-1]) !== label) && <h2>{label}</h2>}
-            <LibraryItem item={note} show={setContext}>
+            <LibraryItem item={note} show={showItem}>
               <button className="row" data-item={note.id} aria-current={note.id === selected}
                 draggable={!mobile && !trash && !note.protection} onDragStart={e => {
                   dragging.current = note.id
@@ -926,7 +943,7 @@ export default function App({ store }: { store: Store }) {
                 else {setSelected(note.id); navigate('editor')}
               }}>
                 {firstFile && <Thumbnail key={firstFile.id} file={firstFile} store={store}/>}
-                <strong>{note.protection?<LockKeyhole className="lockIcon"/>:locks.salt(note.id)?<LockKeyholeOpen className="lockIcon"/>:null}
+                <strong>{lockSymbol(note)}
                   {note.pinned && !trash && <Pin/>}{titleOf(note)}</strong>
                 <span><time>{(dateGroup(note.modified) === t('Heute') ? clock : shortDate).format(note.modified)}</time> {note.protection?'':previewOf(note)}</span>
                 {(query || trash) && <small><FolderIcon/>{scoped ? tree.path(note.folder).map(f => f.name).join(' › ') : tree.byId.get(note.folder)?.name}</small>}
@@ -947,7 +964,7 @@ export default function App({ store }: { store: Store }) {
           <button className="back" onClick={() => { editor.current?.commands.blur(); navigate('list') }}>
             <ChevronLeft />{query ? t('Suche') : t('Notizen')}</button>
           <span className="spacer" />
-          {!trash && historyTools}{shareAction}{moreAction}
+          {current && lockSymbol(current)}{!trash && historyTools}{shareAction}{moreAction}
           {!trash && <button className="done" onClick={() => {setFormat(false);editor.current?.commands.blur()}}>{t('Fertig')}</button>}
         </> : <>
           {!trash && <>{newAction}<span className="separator"/>{toolsBar}<span className="separator"/>{historyTools}</>}
@@ -960,8 +977,8 @@ export default function App({ store }: { store: Store }) {
       <div className="page" ref={scroll}>
         {offlineConflict && <div className="lockScreen">
           <button onClick={()=>setShowSync(true)}>{t('Konflikt prüfen')}</button></div>}
-        {closed && <div className="lockScreen"><LockKeyhole/><h2>{closed.kind==='document'?t('Gesperrte Notiz'):t('Gesperrter Ordner')}</h2>
-          <button onClick={()=>run('unlock',closed)}>{t('Entsperren')}</button></div>}
+        {!mobile && closed && <div className="lockScreen">{lockSymbol(closed)}
+          <h2>{closed.kind==='document'?t('Gesperrte Notiz'):t('Gesperrter Ordner')}</h2></div>}
         {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
         <div ref={host} className="paper" inert={trash}/>
       </div>

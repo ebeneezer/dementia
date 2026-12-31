@@ -687,6 +687,26 @@ dialog.macCapture[open]:has(.captureFrame [role=alert]) { height:168px }
 .lockScreen h2 { margin:0; font-size:18px; font-weight:500 }
 .lockScreen button { color:var(--accent); min-height:44px; font-weight:600 }
 .row strong svg.lockIcon { fill:none }
+.lockIcon { overflow:visible }
+.editor header .lockIcon,.notes h1 .lockIcon { color:var(--accent); margin-right:6px; vertical-align:baseline }
+.lockIcon .shackle { transform-origin:7.5px 10px }
+.lockIcon[data-state=open] .shackle { transform:rotate(-30deg) }
+@media (prefers-reduced-motion:no-preference) {
+  .lockIcon[data-state=pending] { animation:lockPulse .8s ease-in-out infinite alternate }
+  .lockIcon[data-state=open] .shackle { animation:unlockShackle .32s ease-out }
+  .lockIcon[data-state=closed] .shackle { animation:lockShackle .22s ease-out }
+  @keyframes lockPulse { to { opacity:.62; transform:scale(.92) } }
+  @keyframes unlockShackle {
+    0% { transform:rotate(0) }
+    65% { transform:rotate(-35deg) }
+    100% { transform:rotate(-30deg) }
+  }
+  @keyframes lockShackle {
+    0% { transform:translateY(-2px) }
+    68% { transform:translateY(.6px) }
+    100% { transform:translateY(0) }
+  }
+}
 /* Keep the OS approval prompt alone on screen. Only the fallback needs a sheet. */
 dialog.lockDialog { width:min(392px,95vw); max-height:94dvh; padding:0 18px 16px; border:0; border-radius:19px;
   box-shadow:0 6px 36px #0002,0 0 0 1px var(--hover); background:var(--canvas); overflow:auto }
@@ -706,7 +726,6 @@ dialog.lockDialog[data-view=system] { width:0; height:0; padding:0; box-shadow:n
 .lockDialog .enroll label { flex:1; gap:10px }
 .lockDialog .retrySystem { min-width:36px }
 .lockDialog .retrySystem svg { width:25px; height:25px }
-.workspace:has(.lockDialog[open]) .lockScreen button { visibility:hidden }
 .lockDialog p { font-size:14px; margin:0 0 12px; line-height:1.4 }
 .lockDialog .lockFields,.lockDialog .lockCode { background:var(--sidebar); padding:0 12px; border-radius:12px; width:100% }
 .lockDialog label { display:flex; align-items:center; justify-content:space-between; min-height:44px }
