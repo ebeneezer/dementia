@@ -37,6 +37,20 @@ try {
       await desktop.nameItem(page,'Dementia UX')
     }
     await desktop[phase](page)
+    if(phase==='findApples'){
+      await expect(desktop.action(page,'Neue Notiz')).toBeVisible()
+      await expect(desktop.note(page)).toBeVisible()
+      const current=page.locator('time[datetime]')
+      const formatted=await current.evaluate(el=>new Intl.DateTimeFormat('de-AT',{dateStyle:'long',timeStyle:'short'}).format(new Date(el.dateTime)))
+      await expect(current).toHaveText(formatted)
+      assert.equal(await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke('regional_locale')),'de-AT')
+      console.log('Offline restart, accessible names and regional date OK',formatted)
+    }
+    await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  } else if(['media','restore','capture','ocr','offlineOCR'].includes(phase)){
+    const features=await import('./windows-media.mjs')
+    if(phase==='offlineOCR' || phase==='ocr') await features.ocr(page,phase==='offlineOCR')
+    else await features[phase](page,name=>features.saveDialog(app.pid,name))
     await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
   } else if(phase==='missing'){
     await expect(page.locator('.startup[role=alert]')).toBeVisible()
@@ -55,6 +69,9 @@ try {
     await expect.poll(()=>page.evaluate(async()=>JSON.stringify(await window.__TAURI_INTERNALS__.invoke('load_records')))).toContain('Kaffee und Milch')
   }
   console.log(phase,'OK')
+} catch(error) {
+  console.error(phase, String(error).slice(0,2000),error.stack?.split('    at ').slice(1,4))
+  process.exitCode=1
 } finally {
   await browser?.close()
   if(app.exitCode===null) app.kill()

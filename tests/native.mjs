@@ -4,7 +4,7 @@ import {once} from 'node:events'
 
 // Bind the same IPC calls as the installed app to a private Rust process.
 // The renderer remains Playwright. No OS keychain or real camera is used.
-export async function native(p,{localOnly=false,save,languages=['de-DE']}={}) {
+export async function native(p,{localOnly=false,save,languages=['de-DE'],region}={}) {
   const child=spawn('target/debug/examples/device',[],{stdio:['pipe','pipe','inherit']})
   const pending=[]
   createInterface({input:child.stdout}).on('line',line=>{
@@ -19,6 +19,7 @@ export async function native(p,{localOnly=false,save,languages=['de-DE']}={}) {
   p.on('close',()=>child.stdin.end())
   await p.exposeFunction('nativeInvoke',async(cmd,args)=>{
     if(cmd==='languages') return languages
+    if(cmd==='regional_locale') return region || languages[0]
     if(cmd==='camera_open') throw Error('camera-missing')
     if(cmd==='local_only' && localOnly) return true
     if(cmd==='save_export' && save) return save(args.name,Buffer.from(args.data,'base64'))

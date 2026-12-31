@@ -51,11 +51,25 @@ try {
     Move-Item $records "$env:RUNNER_TEMP\missing-key-library"
     Set-WinUserLanguageList 'de-DE' -Force
     Set-Culture 'de-AT'
-    node tests/windows.mjs $exe shoppingList
-    node tests/windows.mjs $exe addApples
-    node tests/windows.mjs $exe findApples
-    Move-Item $records "$env:RUNNER_TEMP\shopping-library"
-    node tests/windows.mjs $exe project
+    Get-WinUserLanguageList | Format-List LanguageTag
+    $failed = @()
+    try {
+        node tests/windows.mjs $exe shoppingList
+        node tests/windows.mjs $exe addApples
+        node tests/windows.mjs $exe findApples
+    } catch { $failed += 'shoppingList' }
+    foreach ($phase in 'project','media','capture','ocr') {
+        if (Test-Path $records) { Move-Item $records "$env:RUNNER_TEMP\before-$phase" }
+        try {
+            node tests/windows.mjs $exe $phase
+            if ($phase -eq 'media') {
+                Move-Item $records "$env:RUNNER_TEMP\before-restore"
+                node tests/windows.mjs $exe restore
+            }
+            if ($phase -eq 'ocr') { node tests/windows.mjs $exe offlineOCR }
+        } catch { $failed += $phase }
+    }
+    if ($failed) { throw "Failed suites $failed" }
 } finally {
     Remove-ItemProperty $policy -Name 'dementia.exe'
 }
