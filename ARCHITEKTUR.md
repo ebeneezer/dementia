@@ -11,7 +11,7 @@ Das [Bedienerlebnis von Apple Notizen](BEDIENKONZEPT.md#oberstes-projektziel) ha
 | Rust | Gemeinsames Datenmodell, versioniertes Dokumentformat, Validierung, Verschlüsselung der Datensätze, Zusammenführung und nativer Speicher |
 | TypeScript | Ein gemeinsamer Editor für Texteingabe, Auswahl, Formatierung, Listen, Tabellen und Rückgängig. Abgleich, Medien und Export für alle Clients |
 | React mit TypeScript | Ordner, Notizenliste, Navigation, Werkzeugleisten und kontextabhängige Menüs |
-| Systemintegration | Zugriff auf lokale Dateien, Schlüsselspeicher, Biometrie und Kamera. Swift unter macOS und Kotlin unter Android nur dort, wo die Plattform es erfordert. |
+| Systemintegration | Zugriff auf lokale Dateien, Schlüsselspeicher, Biometrie und Kamera. Objective-C oder Swift unter macOS und Kotlin unter Android nur dort, wo die Plattform es erfordert. |
 
 Der Editor verarbeitet Tastatureingaben, Cursor und Auswahl direkt. Er übergibt inhaltliche Änderungen an den Rust-Kern. Alle Clients speichern und synchronisieren dieselbe Dokumentstruktur. Die Plattformanbindung enthält keine eigenen Regeln für das Notizformat oder den Abgleich.
 
@@ -53,6 +53,10 @@ Ab Build 2001 bindet die [Speichervergabe](server/README.md) neue Profile automa
 [Dokumentversion 3](crates/core/src/document.rs) ergänzt den Absatz um eine atomare Dateireferenz. Sie enthält eine zufällige UUID, den Dateischlüssel, Dateiname, MIME-Typ, Größe und Anzeigeoption. Die Versionen 1 und 2 bleiben lesbar. Ein neuer Anhang wird erst nach dem lokalen Speichern aller Teile eingefügt. Miniaturen entstehen auf dem Gerät.
 
 Ab Build 3003 gilt die lokale Einstellung `attachmentSize` für alle Bild- und PDF-Vorschauen. Ohne explizite Wahl gilt weiter das vorhandene Feld `small`. Eine Änderung der Anzeige erzeugt keine neue Dokumentrevision. Die [Vorschau](src/previewZoom.ts) berechnet die Einpassung anhand der verfügbaren Fläche neu, wenn das Fenster seine Größe ändert.
+
+Die [Mac-App](src/macCamera.ts) bezieht das Bild über [AVFoundation](src-tauri/src/camera.m). Bei einer Aufnahme öffnet sie ausschließlich eine verbundene, verfügbare eingebaute Weitwinkelkamera. Die Sitzung bleibt an dieses Gerät gebunden. Die WebView fordert bei Video nur das Mikrofon an. Die Vorschau holt jeweils ein Bild ab, ein Foto übernimmt die volle Auflösung der laufenden Sitzung. Ein Sitzungskennzeichen trennt einen erneuten Versuch von verspäteten Antworten. Die App schließt die Kamera beim Verlassen der Vorschau oder nach ausbleibenden Bildabrufen.
+
+Bei **Foto oder Video auswählen** liest Android die ausgewählten Inhalts-URIs mit dem `ContentResolver` im bestehenden Dateikanal. Die WebView fordert jeweils den nächsten Teil an. Ein Abbruch der Auswahl lässt die Notiz unverändert. Browser und Mac verwenden weiterhin die normale Dateiauswahl.
 
 Android überträgt das entschlüsselte Original erst nach Auswahl des Ziels über den bestehenden lokalen Dateikanal. **Auf Gerät sichern** schreibt über `ACTION_CREATE_DOCUMENT` direkt zum gewählten Ziel. **Mit anderer App teilen** erzeugt im privaten Cache unter `outgoing/` eine lesbare Kopie mit zufälligem Namen. Der [Android-Dateikanal](src-tauri/gen/android/app/src/main/java/io/github/ebeneezer/dementia/SharedFiles.kt) prüft die Länge und übergibt eine schreibgeschützte Inhalts-URI über `ACTION_SEND` an die Systemauswahl. Er plant die Löschung der Kopie nach 15 Minuten ein. Endet der Prozess vorher, setzt der nächste Start die Bereinigung fort. Bereits weitergegebene Kopien in anderen Apps bleiben davon unberührt.
 

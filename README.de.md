@@ -6,7 +6,7 @@ Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem versc
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3.5 · Build 3006 (0.3.6) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 3.5 · Build 3007 (0.3.7) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
@@ -14,7 +14,9 @@ Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das Web-ZIP ist für d
 
 ## Kamera und Scanner
 
-Öffnen Sie auf dem Telefon dieselbe Notiz wie am Rechner. Tippen Sie an die gewünschte Stelle und dann auf die **Büroklammer**. Die verbundenen Geräte übernehmen die Änderung beim Abgleich. Große Videos können länger brauchen. Der Fernauslöser vom Rechner aus bleibt für D-26 vorgesehen.
+Öffnen Sie auf dem Telefon dieselbe Notiz wie am Rechner. Tippen Sie an die gewünschte Stelle und dann auf die **Büroklammer**. Die verbundenen Geräte übernehmen die Änderung beim Abgleich. Große Videos können länger brauchen. Sie können auch direkt in einer Tabellenzelle aufnehmen.
+
+**In der Mac-App** öffnet sich die Vorschau an der Büroklammer. Die gelbe Marke zeigt die Einfügestelle. Mit dem Kamerasymbol können Sie die Aufnahme wiederholen. Escape oder ein Klick außerhalb der Vorschau bricht ab. Die App verwendet ausschließlich die eingebaute Kamera, auch bei angeschlossenen USB-Kameras. Ohne eingebaute Kamera können Sie vorhandene Bilder und Videos auswählen, zum Scannen ein Bild öffnen und beim Verbinden einen Gerätecode eingeben. Im Browser gilt die Kameraauswahl des Browsers.
 
 - **Foto aufnehmen** oder **Video aufnehmen** öffnet die Kamera des aktuellen Geräts. Für Video ist auch der Mikrofonzugriff nötig. Prüfen Sie die Vorschau und tippen Sie auf **Einfügen**. Ein Video endet in der Vorschau bei etwa 100 MB automatisch. Über **Foto oder Video auswählen** lassen sich vorhandene Dateien anhängen.
 - **Dokument scannen** öffnet die Kamera. Über das Bildsymbol können Sie auch eine Bilddatei auswählen. Prüfen Sie die vier gelben Eckpunkte und verschieben Sie sie bei Bedarf. Das Seitensymbol mit Plus übernimmt die Seite und öffnet die nächste Aufnahme. **Sichern** fügt alle Seiten als ein PDF ein.
@@ -160,13 +162,13 @@ Nach dem erfolgreichen Lauf `gh run download <Laufnummer> -n android-start -D ar
 
 ### Aufnahmerechte auf dem Mac
 
-Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerechte](src-tauri/Entitlements.plist) in die Signatur ein. Die [Info.plist](src-tauri/Info.plist) enthält die Texte der Systemabfragen. Der [Mac-Test](scripts/test-macos.sh) prüft beide Texte und liest mit `codesign` die Kamera- und Audioeingangsrechte direkt aus der signierten App. Die Kameravorschau und die Tonaufnahme an einem echten Mac bleiben Teil der Geräteprüfung.
+Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerechte](src-tauri/Entitlements.plist) in die Signatur ein. Die [Info.plist](src-tauri/Info.plist) enthält die Texte der Systemabfragen. Der [Mac-Test](scripts/test-macos.sh) prüft beide Texte und liest mit `codesign` die Kamera- und Audioeingangsrechte direkt aus der signierten App. Der [native Auswahltest](tests/mac-camera.m) prüft sechs Reihenfolgen mit einer internen und zwei simulierten USB-Kameras. Die [Oberflächentests](tests/mac-camera.spec.ts) prüfen Einfügen, Wiederholen, Abbrechen und den Fehlerfall ohne eingebaute Kamera. Die endgültige Prüfung der installierten App mit Bild und Ton bleibt Teil der Geräteprüfung.
 
 ### Gemeinsame Veröffentlichung auf Dev
 
 Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
 
-Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3006` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3007` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
 
 [Die GitHub-Veröffentlichung](scripts/github_preview.py) lädt die drei Pakete unter gleichbleibenden Namen mit SHA-256-Prüfsummen in einen Entwurf für `build-<Nummer>`. Die Commit-ID stammt aus dem Mac-Protokoll. Erst nach der Prüfung aller Dateien und der Dev-Vorschau wird der Release als „Latest“ veröffentlicht. Der Titel kennzeichnet die Vorschau. Die [festen GitHub-Links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) folgen diesem Release. Der nächste Build benötigt eine höhere Nummer.
 

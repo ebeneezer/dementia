@@ -85,11 +85,17 @@ Eine einzelne geöffnete Notiz lässt sich über **Notizoptionen** auch offline 
 
 Jede Datei lässt sich in eine Notiz einfügen. Für unterstützte Formate erscheinen Vorschauen direkt im Text. Alle weiteren Formate erhalten eine Dateikarte mit Name, Größe und einer Möglichkeit zum Öffnen oder Speichern. Das Original bleibt erhalten.
 
-Auf dem Telefon öffnet **Anhängen → Dokumente scannen** die Kamera. Dementia erkennt die Seitenränder und korrigiert die Perspektive. Nach weiteren Aufnahmen fügt **Sichern** alle Seiten als ein Dokument an der Cursorposition ein.
+**Mac-App.** Nach der Wahl einer Aufnahmefunktion öffnet sich die Vorschau an der Büroklammer. Die Notiz bleibt ohne Abdunklung sichtbar. Der gelbe Strich markiert die Einfügestelle. Nur die eingebaute Kamera liefert das Bild, auch bei angeschlossenen USB-Kameras. **Einfügen** übernimmt die geprüfte Aufnahme. Escape oder ein Klick außerhalb der Vorschau bricht ab und bringt den Fokus zurück in die Notiz. Vorhandene Bilder und Dateien können Sie auch ohne eingebaute Kamera anhängen.
+
+Auf dem Telefon öffnet **Anhängen → Dokument scannen** die Kamera. Dementia erkennt die Seitenränder und korrigiert die Perspektive. Nach weiteren Aufnahmen fügt **Sichern** alle Seiten als ein Dokument an der Cursorposition ein.
 
 Die Texterkennung für Druck- und Handschrift läuft lokal im Hintergrund. Sie soll auch gemischte Sprachen ohne manuelle Auswahl erkennen. Erkannter Text lässt sich im Scan markieren, kopieren und über die Notizsuche finden. Die Erkennungsqualität ist je Schrift und Sprache an echten Aufnahmen zu prüfen.
 
 ### Vom Smartphone einfügen
+
+Öffnen Sie auf dem verbundenen Telefon dieselbe Notiz, tippen Sie an die gewünschte Stelle und fügen Sie die Aufnahme dort ein. Die anderen Geräte erhalten die Änderung beim Abgleich.
+
+**Option D-26 im Backlog.** Der folgende Entwurf würde die Einfügestelle bereits am Rechner festlegen. Die Mac-App in Build 3007 steuert keine Kamera eines anderen Geräts.
 
 1. In der Desktop- oder Web-App öffnet **Vom Smartphone einfügen** im Kontextmenü oder unter **Anhängen** die Auswahl. Zur Wahl stehen **Dokument scannen**, **Foto aufnehmen**, **Video aufnehmen**, **Sprache aufnehmen** und **Unterschreiben**.
 2. Dementia merkt sich die Notiz und die Einfügestelle. Nur wenn mehrere autorisierte Smartphones verfügbar sind, erscheint eine Geräteauswahl.

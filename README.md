@@ -22,6 +22,7 @@ Dementia is a free, offline-first notes app for **macOS, Android and the web**. 
 
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
 - **Add a photo from your phone.** Open the same note on a linked phone, place the cursor and tap the paperclip. Choose **Take Photo** or **Choose Photo or Video**. The attachment appears on your other devices after sync. You can also insert a photo into a table cell.
+- **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
 - **Keep the originals.** Open an attachment to view, rename or save it. On Android, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
 
