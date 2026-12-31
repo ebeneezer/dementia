@@ -5,7 +5,7 @@ import {scan} from './android-scan.mjs'
 import { _android, expect } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
@@ -42,6 +42,12 @@ const info = execFileSync(join(tools,'aapt'),['dump','badging',apk],{encoding:'u
 assert(info.startsWith("package: name='"+pkg+"' "))
 const build = Number(info.match(/versionCode='(\d+)'/)[1])
 const sha256 = createHash('sha256').update(readFileSync(apk)).digest('hex')
+if(process.env.CI && ['previous.apk','candidate.apk'].includes(basename(apk))) {
+  const versions=JSON.parse(readFileSync(new URL('../.github/android-test.json',import.meta.url)))
+  const expected=versions[basename(apk,'.apk')]
+  assert.equal(sha256,expected.sha256)
+  if(expected.build!==undefined) assert.equal(build,expected.build)
+}
 const installed = () => shell('dumpsys','package',pkg).match(/versionCode=(\d+)/)?.[1]
 const previous = Number(installed() ?? 0)
 assert(seed ? previous === 0 : previous > 0 && previous < build, 'Falsche Ausgangsversion '+previous)
@@ -59,6 +65,24 @@ const checkScan=!seed && build>=3005
 const checkMedia=!seed && build>=3006
 if(checkScan) shell('pm','grant',pkg,'android.permission.CAMERA')
 
+// The debugging socket can appear before Android creates its page. Playwright
+// attaches just once without a timeout, so wait for the app document first.
+async function waitForDocument(pid) {
+  assert(Number.isInteger(pid) && pid>0)
+  const port=adb('forward','tcp:0','localabstract:webview_devtools_remote_'+pid)
+  assert(/^\d+$/.test(port))
+  try {
+    await expect.poll(async()=>{
+      try {
+        const res=await fetch('http://127.0.0.1:'+port+'/json/list',{
+          redirect:'error',signal:AbortSignal.timeout(1500),
+        })
+        return (await res.json()).some(p=>p.type==='page' && /^https?:\/\/tauri\.localhost(?:[/:]|$)/.test(p.url))
+      } catch { return false }
+    },{timeout:25000,message:'Waiting for the local Dementia WebView document'}).toBe(true)
+  } finally {adb('forward','--remove','tcp:'+port)}
+}
+
 async function start(create,offline=false) {
   shell('am','force-stop',pkg)
   console.log(shell('am','start','-W','-n',pkg+'/.MainActivity'))
@@ -68,6 +92,7 @@ async function start(create,offline=false) {
     device.setDefaultTimeout(timeout)
     const view = await device.webView({pkg},{timeout})
     console.log('WebView',view.pid())
+    await waitForDocument(view.pid())
     const page = await view.page()
     page.setDefaultTimeout(timeout)
     await expect(page.locator('.workspace[data-pane=folders] .folder').first()).toBeVisible({timeout})
