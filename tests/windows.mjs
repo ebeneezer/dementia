@@ -56,8 +56,9 @@ try {
     await expect(page.locator('.startup[role=alert]')).toBeVisible()
     await expect(edit).toHaveCount(0)
   } else {
+    await expect(page.getByRole('button',{name:phase==='language'?'Neue Notiz':'New Note',exact:true})).toBeVisible()
     if(phase==='write'){
-      await page.getByRole('button',{name:/^(New Note|Neue Notiz)$/}).click()
+      await page.getByRole('button',{name:'New Note',exact:true}).click()
       await expect(edit).toBeFocused()
       await page.keyboard.insertText(title)
       await page.keyboard.press('Enter')

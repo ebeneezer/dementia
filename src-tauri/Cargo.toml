@@ -31,3 +31,4 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["NSA
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Globalization"] }
+windows = { version = "0.62", features = ["System_UserProfile"] }

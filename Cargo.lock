@@ -606,6 +606,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-secure-storage",
  "tempfile",
+ "windows",
  "windows-sys 0.61.2",
  "zeroize",
 ]

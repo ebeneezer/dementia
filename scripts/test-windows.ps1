@@ -14,10 +14,12 @@ function Test-DementiaKey {
 }
 if ((Test-Path $records) -or (Test-Path $dir) -or (Test-DementiaKey)) { throw 'Profile in use' }
 
-function Install-Dementia($installer) {
+function Install-Dementia($installer,$version) {
     $proc = Start-Process $installer.FullName -ArgumentList "/S /D=$dir" -PassThru -Wait
     if ($proc.ExitCode -ne 0 -or !(Test-Path $exe)) { throw "Setup failed $($proc.ExitCode)" }
     Get-Item $exe | Format-List Name,Length,VersionInfo
+    if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'Installed version mismatch' }
+    Get-AuthenticodeSignature $exe | Format-List Status
 }
 function Get-DementiaManifest {
     return (Get-ChildItem $records -File | Sort-Object Name | ForEach-Object {
@@ -31,16 +33,27 @@ $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArgu
 if (!(Test-Path $policy)) { New-Item $policy -Force | Out-Null }
 New-ItemProperty $policy -Name 'dementia.exe' -PropertyType String -Value '--remote-debugging-port=9222 --host-resolver-rules="MAP * ~NOTFOUND, EXCLUDE *.localhost" --disable-background-networking' | Out-Null
 try {
-    Install-Dementia (Get-Item baseline/*_0.0.1_*-setup.exe)
+    Install-Dementia (Get-Item baseline/*_0.0.1_*-setup.exe) '0.0.1'
     node tests/windows.mjs $exe write
     if (!(Test-DementiaKey) -or @(Get-ChildItem "$records\*.note").Count -lt 2) { throw 'Key or note missing' }
+    if (Get-ChildItem "$records\*.note" | Select-String -SimpleMatch 'Kaffee','Einkauf Samstag') { throw 'Plaintext note' }
     $before = Get-DementiaManifest
     node tests/windows.mjs $exe read
     if ((Get-DementiaManifest) -ne $before) { throw 'Restart changed records' }
 
-    Install-Dementia (Get-Item artifacts/*-setup.exe)
+    Install-Dementia (Get-Item artifacts/*-setup.exe) (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
     node tests/windows.mjs $exe update
     if ((Get-DementiaManifest) -ne $before) { throw 'Update changed records' }
+
+    $languages = New-WinUserLanguageList 'fr-FR'
+    $languages.Add('de-DE')
+    Set-WinUserLanguageList $languages -Force
+    Set-Culture 'de-AT'
+    Get-WinUserLanguageList | Format-List LanguageTag
+
+    $failed = @()
+    try { node tests/windows.mjs $exe language } catch { $failed += 'language' }
+    if ((Get-DementiaManifest) -ne $before) { throw 'Language switch changed records' }
 
     cmdkey.exe "/delete:$key"
     if (Test-DementiaKey) { throw 'Test credential still present' }
@@ -49,10 +62,6 @@ try {
     Write-Host 'Offline restart, NSIS upgrade, missing key and record hashes OK'
 
     Move-Item $records "$env:RUNNER_TEMP\missing-key-library"
-    Set-WinUserLanguageList 'de-DE' -Force
-    Set-Culture 'de-AT'
-    Get-WinUserLanguageList | Format-List LanguageTag
-    $failed = @()
     try {
         node tests/windows.mjs $exe shoppingList
         node tests/windows.mjs $exe addApples

@@ -65,37 +65,22 @@ fn read(target: &[u16]) -> Result<Option<Vault>> {
 
 #[tauri::command]
 pub fn languages() -> Result<Vec<String>> {
-    use windows_sys::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
-    let (mut count, mut length) = (0, 0);
-    // SAFETY: query the required UTF-16 capacity first. The second call
-    // receives that capacity and fails if preferences grew in between.
-    unsafe {
-        if GetUserPreferredUILanguages(
-            MUI_LANGUAGE_NAME,
-            &mut count,
-            std::ptr::null_mut(),
-            &mut length,
-        ) == 0
-            || length == 0
-        {
-            return Err("locale");
-        }
-        let mut buffer = vec![0u16; length as usize];
-        if GetUserPreferredUILanguages(
-            MUI_LANGUAGE_NAME,
-            &mut count,
-            buffer.as_mut_ptr(),
-            &mut length,
-        ) == 0
-        {
-            return Err("locale");
-        }
-        Ok(buffer
-            .split(|unit| *unit == 0)
-            .take_while(|tag| !tag.is_empty())
-            .map(String::from_utf16_lossy)
-            .collect())
+    // MUI returns only installed display languages. App languages have their
+    // own preference order and do not require a Windows display language pack.
+    use ::windows::System::UserProfile::GlobalizationPreferences;
+    let preferred = GlobalizationPreferences::Languages().map_err(|_| "locale")?;
+    let count = preferred.Size().map_err(|_| "locale")?;
+    if count == 0 {
+        return Err("locale");
     }
+    (0..count)
+        .map(|index| {
+            preferred
+                .GetAt(index)
+                .map(|tag| tag.to_string())
+                .map_err(|_| "locale")
+        })
+        .collect()
 }
 
 #[tauri::command]
