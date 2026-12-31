@@ -28,8 +28,13 @@ plist="$app/Contents/Info.plist"
 [[ "$(plutil -extract CFBundleIdentifier raw "$plist")" == io.github.ebeneezer.dementia ]]
 [[ "$(plutil -extract CFBundleExecutable raw "$plist")" == dementia ]]
 codesign --verify --deep --strict "$app"
-codesign --force --options runtime --timestamp --sign "$identity" "$app"
+# Keep the tested capture permissions when replacing the ad hoc signature.
+codesign --force --preserve-metadata=entitlements --options runtime --timestamp --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
+codesign --display --entitlements - "$app" > "$work/entitlements.plist"
+for device in camera audio-input; do
+  [[ "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.device.$device" "$work/entitlements.plist")" == true ]]
+done
 details=$(codesign --display --verbose=4 "$app" 2>&1)
 grep -q '^Authority=Developer ID Application: ' <<< "$details"
 grep -Fxq "TeamIdentifier=$APPLE_TEAM_ID" <<< "$details"

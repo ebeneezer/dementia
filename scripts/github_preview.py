@@ -46,9 +46,10 @@ def prepare(directory, build, version, log, mac, apk, web):
     release = next((r for r in api('/releases?per_page=100') if r['tag_name'] == tag), None)
     if release is None:
         release = api('/releases', '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + commit,
-                      '-F', 'draft=true', '-f', f'name=Dementia {version} · Vorschau Build {build}',
-                      '-f', 'body=Vorschau für Mac (Apple Silicon), Android (ARM64) und Web. '
-                      'Bitte alle Clients gemeinsam aktualisieren und die lokalen Daten behalten.')
+                      '-F', 'draft=true', '-f', f'name=Dementia {version} · Preview build {build}',
+                      '-f', 'body=Preview for macOS (Apple Silicon), Android (ARM64) and the web. '
+                      'Update all your devices and keep your local data and keys. '
+                      'Please use test data during the preview.')
     if release['target_commitish'] != commit or release['prerelease']:
         raise RuntimeError('GitHub-Release gehört nicht zu diesem Programmstand')
     if release['draft']:
