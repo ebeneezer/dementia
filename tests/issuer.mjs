@@ -239,14 +239,20 @@ test('a displayed offer requires one scanner and explicit delivery by the origin
 })
 test('a reserved owner can show a QR without claiming storage or delivering grants',async t=>{
   const {execute,files}=await fixture(t)
-  const proof=random(),qr=random(),recipient=random()
+  const proof=random()
   await execute({op:'reserve',proof})
-  const offer={op:'qr',action:'offer',ticket:verifier(qr),proof}
-  await execute(offer)
-  await execute({...offer,action:'scan',proof:qr,recipient,device:'Mac'})
-  assert.deepEqual(await execute({...offer,action:'pending'}),{pending:true,scanned:true,device:'Mac'})
-  await assert.rejects(execute({...offer,action:'deliver',box:'abcdefghijklmnop.'+random()}),{status:403})
-  await execute({...offer,action:'cancel'})
+  for(const name of ['Mac','Windows','Browser','Android','Windows 11']) {
+    const qr=random(),recipient=random()
+    const offer={op:'qr',action:'offer',ticket:verifier(qr),proof}
+    await execute(offer)
+    const scan={...offer,action:'scan',proof:qr,recipient}
+    await execute({...scan,device:name})
+    await execute({...scan,device:'iPhone'}) // A retry cannot rename the first scanner.
+    assert.deepEqual(await execute({...offer,action:'pending'}),
+      {pending:true,scanned:true,device:name==='Windows 11'?undefined:name})
+    await assert.rejects(execute({...offer,action:'deliver',box:'abcdefghijklmnop.'+random()}),{status:403})
+    await execute({...offer,action:'cancel'})
+  }
   assert.equal(files.size,0)
 })
 test('media paths are scoped and immutable',async t=>{
