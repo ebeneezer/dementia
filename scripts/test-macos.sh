@@ -10,6 +10,17 @@ binary=$(plutil -extract CFBundleExecutable raw "$plist")
 exe="$app/Contents/MacOS/$binary"
 lipo "$exe" -verify_arch arm64
 codesign --verify --deep --strict --verbose=2 "$app"
+# Usage descriptions alone still leave capture disabled under Hardened Runtime.
+# Read the effective signature of the executable that will go into the ZIP.
+entitlements="$RUNNER_TEMP/Dementia-entitlements.plist"
+codesign --display --entitlements - "$exe" > "$entitlements"
+for device in camera audio-input; do
+  [[ "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.device.$device" "$entitlements")" == true ]]
+done
+for usage in NSCameraUsageDescription NSMicrophoneUsageDescription; do
+  test -n "$(plutil -extract "$usage" raw "$plist")"
+done
+echo 'Mac-Signatur für Kamera und Audioeingang geprüft.'
 
 icon=src-tauri/icons/Dementia.icon
 cmp assets/Dementia-App-Icon-Transparent-1024.png "$icon/Assets/Note.png"
@@ -67,8 +78,6 @@ shasum -a 256 artifacts/Dementia-Mac.zip
 
 # Use the same production frontend on Apple Silicon. Keep simulated permissions
 # and printed samples separate from the two launches of the actual app above.
-plutil -extract NSCameraUsageDescription raw "$plist" >/dev/null
-plutil -extract NSMicrophoneUsageDescription raw "$plist" >/dev/null
 export OCR_TEST_DIR="$RUNNER_TEMP/ocr-models"
 mkdir -p "$OCR_TEST_DIR"
 for lang in deu eng fra spa; do

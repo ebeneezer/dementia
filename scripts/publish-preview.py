@@ -61,8 +61,8 @@ check(android.get('sha256') == sha(apk.read_bytes()) and android.get('build') ==
       android.get('starts') == 2 and 0 < android.get('previous', 0) < build,
       'Kein passender Android-Starttest für dieses APK')
 if build >= 3006:
-    check(android.get('gallery') is True and android.get('ocr') is True,
-          'Android-Galerie und Texterkennung vor der Freigabe prüfen')
+    check(all(android.get(k) is True for k in ('gallery', 'ocr', 'cameraRetry')),
+          'Android-Galerie, Kameraneustart und Texterkennung vor der Freigabe prüfen')
 with zipfile.ZipFile(apk) as z:
     binary = z.read('lib/arm64-v8a/libdementia_app.so')
     check(all(f.name.encode() in binary for f in (web/'assets').iterdir()), 'APK-Webdateien')
@@ -71,6 +71,8 @@ with zipfile.ZipFile(mac) as z:
     check(p['CFBundleIdentifier'] == app_id and p['CFBundleShortVersionString'] == version, 'Mac-Version')
     binary = z.read('Dementia.app/Contents/MacOS/' + p['CFBundleExecutable'])
     log = (release/'mac-build.log').read_text()
+    if build >= 3006:
+        check('Mac-Signatur für Kamera und Audioeingang geprüft.' in log, 'Mac-Aufnahmerechte fehlen')
     check(sha(mac.read_bytes())+'  artifacts/Dementia-Mac.zip' in log, 'Mac-Prüfsumme')
     check(any(name.encode() in binary for name in re.findall(r'dist/assets/(index-[\w-]+\.js)', log)), 'Mac-Webdateien')
 html = (web/'index.html').read_text()
