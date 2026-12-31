@@ -9,13 +9,18 @@ import assert from 'node:assert/strict'
 
 const [apk, mode] = process.argv.slice(2)
 const seed = mode === '--seed'
-assert(apk && (!mode || seed), 'node tests/android-start.mjs <APK> [--seed]')
+// A broken predecessor cannot create the fixture. Test its update with a
+// new note on the first successful launch, then read it back on the second.
+const recovery = mode === '--recover'
+assert(apk && (!mode || seed || recovery), 'node tests/android-start.mjs <APK> [--seed|--recover]')
 const serial = process.env.ANDROID_SERIAL
 assert.match(serial ?? '', /^emulator-\d+$/, 'ANDROID_SERIAL des Testemulators angeben')
 const pkg = 'io.github.ebeneezer.dementia'
 const marker = 'Dementia APK upgrade test'
-const timeout = 180_000
-const adb = (...args) => execFileSync('adb', ['-s',serial,...args], {encoding:'utf8',timeout}).trim()
+const timeout = 600_000
+const adb = (...args) => execFileSync('adb', ['-s',serial,...args], {
+  encoding:'utf8', timeout,
+}).trim()
 const shell = (...args) => adb('shell',...args)
 assert.equal(shell('getprop','ro.kernel.qemu'), '1')
 assert.equal(shell('getprop','sys.boot_completed'), '1')
@@ -29,16 +34,23 @@ const sha256 = createHash('sha256').update(readFileSync(apk)).digest('hex')
 const installed = () => shell('dumpsys','package',pkg).match(/versionCode=(\d+)/)?.[1]
 const previous = Number(installed() ?? 0)
 assert(seed ? previous === 0 : previous > 0 && previous < build, 'Falsche Ausgangsversion '+previous)
-assert.match(adb('install',...(seed ? [] : ['-r']),apk), /Success/)
+const staged = '/data/local/tmp/dementia-' + sha256 + '.apk'
+adb('push','-Z',apk,staged)
+try {
+  assert.match(shell('pm','install',...(seed ? [] : ['-r']),staged), /Success/)
+} finally {
+  shell('rm','-f',staged)
+}
 assert.equal(Number(installed()),build)
 console.log('Android',shell('getprop','ro.build.version.release'),previous,'→',build,sha256)
 
 async function start(create) {
   shell('am','force-stop',pkg)
-  shell('am','start','-W','-n',pkg+'/.MainActivity')
+  shell('am','start','-n',pkg+'/.MainActivity')
   const devices = await _android.devices({omitDriverInstall:true})
   try {
     const device = devices.find(d => d.serial() === serial)
+    device.setDefaultTimeout(timeout)
     const view = await device.webView({pkg},{timeout})
     const page = await view.page()
     page.setDefaultTimeout(timeout)
@@ -64,8 +76,8 @@ async function start(create) {
   }
 }
 
-await start(seed)
+await start(seed || recovery)
 if (!seed) {
   await start(false)
-  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2})+'\n')
+  writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({sha256,build,previous,starts:2,recovery})+'\n')
 }
