@@ -110,14 +110,19 @@ export async function restore(page,save) {
   await page.locator('.folders .folder').first().click()
   await write(page,'Anlage')
   assert(image.equals(readFileSync(path('original.png'))))
-  const target=await note(page).locator('p').last().boundingBox()
+  await page.keyboard.insertText('LinksRechts')
+  for(let i=0;i<6;i++) await page.keyboard.press('ArrowLeft')
+  const target=await page.locator('.page time').boundingBox()
   const cdp=await page.context().newCDPSession(page)
   const data={items:[],files:[path('original.png')],dragOperationsMask:1}
   for(const type of ['dragEnter','dragOver','drop'])
     await cdp.send('Input.dispatchDragEvent',{type,data,x:target.x+2,y:target.y+2})
   await cdp.detach()
   await expect(page.locator('.attachment canvas')).toBeVisible()
-  console.log('Datei per Drag & Drop eingefügt')
+  const inserted=note(page).locator('.attachment')
+  await expect(inserted).toHaveCount(1)
+  assert.deepEqual(await inserted.evaluate(el=>[el.previousSibling?.textContent,el.nextSibling?.textContent]),['Links','Rechts'])
+  console.log('Datei am Datum abgelegt und am Textcursor eingefügt')
   console.log('Leeres Profil, Original bytegleich und Papierkorb wiederhergestellt')
 }
 

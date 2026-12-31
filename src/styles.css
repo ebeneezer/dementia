@@ -126,6 +126,7 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
 .groupOptions { margin-block:3px; padding:4px; background:var(--sidebar); border-radius:8px }
 .groupOptions h3 { margin-top:5px }
 .page { flex: 1; display: flex; flex-direction: column; overflow: auto; scroll-padding-block: 12px 72px }
+.page.fileDrop { outline: 2px solid var(--gold); outline-offset: -3px }
 .page time { font-size: 12px; text-align: center; color: var(--muted); padding: 4px 0 15px }
 .paper { flex: 1; display: flex; flex-direction: column }
 .tiptap {

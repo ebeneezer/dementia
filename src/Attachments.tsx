@@ -63,6 +63,39 @@ export async function insertFiles(editor:Editor,actions:FileActions,files:File[]
   } finally {actions.busy(-1)}
 }
 
+// Capture file drags before ProseMirror paints a drop cursor or moves the
+// selection. Text and internal drags still belong to the editor.
+export function watchFileDrops(page:HTMLElement,editor:Editor|null,actions:FileActions) {
+  const clear=()=>page.classList.remove('fileDrop')
+  const handle=(event:DragEvent)=>{
+    const data=event.dataTransfer
+    if(!data || !(data.types.includes('Files') || data.files.length)) return
+    event.preventDefault()
+    event.stopPropagation()
+    const allowed=editor?.isEditable && !editor.isDestroyed && !page.closest('[inert]') &&
+      (matchMedia('(any-pointer: fine)').matches || !navigator.maxTouchPoints)
+    if(event.type==='drop') {
+      clear()
+      if(allowed) void insertFiles(editor,actions,Array.from(data.files))
+    } else {
+      data.dropEffect=allowed?'copy':'none'
+      page.classList.toggle('fileDrop',!!allowed)
+    }
+  }
+  const leave=(event:DragEvent)=>{
+    if(!(event.relatedTarget instanceof Element && page.contains(event.relatedTarget))) clear()
+  }
+  const listeners=new AbortController()
+  const options={capture:true,signal:listeners.signal}
+  page.addEventListener('dragenter',handle,options)
+  page.addEventListener('dragover',handle,options)
+  page.addEventListener('drop',handle,options)
+  page.addEventListener('dragleave',leave,options)
+  window.addEventListener('dragend',clear,options)
+  window.addEventListener('blur',clear,{signal:listeners.signal})
+  return ()=>{listeners.abort();clear()}
+}
+
 export function fileNode(actions:FileActions) {
   return Node.create({
     name:'attachment',inline:true,group:'inline',atom:true,selectable:true,
@@ -161,14 +194,6 @@ export function fileNode(actions:FileActions) {
               native.addRange(range)
             })
             return false
-          },
-          handleDrop(view,event) {
-            const files=Array.from(event.dataTransfer?.files ?? [])
-            if(!files.length) return false
-            if(!view.editable) return true
-            const pos=view.posAtCoords({left:event.clientX,top:event.clientY})?.pos
-            void insertFiles(editor,actions,files,pos)
-            return true
           },
           handlePaste(view,event) {
             const files=Array.from(event.clipboardData?.files ?? [])

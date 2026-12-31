@@ -6,7 +6,7 @@ import {t,locale} from './language'
 import {Backup} from './Backup'
 import {saveFile} from './files'
 import {pdf,markdown} from './export'
-import {Attach,insertFiles,FileDialog,Thumbnail,type FileActions,type SelectedFile} from './Attachments'
+import {Attach,insertFiles,watchFileDrops,FileDialog,Thumbnail,type FileActions,type SelectedFile} from './Attachments'
 import {attachments} from './model'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -279,8 +279,9 @@ export default function App({ store }: { store: Store }) {
   // Only changing notes mounts a new editor. Saving, typing and filtering must
   // never replace the DOM holding an active selection or IME composition.
   useLayoutEffect(() => {
-    if (!current) { setToolbar(undefined); return }
-    scroll.current!.scrollTop = 0
+    const page = scroll.current!
+    if (!current) { setToolbar(undefined); return watchFileDrops(page,null,actions) }
+    page.scrollTop = 0
     const instance = createEditor(host.current!, {...current, trashed:trash}, blocks => {
       if (trash || latest.current?.id !== current.id) return
       if (draft.current === current.id) draft.current = undefined
@@ -291,7 +292,7 @@ export default function App({ store }: { store: Store }) {
       setNotes(old => old.map(note => note.id === updated.id ? updated : note))
     },actions)
     editor.current = instance
-    const page = scroll.current!
+    const stopDrops = watchFileDrops(page,instance,actions)
     // A keyboard resize doesn't produce an editor transaction. Reveal the
     // caret by scrolling only the paper, without disturbing IME composition.
     let height = page.clientHeight
@@ -308,7 +309,7 @@ export default function App({ store }: { store: Store }) {
     const refresh = () => setToolbar(tools(instance))
     instance.on('transaction', refresh)
     refresh()
-    return () => { observer.disconnect(); editor.current = null; instance.destroy() }
+    return () => { stopDrops(); observer.disconnect(); editor.current = null; instance.destroy() }
   }, [current?.id, writer, trash])
 
   useLayoutEffect(() => {
