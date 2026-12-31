@@ -1,13 +1,49 @@
 import type {Attachment} from './model'
 import type {Store} from './storage'
+import type {PDFPageProxy} from 'pdfjs-dist'
 import {blockSize,decryptPart,original} from './media'
 
+const textName=/\.(txt|text|log|md|markdown|csv|tsv|jsonl?|xml|ya?ml|toml|ini|conf|html?|css|js|ts|jsx|tsx|py|rb|sh|rs|c|cpp|h|java|swift|kt|sql)$/i
+
 export function previewType(file:Attachment) {
+  if(/\.txt$/i.test(file.name)) return
   if(file.mime==='application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf'
   if(/^image\/(png|jpe?g|gif|webp|avif|bmp|heic|heif)$/i.test(file.mime) ||
     /\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)$/i.test(file.name)) return 'photo'
   if(/^video\/(webm|mp4|quicktime|x-m4v|ogg|x-matroska|3gpp)$/i.test(file.mime) ||
     (file.mime==='application/octet-stream' && /\.(webm|mp4|mov|m4v|ogv|mkv|3gp)$/i.test(file.name))) return 'video'
+}
+
+// Text is only opened in the dialog. Never turn markup into a document,
+// navigate to a blob URL, or put large reports into the editor or note list.
+export function dialogType(file:Attachment) {
+  if(/\.txt$/i.test(file.name)) return 'text'
+  const preview=previewType(file)
+  if(preview) return preview
+  if(/^audio\//i.test(file.mime)) return 'audio'
+  if(/^video\//i.test(file.mime)) return 'video'
+  if(/\.(mp3|wav|m4a|aac|flac|oga|opus)$/i.test(file.name)) return 'audio'
+  return 'text' // Try undeclared UTF-8 files, including extensionless logs.
+}
+
+export async function readTextPreview(file:File,signal:AbortSignal) {
+  const declared=textName.test(file.name) || /^(text\/|application\/(.*\+)?(json|xml|javascript)$)/i.test(file.type)
+  const first=new Uint8Array(await file.slice(0,65536).arrayBuffer())
+  const bom=first[0]===255 && first[1]===254 ? 'utf-16le' : first[0]===254 && first[1]===255 ? 'utf-16be' : ''
+  if(!bom && first.includes(0)) throw Error('binary')
+  if(!declared) new TextDecoder(bom || 'utf-8',{fatal:true}).decode(first,{stream:true})
+  signal.throwIfAborted()
+  const bytes=file.size===first.length ? first : await file.arrayBuffer()
+  signal.throwIfAborted()
+  let text:string
+  try {text=new TextDecoder(bom || 'utf-8',{fatal:true}).decode(bytes)}
+  catch(error) {
+    if(!declared || bom) throw error
+    // Older reports exported by Windows applications can still use ANSI.
+    text=new TextDecoder('windows-1252').decode(bytes)
+  }
+  if(/[\x00-\x07\x0e-\x1a\x1c-\x1f]/.test(text)) throw Error('binary')
+  return text
 }
 
 function scaled(source:HTMLVideoElement|HTMLImageElement|HTMLCanvasElement,w:number,h:number,width:number) {
@@ -20,8 +56,17 @@ function scaled(source:HTMLVideoElement|HTMLImageElement|HTMLCanvasElement,w:num
   return canvas
 }
 
+export function mediaPlayer<K extends 'audio'|'video'>(kind:K,mime:string) {
+  const player=document.createElement(kind)
+  // WebKit without a media backend can crash even on assigning src. Allow
+  // sniffing mislabeled files whenever a decoder is actually available.
+  const formats=kind==='video'?['video/mp4','video/webm','video/ogg']:['audio/mpeg','audio/mp4','audio/wav','audio/ogg']
+  if(![mime,...formats].some(type=>player.canPlayType(type))) throw Error('media-unavailable')
+  return player
+}
+
 async function firstFrame(blob:Blob) {
-  const video=document.createElement('video')
+  const video=mediaPlayer('video',blob.type)
   const url=URL.createObjectURL(blob)
   video.muted=true
   video.playsInline=true
@@ -73,6 +118,25 @@ async function videoPoster(store:Store,file:Attachment,width:number) {
   return scaled(frame,frame.width,frame.height,width)
 }
 
+export async function pdfTask(blob:Blob,signal?:AbortSignal) {
+  const pdf=await import('pdfjs-dist')
+  pdf.GlobalWorkerOptions.workerSrc=(await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
+  signal?.throwIfAborted()
+  const data=await blob.arrayBuffer()
+  signal?.throwIfAborted()
+  // JPEG scans can crash WebKit's offscreen PDF decoder. Use PDF.js sampling.
+  return pdf.getDocument({data,isEvalSupported:false,useSystemFonts:true,
+    enableXfa:false,isImageDecoderSupported:false,isOffscreenCanvasSupported:false,maxImageSize:16_777_216})
+}
+
+export function renderPage(sheet:PDFPageProxy,canvas:HTMLCanvasElement,width:number) {
+  const bounds=sheet.getViewport({scale:1})
+  const viewport=sheet.getViewport({scale:Math.min(width/bounds.width,width*2/bounds.height)})
+  canvas.width=Math.ceil(viewport.width)
+  canvas.height=Math.ceil(viewport.height)
+  return sheet.render({canvas,viewport})
+}
+
 // Render untrusted files as pixels only. Never navigate the webview to a blob.
 export async function drawPreview(store:Store,file:Attachment,width:number,page=1,source?:File) {
   const type=previewType(file)
@@ -80,19 +144,11 @@ export async function drawPreview(store:Store,file:Attachment,width:number,page=
   const blob=source ?? await original(store,file)
   if(type==='pdf') {
     const canvas=document.createElement('canvas')
-    const pdf=await import('pdfjs-dist')
-    pdf.GlobalWorkerOptions.workerSrc=(await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default
-    // JPEG scans can crash WebKit's offscreen PDF decoder. Use PDF.js sampling.
-    const task=pdf.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false,useSystemFonts:true,
-      enableXfa:false,isImageDecoderSupported:false,isOffscreenCanvasSupported:false,maxImageSize:16_777_216})
+    const task=await pdfTask(blob)
     try {
       const doc=await task.promise
       const sheet=await doc.getPage(page)
-      const bounds=sheet.getViewport({scale:1})
-      const viewport=sheet.getViewport({scale:Math.min(width/bounds.width,width*2/bounds.height)})
-      canvas.width=Math.ceil(viewport.width)
-      canvas.height=Math.ceil(viewport.height)
-      await sheet.render({canvas,viewport}).promise
+      await renderPage(sheet,canvas,width).promise
       return {canvas,pages:doc.numPages}
     } finally {await task.destroy()}
   }

@@ -537,9 +537,31 @@ dialog.attachmentViewer[open] {
 .attachmentViewer .fileDisplay { position:absolute; inset:0; overflow:hidden; outline:none }
 .fileDisplay[data-zoomable=true] { touch-action:none }
 .fileDisplay canvas { position:absolute; left:50%; top:50%; transform-origin:center; pointer-events:none }
+.attachmentViewer .fileDisplay:is([data-preview=text],[data-preview=pdf]) {
+  display:block; overflow:auto; overscroll-behavior:contain; overflow-anchor:none
+}
+.fileDisplay pre {
+  margin:0; min-height:100%; padding:16px 20px; font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;
+  white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; unicode-bidi:plaintext;
+  user-select:text; -webkit-user-select:text; cursor:text; background:var(--canvas)
+}
+.attachmentViewer .fileDisplay[data-preview=pdf] { touch-action:pan-x pan-y }
+.attachmentViewer .pdfDocument { display:block; position:relative; margin:0 auto; padding:8px 0 }
+.attachmentViewer .pdfPage {
+  position:relative; aspect-ratio:var(--page-ratio); color:#454545; background:white;
+  box-shadow:0 1px 5px #0002; overflow:hidden
+}
+.attachmentViewer .pdfPage + .pdfPage { margin-top:12px }
+.fileDisplay .pdfPage canvas { inset:0; width:100%; height:100% }
+.attachmentViewer[data-readonly=true] :is(.viewerTitle,.viewerTools)::after { content:""; width:48px; flex:none }
+@media (max-width:390px) {
+  .attachmentViewer .viewerPages button { min-width:38px }
+  .attachmentViewer .viewerPages { font-size:12px }
+}
 .fileDisplay :is(video,audio) { width:100%; max-height:100%; object-fit:contain }
 .fileDisplay audio { max-width:min(90%,420px) }
-.filePlaceholder { max-width:85%; text-align:center; overflow-wrap:anywhere; max-height:100%; overflow:auto }
+.filePlaceholder { position:relative; max-width:85%; text-align:center; overflow-wrap:anywhere; max-height:100%; overflow:auto }
+.filePlaceholder button { margin:6px auto 0 }
 .filePlaceholder svg { display:block; width:62px; height:62px; margin:0 auto 16px; color:var(--accent); stroke-width:1.25 }
 .attachmentViewer .resetZoom {
   position:absolute; bottom:10px; right:10px; border-radius:50%; background:var(--canvas); box-shadow:0 1px 5px #0002
