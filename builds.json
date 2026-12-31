@@ -1,9 +1,9 @@
 {
   "android": {
-    "build": 4002,
-    "name": "Dementia-4002.apk",
-    "size": 35391308,
-    "sha256": "00688dccd1212bf84f046773949544dc567bf01321aac26222438ce973fb1753"
+    "build": 4003,
+    "name": "Dementia-4003.apk",
+    "size": 35391596,
+    "sha256": "d728e5252afdc62c3d1bc919de68a4f54045cf57cb0a992af379827aa03c2e9e"
   },
   "mac": {
     "build": 4001,
