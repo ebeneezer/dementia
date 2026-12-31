@@ -44,7 +44,7 @@ Die verschlüsselte lokale Arbeitskopie bleibt auch nach dem Hochladen erhalten.
 4. Eine neue UUID wird mit `If-None-Match: *` angelegt. Eine bekannte UUID darf nur mit `If-Match` und dem bestätigten ETag ersetzt werden. Bei einem Konflikt liest der Client die Gegenfassung. Ein identischer bereits übertragener Datensatz gilt als bestätigt. Abweichende Fassungen bleiben erhalten.
 5. Leere Listen, fehlende Objekte und Netzwerkfehler lösen keine lokale Löschung aus. Für eine Löschung dient ein ausdrücklich verschlüsselter Löschvermerk. Nach dem vollständigen Verlust eines Buckets muss ein eigener Wiederherstellungslauf die erhaltenen Kopien abgleichen, bevor sie erneut veröffentlicht werden.
 
-Seit Tranche 3 bleiben lokal gespeicherte Originale auch nach bestätigter Übertragung erhalten. Die Arbeitskopie schützt nur die auf dem Gerät vorhandenen Daten. Der Client lädt Originale blockweise unter `dementia/v1/media/<UUID>/<Nummer>`. Die [Sicherung](README.md#den-gesamten-bestand-sichern) setzt einen abgeschlossenen Abgleich voraus und prüft alle Teile.
+Seit Tranche 3 bleiben lokal gespeicherte Originale auch nach bestätigter Übertragung erhalten. Die Arbeitskopie schützt nur die auf dem Gerät vorhandenen Daten. Der Client lädt Originale blockweise unter `dementia/v1/media/<UUID>/<Nummer>`. Die [Sicherung](README.de.md#den-gesamten-bestand-sichern) setzt einen abgeschlossenen Abgleich voraus und prüft alle Teile.
 
 ## Einrichtung im PVE-Cluster
 
@@ -194,7 +194,7 @@ Der erste Zugriff auf die verschlüsselten Freigaben und jede spätere Änderung
 
 Der [Integrationstest](tests/rgw.mjs) startet Chromium nach einer Offline-Änderung mit demselben Profil neu. Er lädt den Testcode lokal und öffnet anschließend den verschlüsselten Bestand ohne Netz. Er simuliert zusätzlich HTTP 503 bei intakter Netzverbindung und prüft das automatische Nachsenden. Bei konkurrierenden Änderungen müssen die lokale und die entfernte Fassung nach erneutem Öffnen getrennt lesbar sein.
 
-Der Test verwendet einen eigenen Browserkontext und erzeugt synthetische Objekte. Er benötigt einen isolierten Bucket mit dem Präfix `dementia-test-`, CORS für `http://127.0.0.1:4173` und eine private JSON-Datei außerhalb des Projekts mit `endpoint`, `region`, `bucket`, `accessKeyId`, `secretAccessKey` und optional `sessionToken`. Er löscht keine Objekte. Mit den [Build-Voraussetzungen](README.md#start-im-browser) ausführen.
+Der Test verwendet einen eigenen Browserkontext und erzeugt synthetische Objekte. Er benötigt einen isolierten Bucket mit dem Präfix `dementia-test-`, CORS für `http://127.0.0.1:4173` und eine private JSON-Datei außerhalb des Projekts mit `endpoint`, `region`, `bucket`, `accessKeyId`, `secretAccessKey` und optional `sessionToken`. Er löscht keine Objekte. Mit den [Build-Voraussetzungen](README.de.md#start-im-browser) ausführen.
 
 ```sh
 npm run wasm

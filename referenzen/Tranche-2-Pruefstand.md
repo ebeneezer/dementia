@@ -40,7 +40,7 @@
 
 ## Entwicklungsstand 0.2.2, Build 2002 vom 30. Dezember 2026
 
-[Client und Dienst](https://github.com/ebeneezer/dementia/commit/e9b30cff0b53e29be2ba382fa3fa128dceb6e846) unterstützen den [Beitritt per QR-Code](../README.md#dementia-cloud-ab-build-2002). [Betriebsdetails](../server/README.md#beitritt-ab-build-2002) und Pakete mit Prüfsummen in `artifacts/Tranche-2-Build-2002/`. Die laufende Webvorschau 1012 blieb unverändert.
+[Client und Dienst](https://github.com/ebeneezer/dementia/commit/e9b30cff0b53e29be2ba382fa3fa128dceb6e846) unterstützen den [Beitritt per QR-Code](../README.de.md#dementia-cloud-ab-build-2002). [Betriebsdetails](../server/README.md#beitritt-ab-build-2002) und Pakete mit Prüfsummen in `artifacts/Tranche-2-Build-2002/`. Die laufende Webvorschau 1012 blieb unverändert.
 
 - Im Oldfire-Labor liefen beide QR-Richtungen mit zwei privaten RGW-Buckets und lokalem Vergabedienst. Chromium verwendete einen Videostream aus einem Canvas, WebKit ein simuliertes Videobild. Beide dekodierten die angezeigten Codes. Die Tests prüften den Abbruch beim ersten Abruf, die Wiederholung nach verlorener Freigabeantwort, die Wiedervergabe des leeren Platzes und den Beitritt bei ausgeschöpfter Vergabe. Testobjekte anschließend entfernt.
 - Ein verbundenes Gerät gab den Browser nach Bestätigung frei. Am Hauptgerät ließen sich Telefon und Browser einzeln sperren. Der Test prüfte die manuelle Eingabe bei abgelehnter Kameranutzung, den Wechsel nach ausdrücklicher Übernahme und die erneute Öffnung des ursprünglichen unveränderten Bestands in einem weiteren Profil.
@@ -60,7 +60,7 @@ Der [Clientstand](https://github.com/ebeneezer/dementia/commit/6cd8bf62cca712d18
 
 ## Entwicklungsstand 0.2.0, Build 2000 vom 30. Dezember 2026
 
-Ausgangspunkt war der [lokale Stand 1012](Tranche-1-Pruefstand.md) einschließlich der auf Dev vorhandenen S3-Versuche. Die laufende Vorschau 1012 blieb unverändert. Die Dateien für Build 2000 liegen auf Dev unter `artifacts/Tranche-2-Build-2000/`. Einrichtung und Wiederherstellung beschreibt die [Anleitung](../README.md#abgleich-in-build-2000).
+Ausgangspunkt war der [lokale Stand 1012](Tranche-1-Pruefstand.md) einschließlich der auf Dev vorhandenen S3-Versuche. Die laufende Vorschau 1012 blieb unverändert. Die Dateien für Build 2000 liegen auf Dev unter `artifacts/Tranche-2-Build-2000/`. Einrichtung und Wiederherstellung beschreibt die [Anleitung](../README.de.md#abgleich-in-build-2000).
 
 **Testdaten verwenden.** Die Gerätefreigabe in dieser Vorschau setzt einen eigenen, privaten S3-Bucket voraus. Für diese Prüfung wurden ausschließlich temporäre Dienste auf dem Entwicklungshost gestartet. Kein Zugriff auf produktive Buckets. Die [Prüfung der Gateways in Oldfire](../RADOS-GATEWAY.md#nachweise-und-grenzen) erfolgte separat.
 
