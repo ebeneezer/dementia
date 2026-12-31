@@ -4,6 +4,15 @@ import {t} from './language'
 import {android} from './platform'
 import {unbase64} from './binary'
 
+let selection:((files?:File[])=>void)|undefined
+export function pickMedia() {
+  return new Promise<File[]|undefined>(resolve=>{
+    if(!android || selection) return resolve(undefined)
+    selection=resolve
+    android.postMessage(JSON.stringify({op:'pickMedia'}))
+  })
+}
+
 export function AndroidShare({attach,current}:{attach:(files:File[],newNote:boolean)=>void;current:boolean}) {
   const [offer,setOffer]=useState(0)
   const [busy,setBusy]=useState(false)
@@ -22,13 +31,18 @@ export function AndroidShare({attach,current}:{attach:(files:File[],newNote:bool
       if(data.export) window.dispatchEvent(new CustomEvent('export-state',{detail:data.export}))
       if(data.offer) {setOffer(data.offer);setFailed(false)}
       if(data.metadata) meta=JSON.parse(data.metadata)
-      if(data.chunk) chunks.push(unbase64(data.chunk))
+      if(data.chunk) chunks.push(new Blob([unbase64(data.chunk)]))
       if(data.incoming==='file') {
         files.push(new File(chunks,meta.name,{type:meta.mime}))
         chunks=[]
       }
       if(data.chunk || data.incoming==='file') channel.postMessage(JSON.stringify({op:'more'}))
-      if(data.incoming==='done' || data.incoming==='error') {
+      if(data.incoming==='picked' || data.incoming==='pickError') {
+        selection?.(data.incoming==='picked'?files:undefined)
+        selection=undefined
+        files=[]
+        chunks=[]
+      } else if(data.incoming==='done' || data.incoming==='error') {
         if(data.incoming==='done') {
           setOffer(0)
           action.current(files,useNew.current)

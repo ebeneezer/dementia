@@ -11,6 +11,7 @@ import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from 
 import {drawPreview,previewType} from './preview'
 import {saveFile,shareFile} from './files'
 import {android} from './platform'
+import {pickMedia} from './AndroidShare'
 import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
 
@@ -175,9 +176,20 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
     window.addEventListener('keydown',escape)
     return ()=>window.removeEventListener('keydown',escape)
   },[menu])
-  function choose(accept:string) {
+  async function choose(accept:string) {
     setMenu(false)
     target.current=editor()
+    const ed=target.current
+    if(android && accept && ed) {
+      const pos=ed.state.selection.from
+      actions.busy(1)
+      try {
+        const files=await pickMedia()
+        if(!files) actions.error(t('Datei konnte nicht gelesen werden. Bitte lokal verfügbar machen und erneut auswählen.'))
+        else if(files.length) await insertFiles(ed,actions,files,pos)
+      } finally {actions.busy(-1)}
+      return
+    }
     input.current!.accept=accept
     input.current!.click()
   }

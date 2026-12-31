@@ -205,6 +205,8 @@ test('D-04 · volles Chromium-Kontingent bewahrt den letzten Stand bis zum Wiede
     const page = initial.pages()[0]
     await open(page)
     await startNote(page, 'Einkauf')
+    // Playwright automatically accepts the unsaved-changes warning on reload.
+    await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})),undefined,{timeout:5000})
     await page.reload()
     await expect(editor(page).locator('p')).toHaveText(['Einkauf',''])
   } finally {

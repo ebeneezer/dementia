@@ -11,6 +11,8 @@ import android.provider.OpenableColumns
 import android.util.Base64
 import android.webkit.WebView
 import android.webkit.MimeTypeMap
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.core.content.FileProvider
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
@@ -27,6 +29,7 @@ import org.json.JSONObject
 class SharedFiles(private val activity: MainActivity) {
     private val worker = Executors.newSingleThreadExecutor()
     private val incoming = ArrayDeque<Uri>()
+    private var gallery: ArrayDeque<Uri>? = null
     private var client: JavaScriptReplyProxy? = null
     private var output: OutputStream? = null
     private var input: InputStream? = null
@@ -70,12 +73,44 @@ class SharedFiles(private val activity: MainActivity) {
         activity.runOnUiThread { client?.postMessage(JSONObject().put(key, data).toString()) }
     }
 
+    // Resolve picker URIs here, while Android's grant is active. The WebView
+    // can expose a File for a provider even when File.slice() is unreadable.
+    private fun pickMedia() {
+        if (receiving || incoming.isNotEmpty() || saving) {
+            send("incoming", "pickError")
+            return
+        }
+        receiving = true
+        gallery = ArrayDeque()
+        try {
+            val picker = PickMultipleVisualMedia()
+            activity.launchActivityForResult(picker.createIntent(activity, PickVisualMediaRequest())) { result ->
+                val selected = picker.parseResult(result?.resultCode ?: Activity.RESULT_CANCELED, result?.data)
+                gallery?.addAll(selected.filter { it.scheme == "content" && it.authority != activity.packageName + ".fileprovider" })
+                read()
+            }
+        } catch (_: Exception) { completeRead(false) }
+    }
+
+    private fun completeRead(ok: Boolean) {
+        val picked = gallery != null
+        gallery = null
+        receiving = false
+        if (!ok && !picked) incoming.clear()
+        send("incoming", when {
+            picked -> if (ok) "picked" else "pickError"
+            ok -> "done"
+            else -> "error"
+        })
+        if (picked) offer()
+    }
+
     private fun read() {
         if (!receiving) return
-        val uri = incoming.firstOrNull()
+        val queue = gallery ?: incoming
+        val uri = queue.firstOrNull()
         if (uri == null) {
-            receiving = false
-            send("incoming", "done")
+            completeRead(true)
             return
         }
         worker.execute {
@@ -96,18 +131,14 @@ class SharedFiles(private val activity: MainActivity) {
                     input?.close()
                     input = null
                     activity.runOnUiThread {
-                        incoming.removeFirstOrNull()
+                        queue.removeFirstOrNull()
                         send("incoming", "file")
                     }
                 }
             } catch (_: Exception) {
                 runCatching { input?.close() }
                 input = null
-                activity.runOnUiThread {
-                    receiving = false
-                    incoming.clear()
-                    send("incoming", "error")
-                }
+                activity.runOnUiThread { completeRead(false) }
             }
         }
     }
@@ -198,6 +229,7 @@ class SharedFiles(private val activity: MainActivity) {
                         reply.postMessage(JSONObject().put("languages", tags).toString())
                     }
                     "ready" -> { client = reply; offer() }
+                    "pickMedia" -> pickMedia()
                     "accept" -> { receiving = true; read() }
                     "skip" -> incoming.clear()
                     "more" -> read()

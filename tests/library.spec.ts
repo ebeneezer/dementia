@@ -182,6 +182,8 @@ test('Papierkorb bestätigt endgültiges Löschen separat',async ({page}) => {
   await expect(rows(page)).toHaveCount(1)
   await menu(page,rows(page),'Endgültig löschen')
   await action(page,'Endgültig löschen').click()
+  // Playwright automatically accepts the unsaved-changes warning on reload.
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})),undefined,{timeout:5000})
   await page.reload()
   await page.locator('.trash').click()
   await expect(rows(page)).toHaveCount(0)

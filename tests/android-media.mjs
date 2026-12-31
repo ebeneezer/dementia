@@ -30,6 +30,12 @@ try {
       const req=JSON.parse(msg)
       if(req.op==='locale') send({languages:['it-IT','en-CA']})
       if(req.op==='ready') send({offer:2})
+      if(req.op==='pickMedia') {
+        if(!window.pick) {send({incoming:'picked'});window.pick=true;return}
+        incoming.push({incoming:'file'},{incoming:'picked'})
+        send({metadata:JSON.stringify({name,mime:'image/png'})})
+        send({chunk:bytes})
+      }
       if(req.op==='accept' || req.op==='more') {
         send(incoming.shift())
         if(incoming[0]?.chunk) send(incoming.shift())
@@ -105,6 +111,18 @@ try {
   await icon('Save to Device').tap()
   await expect.poll(()=>Buffer.concat(chunks).toString()).toBe('abcdef')
   assert.equal(await p.locator('.row').count(),1)
+  await icon('Done').tap()
+  const pick=async()=>{
+    await p.locator('.attachTool button.action').tap()
+    await p.getByRole('menuitem',{name:'Choose Photo or Video'}).tap()
+  }
+  await pick()
+  await expect(p.locator('.attachment')).toHaveCount(2)
+  await pick()
+  await expect(p.locator('.attachment')).toHaveCount(3)
+  await expect(p.locator('.attachment canvas')).toHaveCount(2)
+  await expect(p.locator('dialog')).toHaveCount(0)
+  console.log('Native Galerie abgebrochen, danach Bild direkt eingefügt')
   console.log('Simulierter Android-Kanal, OS-Sprache, Pinch, Verschieben, Drehen, Teilen und bytegleiches Sichern OK')
 } finally {
   await browser.close()
