@@ -13,7 +13,7 @@ const record=()=> 'dementia/v1/records/'+randomUUID()
 const claim='dementia/v1/claim'
 const origin='https://dementia.mraus.de/'
 const start=Date.parse('2028-01-31T12:00:00Z')
-const end=Date.parse('2028-02-29T12:01:00Z')
+const end=Date.parse('2028-03-01T12:01:00Z')
 
 async function fixture(t) {
   const dir=mkdtempSync(join(tmpdir(),'dementia-job-'))
@@ -62,7 +62,7 @@ async function fixture(t) {
   return {config,bucket,proof,api,client,advance,files,deleted,restart}
 }
 
-test('read at the deadline wins, polling alone does not extend the month',async t=>{
+test('read at the deadline wins, polling alone does not extend the 30 days',async t=>{
   const {api,proof,bucket,advance}=await fixture(t)
   advance(end-1)
   assert.equal((await api.maintain()).waiting,0)

@@ -95,7 +95,7 @@ test('listing is not activity, interactive access is, missing dates are never ex
     time+=180000
     await execute({op:'sign',proof,bucket,path:'?list-type=2&prefix=dementia%2Fv1%2F&max-keys=1000',method:'GET'})
     assert.equal(stamps()[bucket],then)
-    const expiry=Date.parse('2028-02-29T12:00:00Z')
+    const expiry=Date.parse('2028-03-01T12:00:00Z')
     assert.deepEqual(review(buckets,stamps(),expiry).map(a=>a.status),['review','unknown'])
     await execute({op:'active',proof,bucket})
     assert.equal(stamps()[bucket],time)
@@ -142,7 +142,7 @@ test('empty reservations survive restart without rights, release needs both proo
   assert.deepEqual(await restart().execute({op:'open',proof:third}),{bucket:held.bucket})
   assert.equal(files.size,3)
 })
-test('only an unclaimed reservation can expire after a calendar month',async t=>{
+test('only an unclaimed reservation can expire after 30 days',async t=>{
   const {execute}=await fixture(t)
   const now=Date.now
   try {
@@ -150,9 +150,9 @@ test('only an unclaimed reservation can expire after a calendar month',async t=>
     const proof=random()
     const {bucket}=await execute({op:'claim',proof})
     const held=await execute({op:'reserve',proof:random()})
-    Date.now=()=>Date.parse('2028-02-29T11:59:59Z')
+    Date.now=()=>Date.parse('2028-03-01T11:59:59Z')
     await assert.rejects(execute({op:'reserve',proof:random()}),{status:409})
-    Date.now=()=>Date.parse('2028-02-29T12:00:00Z')
+    Date.now=()=>Date.parse('2028-03-01T12:00:00Z')
     assert.deepEqual(await execute({op:'reserve',proof:random()}),held)
     assert.deepEqual(await execute({op:'open',proof}),{bucket})
   } finally {Date.now=now}

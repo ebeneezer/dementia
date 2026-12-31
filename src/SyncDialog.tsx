@@ -151,7 +151,7 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
         {managed ? <details><summary>{t('Speicher und Aufbewahrung')}</summary>
           <p>{t('Dementia Cloud · Oldfire, Deutschland')}<br/>{t('Kein festes Speicherlimit')}</p>
           {sync.usage && <p>{new Intl.NumberFormat(locale,{maximumFractionDigits:3}).format(sync.usage.bytes/1000000)} {t('MB belegt ·')} {sync.usage.objects} {t('Objekte')}</p>}
-          <p>{t('Nach einem Kalendermonat ohne Lesen oder Ändern wird der gesamte Cloud-Bestand gelöscht. Die lokale Kopie bleibt erhalten. Offline-Nutzung zählt erst bei erneuter Verbindung.')}</p>
+          <p>{t('Cloud-Löschung nach 30 Tagen Inaktivität')}</p>
           {sync.devices && <p>{t('Bewahren Sie den Wiederherstellungscode separat auf. Ohne ihn geht bei Geräteverlust der Zugriff verloren.')}</p>}
         </details> : <p>{access!.bucket} · {new URL(access!.endpoint).hostname}</p>}
         {sync.problem && <p role="alert">{sync.problem}</p>}

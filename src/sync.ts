@@ -14,7 +14,6 @@ export function explanation(error: unknown) {
   if (reason.includes('invalid-qr')) return t('Das ist kein gültiger Dementia-QR-Code.')
   if (reason.includes('qr-source')) return t('Bitte mit einem bereits verbundenen Gerät scannen.')
   if (reason.includes('invalid-folder-tree')) return t('Der Zielbestand ist unvollständig. Bitte zuerst das andere Gerät abgleichen.')
-  if (reason.includes('cloud-full')) return t('Alle Plätze sind vergeben. Ihre Notizen bleiben lokal. Sie können einen Gerätecode verwenden.')
   if (reason.includes('cloud-busy')) return t('Die Vergabe ist ausgelastet. Dementia versucht es später erneut.')
   if (reason.includes('cloud-quota')) return t('Das Speicherkontingent ist ausgeschöpft. Lokale Änderungen bleiben erhalten.')
   if (reason.includes('other-account')) return t('Dieses Gerät enthält bereits Daten eines anderen Bestands. Verwenden Sie ein leeres Profil.')
@@ -157,7 +156,7 @@ export class Sync {
       await this.connect(access,this.setupCode,true)
     } catch (error) {
       this.problem=explanation(error)
-      if (!/cloud-full|invalid-grant|no-grant|profile-|bucket-in-use/.test(String(error))) {
+      if (!/invalid-grant|no-grant|profile-|bucket-in-use/.test(String(error))) {
         this.backoff=Math.min(60000,this.backoff*2 || 2000)
         this.retrySetup=setTimeout(this.retry,this.backoff)
         window.addEventListener('online',this.retry)

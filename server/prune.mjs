@@ -1,9 +1,10 @@
-import {existsSync} from 'node:fs'
+import {existsSync,statSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {setTimeout as delay} from 'node:timers/promises'
 import {AwsClient} from 'aws4fetch'
-import {SaxesParser} from 'saxes'
+import {page,bucketState} from './buckets.mjs'
+import {provision} from './pool.mjs'
 import {due,read,save} from './retention.mjs'
 
 const root='dementia/v1/'
@@ -12,43 +13,16 @@ const media=/^dementia\/v1\/media\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/
 const claim=root+'claim', access=root+'access'
 const check=(condition,message)=>{if(!condition) throw Error(message)}
 
-function page(xml,bucket) {
-  const parser=new SaxesParser()
-  const stack=[],items=[]
-  let token,more,name,count,text='',entry
-  parser.on('doctype',()=>{throw Error('doctype')})
-  parser.on('opentag',tag=>{
-    stack.push(tag.name)
-    check(stack[0]==='ListBucketResult','list')
-    if(tag.name==='Contents') entry={}
-    text=''
-  })
-  parser.on('text',part=>{text+=part})
-  parser.on('closetag',()=>{
-    const field=stack.pop()
-    if(stack.length===1) {
-      if(field==='Contents') items.push(entry)
-      if(field==='IsTruncated') more=text
-      if(field==='NextContinuationToken') token=text
-      if(field==='Name') name=text
-      if(field==='KeyCount') count=text
-    }
-    if(stack.at(-1)==='Contents' && ['Key','ETag','LastModified'].includes(field)) entry[field]=text
-  })
-  parser.write(xml).close()
-  check(name===bucket && ['true','false'].includes(more) && (count===undefined || count===String(items.length)),'page')
-  check(more==='false' || !!token,'continuation')
-  return {items,next:more==='true'?token:undefined}
-}
-
 // A job belongs to one generation of one private bucket. Never delete
 // unknown keys. Check the complete inventory before removing any record.
 export async function prune(config,bucket,client) {
-  const {activityPath,receiptDir,buckets}=config
+  const {activityPath,receiptDir,dynamic}=config
+  const buckets=dynamic ? read(activityPath+'.pool').buckets:config.buckets
   check(/^dementia-auto-[a-f0-9]{24}$/.test(bucket) && buckets.includes(bucket),'bucket')
   const jobs=activityPath+'.retiring'
   const job=read(jobs)[bucket]
-  check(/^[0-9a-f-]{36}$/.test(job?.id) && /^[a-f0-9]{64}$/.test(job.initial),'job')
+  const vacant=dynamic && job?.initial===null && job.etag===null
+  check(/^[0-9a-f-]{36}$/.test(job?.id) && (vacant || /^[a-f0-9]{64}$/.test(job.initial)),'job')
   const receipt=join(receiptDir,job.id+'.json')
   const prior=existsSync(receipt)?read(receipt):null
   check(!prior || prior.id===job.id && prior.bucket===bucket,'receipt')
@@ -91,10 +65,16 @@ export async function prune(config,bucket,client) {
     return {records,owner,manifest}
   }
   verify()
+  if(dynamic && prior?.removing && await bucketState(client,bucket)==='absent') {
+    verify()
+    save(receipt,{id:job.id,bucket,done:true})
+    return
+  }
   const versioning=await (await request('?versioning')).text()
   check(/<VersioningConfiguration(?:\s+xmlns="[^"]+")?\s*(?:\/>|>\s*<\/VersioningConfiguration>)\s*$/.test(versioning),'versioning')
   const {records,owner,manifest}=await inventory()
-  if(owner) {
+  if(vacant) check(!owner && !manifest && !records.length,'not-empty')
+  else if(owner) {
     const src=await request('/'+claim)
     check((await src.json()).owner===job.initial && src.headers.get('etag')===owner,'claim')
   } else check(prior && !records.length && !manifest,'missing-claim')
@@ -111,17 +91,39 @@ export async function prune(config,bucket,client) {
   const result=await inventory()
   check(!result.records.length && !result.manifest && !result.owner,'not-empty')
   verify()
+  if(dynamic) {
+    save(receipt,{id:job.id,bucket,done:false,removing:true})
+    verify()
+    await request('','DELETE')
+  }
   save(receipt,{id:job.id,bucket,done:true})
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const config=read(process.argv[2])
   const client=new AwsClient({...config,service:'s3',region:'us-east-1',retries:0})
+  // Keep provisioning responsive during a long, paginated cleanup.
+  if(config.dynamic) {
+    const allocator=new AwsClient({...config.allocator,service:'s3',region:'us-east-1',retries:0})
+    let processed
+    const run=async()=>{
+      try {
+        const version=statSync(config.activityPath+'.pool',{bigint:true}).mtimeNs
+        if(version!==processed) {
+          await provision(config,allocator)
+          processed=version
+        }
+      }
+      catch { console.error('Bucket-Erstellung fehlgeschlagen'); await delay(5000) }
+      setTimeout(run,400)
+    }
+    void run()
+  }
   const file=config.activityPath+'.retiring'
   do {
     if(existsSync(file)) for(const bucket of Object.keys(read(file))) {
       try {await prune(config,bucket,client)}
-      catch(error) {console.error('Bereinigung gestoppt',config.buckets.indexOf(bucket),String(error.message).slice(0,40))}
+      catch(error) {console.error('Bereinigung gestoppt',String(error.message).slice(0,40))}
     }
     await delay(60000)
   } while(true)
