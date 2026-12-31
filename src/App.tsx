@@ -12,6 +12,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { flushSync } from 'react-dom'
 import { Sync } from './sync'
 import { SyncDialog } from './SyncDialog'
+import { SharedMove, SharingDialog, shareLabel, sharingEnabled, useSharing } from './SharingDialog'
+import { Share, UsersRound } from 'lucide-react'
 import type { Editor } from '@tiptap/core'
 import {
   Cloud, Check, ChevronLeft, ChevronRight, CircleEllipsis, Folder as FolderIcon,
@@ -69,6 +71,9 @@ export default function App({ store }: { store: Store }) {
   const [sync] = useState(() => new Sync(writer))
   const [showSync,setShowSync] = useState(false)
   useSyncExternalStore(sync.subscribe, sync.snapshot)
+  const sharing=useSharing(sync)
+  const [sharingId,setSharingId]=useState<string>()
+  const [sharedMove,setSharedMove]=useState<{id:string;folder:string}>()
   const [backup,setBackup]=useState<'save'|'restore'>()
   const [file,setFile]=useState<SelectedFile>()
   const [capture,setCapture]=useState<{mode:CaptureMode;editor:Editor;pos:number}>()
@@ -165,6 +170,7 @@ export default function App({ store }: { store: Store }) {
     : grouped ? dateGroup(n.modified) : pinned ? t('Notizen') : ''
   const summary = countLabel(visible.length, visibleFolders.length)
   const current = notes.find(n => n.id === selected && inTrash(n) === trash)
+  const lookup=(id:string)=>notes.find(n=>n.id===id) ?? tree.byId.get(id)
   const latest = useRef(current)
   latest.current = current
   useEffect(() => { void sync.start() },[sync])
@@ -186,7 +192,7 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !draft.current && !file && !capture && !sync.insertingFiles
+  writer.canReceive = () => !editor.current?.view.composing && !context && !prompt && !sharedMove && !draft.current && !file && !capture && !sync.insertingFiles
   writer.onReceive = entry => {
     if (entry.kind === 'document' && latest.current?.id === entry.id && editor.current && scroll.current) {
       latest.current = entry
@@ -381,7 +387,7 @@ export default function App({ store }: { store: Store }) {
     if (mobile && pane === 'editor') navigate('list')
   }
 
-  function apply(task:Task, item?:Item, value = '') {
+  function apply(task:Task, item?:Item, value = '', confirmed=false) {
     setPrompt(undefined)
     setContext(undefined)
     if (task === 'create') {
@@ -392,6 +398,14 @@ export default function App({ store }: { store: Store }) {
       return
     }
     if (!item) return
+    // The local tree reflects a just-completed move before the next cloud
+    // poll. A previous shared snapshot can still include the moved item.
+    const source=item.kind==='document' ? item.folder : item.id
+    if(!confirmed && task==='move' && value && sharing?.outgoing.some(g=>g.kind==='folder' &&
+        tree.within(value,g.root) && !tree.within(source,g.root))) {
+      setSharedMove({id:item.id,folder:value})
+      return
+    }
     const modified = Date.now()
     if (task === 'purge') {
       if (!item.trashed || !canPurge(item)) return
@@ -468,6 +482,7 @@ export default function App({ store }: { store: Store }) {
   function run(task: Task, item?:Item) {
     setMenu(false)
     setContext(undefined)
+    if(task==='share' && item) {setSharingId(item.id);return}
     if((task==='markdown' || task==='pdf') && item?.kind==='document') {
       const note=latest.current?.id===item.id ? latest.current : item
       void (task==='markdown'?markdown:pdf)(store,note)
@@ -552,6 +567,8 @@ export default function App({ store }: { store: Store }) {
 
   const newAction = <Action label={t('Neue Notiz')} onClick={compose}><SquarePen /></Action>
   const folderAction = <Action label={t('Neuer Ordner')} onClick={() => run('create')}><FolderPlus /></Action>
+  const shareAction=sharingEnabled && current && !trash &&
+    <Action label={shareLabel(current,sharing)} onClick={()=>run('share',current)}><Share className="shareIcon"/></Action>
   const historyTools = <>
     <Action label={t('Rückgängig')} disabled={!toolbar?.undo || trash} onClick={() => editor.current?.chain().focus().undo().run()}><Undo2 /></Action>
     <Action label={t('Wiederholen')} disabled={!toolbar?.redo || trash} onClick={() => editor.current?.chain().focus().redo().run()}><Redo2 /></Action>
@@ -650,6 +667,10 @@ export default function App({ store }: { store: Store }) {
             </div>}
           </LibraryItem>
         })}
+        {sharingEnabled && (sharing || sync.reserved) && !folderQuery && <button className="folder"
+          onClick={()=>{setSharingId('inbox');if(sync.reserved) void sync.automatic(true)}}>
+          <UsersRound/><span>{t('Mit mir geteilt')}</span><small>{sharing?.incoming.length||''}</small>
+        </button>}
         {!folderQuery && <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
           <Trash2/><span>{t('Papierkorb')}</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
         </button>}
@@ -671,6 +692,8 @@ export default function App({ store }: { store: Store }) {
         {menu && <>
           <div className="scrim" onClick={() => setMenu(false)} />
           <div className="menu" role="group" aria-label={t('Listenoptionen')}>
+            {sharingEnabled && !trash && !query &&
+              <button onClick={()=>run('share',folder)}><Share className="shareIcon"/>{shareLabel(folder,sharing)}</button>}
             <h3>{t('Sortieren nach')}</h3>
             {(['modified', 'title'] as const).map(s =>
               <button key={s} aria-pressed={sort === s} onClick={() => {
@@ -751,11 +774,11 @@ export default function App({ store }: { store: Store }) {
           <button className="back" onClick={() => { editor.current?.commands.blur(); navigate('list') }}>
             <ChevronLeft />{query ? t('Suche') : t('Notizen')}</button>
           <span className="spacer" />
-          {!trash && historyTools}{moreAction}
+          {!trash && historyTools}{shareAction}{moreAction}
           {!trash && <button className="done" onClick={() => {setFormat(false);editor.current?.commands.blur()}}>{t('Fertig')}</button>}
         </> : <>
           {!trash && <>{newAction}<span className="separator"/>{toolsBar}<span className="separator"/>{historyTools}</>}
-          {moreAction}<span className="spacer"/>{searchBox}
+          {shareAction}{moreAction}<span className="spacer"/>{searchBox}
         </>}
       </header>
       {!mobile && formatPanel}
@@ -796,7 +819,15 @@ export default function App({ store }: { store: Store }) {
     }}/>}
     {fileError && <aside role="alert">{fileError}<button onClick={()=>setFileError('')}>OK</button></aside>}
     {showSync && <SyncDialog sync={sync} close={() => setShowSync(false)}/>}
+    {sharedMove && <SharedMove cancel={()=>setSharedMove(undefined)} move={()=>{
+      setSharedMove(undefined)
+      if(tree.byId.has(sharedMove.folder)) apply('move',lookup(sharedMove.id),sharedMove.folder,true)
+    }}/>}
+    {sharingId && (sharingId==='inbox'||lookup(sharingId)) &&
+      <SharingDialog key={sharingId} manager={sharing} store={store} item={lookup(sharingId)}
+        lookup={lookup} close={()=>setSharingId(undefined)} choose={setSharingId}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
+      share={sharingEnabled ? shareLabel(context.item,sharing) : undefined}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}
     {prompt && !inlineParent && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}

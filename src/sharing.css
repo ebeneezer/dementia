@@ -1,0 +1,16 @@
+.shareDialog { width:min(392px,94vw); max-height:90dvh; padding:0 18px 14px; overscroll-behavior:contain }
+.shareDialog.reading { width:min(740px,96vw) }
+.shareDialog header { padding:0; justify-content:space-between; border-bottom:1px solid var(--line); margin-bottom:8px }
+.shareDialog :is(button,h3) { overflow-wrap:anywhere; text-align:start }
+.shareDialog button { min-height:38px; gap:9px; background:none; padding:6px; justify-content:flex-start; color:var(--ink) }
+.shareDialog button:hover { background:var(--hover) }
+.shareDialog button svg, .shareIcon { color:var(--gold) }
+.shareDialog .danger, .shareDialog [role=alert] { color:var(--text-red) }
+.shareDialog :is(input,select) { margin:6px 0; font-size:16px }
+.shareDialog :is(section,form) { display:flex; flex-direction:column; border-top:1px solid var(--line); padding-block:8px; gap:3px }
+.shareDialog div { display:block; margin:0 }
+.shareDialog .page { height:60dvh; display:flex; justify-content:flex-start }
+.shareDialog .paper { display:flex; justify-content:flex-start }
+.shareDialog .tiptap { padding:12px 24px 40px }
+.shareDialog .tiptap :is(.fold,.check) { padding:0; min-height:0 }
+.shareDialog .thumbnail { position:relative; margin:0 }

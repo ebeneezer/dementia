@@ -13,6 +13,7 @@ use zeroize::Zeroizing;
 pub mod disk;
 pub mod document;
 pub mod merge;
+pub mod sharing;
 
 pub type Result<T> = std::result::Result<T, &'static str>;
 

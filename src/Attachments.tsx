@@ -21,6 +21,7 @@ const pending=new PluginKey<DecorationSet>('inserting')
 export type SelectedFile={editor:Editor;file:Attachment;position:()=>number|undefined}
 export interface FileActions {
   store:Store
+  shared?:'view'|'edit'
   open:(value:SelectedFile)=>void
   error:(text:string)=>void
   busy:(delta:number)=>void
@@ -162,7 +163,7 @@ export function fileNode(actions:FileActions) {
         const open=(event:Event)=>{
           event.preventDefault()
           const pos=getPos()
-          if(pos===undefined || !editor.isEditable) return
+          if(pos===undefined || (!editor.isEditable && !actions.shared)) return
           editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc,pos)))
           actions.open({editor,file,position:getPos})
         }
@@ -180,6 +181,18 @@ export function fileNode(actions:FileActions) {
       const editor=this.editor
       return [new Plugin<DecorationSet>({
         key:pending,
+        filterTransaction(tr,state) {
+          if(!actions.shared || !tr.docChanged || tr.getMeta('preventUpdate')) return true
+          if(actions.shared==='view') return false
+          // A guest can edit the text around an original but cannot change
+          // the set of file references by deleting, dropping or pasting.
+          const files=(doc:typeof state.doc)=>{
+            const ids:string[]=[]
+            doc.descendants(node=>{if(node.type.name==='attachment') ids.push(node.attrs.file.id)})
+            return ids.sort().join(',')
+          }
+          return files(tr.doc)===files(state.doc)
+        },
         state:{
           init:()=>DecorationSet.empty,
           apply(tr,set) {
@@ -195,6 +208,7 @@ export function fileNode(actions:FileActions) {
           handlePaste(view,event) {
             const files=Array.from(event.clipboardData?.files ?? [])
             if(!files.length || !view.editable) return false
+            if(actions.shared) return true
             void insertFiles(editor,actions,files)
             return true
           },

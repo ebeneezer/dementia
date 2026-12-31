@@ -2,6 +2,14 @@
 
 **Build 3008 (0.3.8)** steht auf [GitHub](https://github.com/ebeneezer/dementia/releases/tag/build-3008) für [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe), [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) und als [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) bereit. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre Adresse. Die Abnahme auf physischen Geräten läuft. Siehe [Bedienhinweise](../README.de.md#anhänge-und-export) und [Architektur](../ARCHITEKTUR.md#anhänge-ab-tranche-3).
 
+## Lokale Korrekturen nach Build 3008
+
+**Einfügemarke am Mac.** Die Mac-Ansicht zeichnet die Einfügemarke in der leeren Textzeile nach Titel, Überschrift, Unterüberschrift oder einem abschließenden Anhang. Bei Texteingabe oder Fokuswechsel endet die Sonderdarstellung. Der [Regressionstest](../tests/mac-camera.spec.ts) prüft in beiden Farbschemata eine Zeile mitten in der Notiz ohne Scrollen sowie den unteren Rand. In WebKit unter Linux zeigten Bildfolgen die blinkende Einfügemarke in beiden Designs. Das sporadische Verschwinden auf dem Mac ließ sich dort nicht reproduzieren. Die installierte Mac-App ist noch zu prüfen.
+
+**Geöffnete Anhänge.** Der [Vorschautest](../tests/file-preview.spec.ts) prüft einen langen Bericht bis zur letzten Zeile, die Textauswahl, unterschiedliche Kodierungen, die Offline-Vorschau und sechs PDF-Seiten mit unterschiedlichen Seitenformaten. Bilder behalten ihren Zoom. Falls der Decoder fehlt oder die Datei keine Vorschau erlaubt, bleibt das Original zum Sichern verfügbar.
+
+**Freigaben.** Tranche 3.6 hat einen [eigenen lokalen Prüfstand](Tranche-3.6-Freigaben.md).
+
 ## Tranche 3.5 · Build 3008
 
 **Build und Installation.** Gemeinsamer Stand [342cad1](https://github.com/ebeneezer/dementia/commit/342cad191bb2a32c068cdd536e28be9f709f28f7), Windows [6ae91be](https://github.com/ebeneezer/dementia/commit/6ae91beef72366408d6bdd3a4591d77050b47f7a). Die [Prüfsummen](https://github.com/ebeneezer/dementia/releases/download/build-3008/SHA256SUMS) gehören zu den vier gemeinsam veröffentlichten Paketen.

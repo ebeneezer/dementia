@@ -4,20 +4,17 @@ import { readFileSync, existsSync } from 'node:fs'
 import { AwsClient } from 'aws4fetch'
 import { afterMonth } from './inactivity.mjs'
 import { retention, save } from './retention.mjs'
+import { sharing } from './sharing.mjs'
+import { check, Failure, uuid } from './validation.mjs'
 
 const endpoint = 'https://dementia.mraus.de'
 const root = 'dementia/v1/'
 const records = root+'records/'
 const hex = /^[a-f0-9]{64}$/
 const tag = /^"[a-f0-9]{32}"$/
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/
 const digest = value => createHash('sha256').update(value).digest('hex')
 export const origins = new Set(['https://dev.ts.mraus.de:4174','tauri://localhost','https://tauri.localhost',
   'http://tauri.localhost', ...['localhost','127.0.0.1'].flatMap(h=>[4173,5173].map(p=>'http://'+h+':'+p))])
-class Failure extends Error {
-  constructor(status) { super(String(status)); this.status=status }
-}
-function check(ok,status=400) { if (!ok) throw new Failure(status) }
 
 // The server key is restricted to this fixed set of private buckets. No
 // create/delete permissions, admin API, or app encryption keys are required.
@@ -41,6 +38,10 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   const tickets=new Map()
   const activity = activityPath && existsSync(activityPath) ? JSON.parse(readFileSync(activityPath,'utf8')) : {}
   const leases=activityPath && retention(activityPath,accounts,activity)
+  const shares=activityPath && sharing(activityPath,bucket=>{
+    const account=accounts.get(bucket)
+    if(account?.etag && !leases.blocked(bucket)) return account.initial
+  },touch)
   function touch(bucket) {
     const now = Date.now()
     if (!activityPath || now - (activity[bucket] ?? 0) < 60000) return
@@ -103,7 +104,9 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
     const next=pending.then(async()=>{
       if(!leases) return
       if(!accounts.size) await load()
-      return leases.review(async bucket=>!await object(bucket,'claim') && !await object(bucket,'access'))
+      const result=await leases.review(async bucket=>!await object(bucket,'claim') && !await object(bucket,'access'))
+      shares.prune()
+      return result
     })
     pending=next.catch(()=>{})
     return next
@@ -111,6 +114,11 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   async function update(req,verifier,onNew) {
     if (!accounts.size) await load()
     const pair=find(verifier)
+    if(req.op==='share') {
+      check(pair?.[1].etag && pair[0]===req.bucket,403)
+      check(shares,503)
+      return shares.execute(req)
+    }
     if (req.op==='release') {
       check(pair?.[1].etag && typeof req.reservation==='string' && hex.test(req.reservation),403)
       const source=buckets.find(b=>reservations[b]?.owner===digest(req.reservation))
@@ -179,7 +187,7 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
   async function execute(req,onNew=()=>{}) {
     check(typeof req?.proof==='string' && hex.test(req.proof))
     const verifier=digest(req.proof)
-    if (['reserve','release','claim','open','publish','delegate'].includes(req.op)) {
+    if (['reserve','release','claim','open','publish','delegate','share'].includes(req.op)) {
       const next=pending.then(()=>update(req,verifier,onNew))
       pending=next.catch(error=>{
         if (!(error instanceof Failure) || error.status>=500 || error.status===409 && ['publish','delegate','claim'].includes(req.op)) accounts.clear()
@@ -289,8 +297,9 @@ export function storage({buckets,accessKeyId,secretAccessKey,activityPath}, clie
 
 export function http(service) {
   const limits=new Map()
-  let windowStart=Date.now(), total=0
+  let windowStart=Date.now(), total=0, buffered=0
   return createServer({requestTimeout:12000,headersTimeout:6000},async (req,res)=>{
+    let size=0
     const send=(status,body={})=>{
       res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
       res.end(JSON.stringify(body))
@@ -313,11 +322,15 @@ export function http(service) {
       check(++total<=6000,429)
       let body=''
       for await (const chunk of req) {
+        size+=chunk.length
+        buffered+=chunk.length
+        check(size<=9*1024*1024,413)
+        check(buffered<=24*1024*1024,429)
         body+=chunk.toString('latin1')
-        check(body.length<=262144,413)
       }
       let input
       try {input=JSON.parse(body)} catch {throw new Failure(400)}
+      check(size<=262144 || input?.op==='share' && ['invite','write','put'].includes(input.action),413)
       const onNew=()=>{
         const claims=(limits.get(ip)??0)+1
         limits.set(ip,claims)
@@ -326,6 +339,6 @@ export function http(service) {
       send(200,await service.execute(input,onNew))
     } catch (error) {
       send(error instanceof Failure ? error.status : 503)
-    }
+    } finally { buffered-=size }
   })
 }
