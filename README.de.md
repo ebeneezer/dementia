@@ -8,7 +8,9 @@ Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem versc
 
 **Tranche 3.5 · Build 3007 (0.3.7) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
-**Windows x64** wird auf dem separaten [Windows-Zweig](https://github.com/ebeneezer/dementia/tree/ci/windows-tranche-3-5) geprüft. Das unsignierte NSIS-Testpaket, die Prüfsumme und die offenen Geräteprüfungen sind im [Windows-Prüfstand](referenzen/Windows-Pruefstand.md) dokumentiert.
+[**Windows x64 herunterladen**](https://github.com/ebeneezer/dementia/releases/download/windows-preview/Dementia-Windows-x64.exe) · [SHA-256](https://github.com/ebeneezer/dementia/releases/download/windows-preview/SHA256SUMS)
+
+Die Windows-Vorabversion wird nach erfolgreichem Build und Installationstest automatisch aktualisiert. Sie wird auf dem separaten [Windows-Zweig](https://github.com/ebeneezer/dementia/tree/ci/windows-tranche-3-5) geprüft. Das unsignierte NSIS-Testpaket, die Prüfsumme und die offenen Geräteprüfungen sind im [Windows-Prüfstand](referenzen/Windows-Pruefstand.md) dokumentiert.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 

@@ -12,6 +12,7 @@ Dementia is a free, offline-first notes app for **macOS, Android and the web**. 
 
 | Platform | Download | Installation |
 | --- | --- | --- |
+| Windows | [Dementia-Windows-x64.exe](https://github.com/ebeneezer/dementia/releases/download/windows-preview/Dementia-Windows-x64.exe) | Unsigned x64 installer with WebView2. This link follows the latest tested Windows prerelease. |
 | macOS | [Dementia-Mac.zip](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) | Apple Silicon. Quit Dementia, unzip the archive and move the app to Applications. This preview is ad hoc signed and has not been notarized. |
 | Android | [Dementia.apk](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) | ARM64 debug build. Install it over the previous version to keep your notes. |
 | Web | [Dementia-Web.zip](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) | Serve the extracted files at the root of an HTTPS site or on localhost. Use the same browser profile and origin after updates. |

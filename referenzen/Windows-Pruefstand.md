@@ -2,6 +2,10 @@
 
 Stand 31. Dezember 2026 · Dementia 0.3.7 · Build 3007 · D-43, D-44 und D-45 in **Doing**
 
+[Aktueller Windows-Installer](https://github.com/ebeneezer/dementia/releases/download/windows-preview/Dementia-Windows-x64.exe) · [Aktuelle SHA-256](https://github.com/ebeneezer/dementia/releases/download/windows-preview/SHA256SUMS)
+
+Diese Links folgen dem jeweils letzten erfolgreichen Windows-Lauf. Die Angaben unten beziehen sich auf das archivierte Testpaket dieses Prüfstands.
+
 ## Paket und Belege
 
 | Merkmal | Ergebnis |
