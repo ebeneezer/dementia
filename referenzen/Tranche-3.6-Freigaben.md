@@ -12,9 +12,9 @@ Für jede Freigabe den Umfang aus dem aktuellen Bestand des Eigentümers ableite
 - Ein Ordner umfasst den gewählten Ordner, seine aktiven Unterordner, deren Notizen und die verknüpften Originale. Nach dem Verschieben oder Anlegen einer Notiz den Umfang neu berechnen. Vor einer Erweiterung des Empfängerkreises den Eigentümer darauf hinweisen.
 - Den Papierkorb und endgültig gelöschte Inhalte ausschließen. Gesperrte Inhalte blockieren die betroffene Freigabe. Bei mehrdeutigen Kennungen, unvollständiger Abstammung oder Zyklen keine Rechte ableiten.
 
-## Lokaler Prüfstand nach Build 3008
+## Testvorschau für Build 3009
 
-Die Testoberfläche wird mit `VITE_SHARING=1` gebaut. Sie benötigt den [erweiterten Vergabedienst](../server/README.md). Die freigegebenen Pakete und der Dienst auf Oldfire bleiben unverändert.
+Build 3009 aktiviert Freigaben für alle vier Vorschau-Clients. Er benötigt den [erweiterten Vergabedienst](../server/README.md). Verwenden Sie für die Erprobung separate Testbestände. Die Geräteabnahme steht noch aus.
 
 ### Bedienung
 
@@ -34,7 +34,7 @@ Die Testoberfläche wird mit `VITE_SHARING=1` gebaut. Sie benötigt den [erweite
 
 ### Tests und offene Abnahme
 
-`npm run test:sharing` baut die Testoberfläche in einem temporären Verzeichnis und startet den [Dreiertest](../tests/sharing-client.mjs) in Chromium. Mit `WEBKIT=1` läuft derselbe Test in WebKit. Der Test nutzt den echten lokalen HTTP-Dienst und simuliert S3. Er verwendet ausschließlich Testbestände. Die normalen Builds bleiben ohne Freigabeoberfläche.
+`npm run test:sharing` baut die Testoberfläche in einem temporären Verzeichnis und startet den [Dreiertest](../tests/sharing-client.mjs) in Chromium. Mit `WEBKIT=1` läuft derselbe Test in WebKit. Der Test nutzt den echten lokalen HTTP-Dienst und simuliert S3. Er verwendet ausschließlich Testbestände. Für einen lokalen Build ohne die Freigabeoberfläche kann `VITE_SHARING=0` gesetzt werden.
 
 Mit drei getrennten Browserprofilen in Chromium und WebKit geprüft wurden die Einladung, die Annahme, die Rollen, der direkte Zugriff auf einen Bildanhang, parallele Änderungen in verschiedenen Absätzen, der Entzug bei einem getrennten Bearbeiter, Wiederverbindung, Neustart, der fortbestehende Zugang des Lesers und die Beendigung für alle. Geprüft wurden auch spätere Ergänzungen in Unterordnern, Suche, Verschieben in beide Richtungen mit Abbruch, der Verweis auf den zuständigen Ordner, Rollenwechsel, Widerruf einer Einladung und Austritt.
 

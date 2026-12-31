@@ -15,8 +15,8 @@ import {Sharing,type Share,type Role} from './sharing'
 import type {Sync} from './sync'
 import './sharing.css'
 
-// Enable in acceptance builds while the independent device checks are pending.
-export const sharingEnabled=import.meta.env.VITE_SHARING==='1'
+// Sharing is enabled in the four preview clients. Local-only builds can opt out.
+export const sharingEnabled=import.meta.env.VITE_SHARING!=='0'
 const empty=()=>0
 const noop=()=>()=>{}
 export function useSharing(sync:Sync) {
