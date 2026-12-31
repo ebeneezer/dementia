@@ -85,6 +85,8 @@ Eine einzelne geöffnete Notiz lässt sich über **Notizoptionen** auch offline 
 
 Jede Datei lässt sich in eine Notiz einfügen. Für unterstützte Formate erscheinen Vorschauen direkt im Text. Alle weiteren Formate erhalten eine Dateikarte mit Name, Größe und einer Möglichkeit zum Öffnen oder Speichern. Das Original bleibt erhalten.
 
+**Mit Maus oder Trackpad.** Ab Build 3008 markiert ein gelber Rahmen die gesamte geöffnete Notiz als Ablageziel. Die Schreibposition bleibt beim Wechsel in den Finder oder Explorer erhalten. Eine oder mehrere Dateien lassen sich über dem Datum, am Rand, im Text oder auf einer freien Fläche ablegen. Die Originale erscheinen in der übergebenen Reihenfolge an der Schreibposition, auch in einer Tabellenzelle. Einmal **Rückgängig** entfernt die Gruppe. Im Papierkorb ist die Ablage gesperrt. Textauswahl und das Verschieben von Notizen und Ordnern bleiben unverändert.
+
 **Mac-App.** Nach der Wahl einer Aufnahmefunktion öffnet sich die Vorschau an der Büroklammer. Die Notiz bleibt ohne Abdunklung sichtbar. Der gelbe Strich markiert die Einfügestelle. Nur die eingebaute Kamera liefert das Bild, auch bei angeschlossenen USB-Kameras. **Einfügen** übernimmt die geprüfte Aufnahme. Escape oder ein Klick außerhalb der Vorschau bricht ab und bringt den Fokus zurück in die Notiz. Vorhandene Bilder und Dateien können Sie auch ohne eingebaute Kamera anhängen.
 
 Auf dem Telefon öffnet **Anhängen → Dokument scannen** die Kamera. Dementia erkennt die Seitenränder und korrigiert die Perspektive. Nach weiteren Aufnahmen fügt **Sichern** alle Seiten als ein Dokument an der Cursorposition ein.

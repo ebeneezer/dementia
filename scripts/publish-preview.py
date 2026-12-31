@@ -1,4 +1,5 @@
 """Publish a verified preview on Dev and GitHub. See README.md."""
+import argparse
 import ctypes
 import fcntl
 import hashlib
@@ -9,7 +10,6 @@ import re
 import shutil
 import ssl
 import subprocess
-import sys
 import tempfile
 import urllib.request
 import zipfile
@@ -36,7 +36,12 @@ def exchange(a, b):
 os.umask(0o077)
 lock = open('artifacts/.publish.lock', 'a')
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-release = Path(sys.argv[1])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('release', type=Path)
+parser.add_argument('--windows', action='store_true', help='Include the tested Windows preview on GitHub')
+args = parser.parse_args()
+release = args.release
+windows = release/'windows'/'Dementia-Windows-x64.exe' if args.windows else None
 version = json.loads(Path('src-tauri/tauri.conf.json').read_text())['version']
 major, minor, patch = map(int, version.split('.'))
 build = major * 1000000 + minor * 1000 + patch
@@ -84,12 +89,15 @@ check(set(assets) == {'/'+f for f in files if f!='sw.js'}, 'Offline-Dateiliste')
 with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as z:
     for name,file in files.items():
         z.write(file,name)
-(release/'SHA256SUMS').write_text(''.join(f'{sha(f.read_bytes())}  {f.name}\n' for f in [mac,archive,apk]))
+downloads = [mac, archive, apk]
+if windows:
+    downloads.append(windows)
+(release/'SHA256SUMS').write_text(''.join(f'{sha(f.read_bytes())}  {f.relative_to(release)}\n' for f in downloads))
 base = 'https://dev.ts.mraus.de:4174/'
 tls = ssl.create_default_context(cafile=str(Path.home()/'.local/state/dementia/preview/dev.ts.mraus.de.pem'))
 with tempfile.TemporaryDirectory(dir='artifacts') as directory:
     tmp = Path(directory)
-    github = github_preview.prepare(tmp/'github', build, version, log, mac, apk, archive)
+    github = github_preview.prepare(tmp/'github', build, version, log, mac, apk, archive, windows)
     shutil.copytree(web, tmp/'dist')
     # Already running tabs may still need lazy modules from their old build.
     for f in Path('dist/assets').iterdir():

@@ -2,15 +2,15 @@
 
 [English overview and contribution guide](README.md)
 
-Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel.
+Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel.
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3.5 · Build 3007 (0.3.7) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 3.5 · Build 3008 (0.3.8) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Builds vor Tranche 3 können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
-**Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
+**Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
-Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
+Die festen GitHub-Downloads funktionieren ohne Anmeldung. Das unsignierte Windows-Setup benötigt WebView2. Die [separate Windows-Vorschau](https://github.com/ebeneezer/dementia/releases/tag/windows-preview) kann zwischen gemeinsamen Veröffentlichungen aktualisiert werden. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
 
 ## Kamera und Scanner
 
@@ -28,7 +28,9 @@ Beim ersten Erkennen lädt die App etwa 9 MB Sprachdaten von GitHub für Deutsch
 
 ## Anhänge und Export
 
-- Über die Büroklammer Fotos, Videos oder Dateien auswählen oder Audio aufnehmen. Im Editor lassen sich auch Dateien ablegen und Bilder aus der Zwischenablage einfügen. Unter Android bei einer geteilten Datei das Ziel bestätigen. Bei einem vorübergehenden Lesefehler versucht die App einmal, den betroffenen Dateiteil erneut zu lesen.
+- Über die Büroklammer Fotos, Videos oder Dateien auswählen oder Audio aufnehmen. Bilder lassen sich auch aus der Zwischenablage einfügen. Unter Android bei einer geteilten Datei das Ziel bestätigen. Bei einem vorübergehenden Lesefehler versucht die App einmal, den betroffenen Dateiteil erneut zu lesen.
+- **Mit Maus oder Trackpad** den Cursor in die Notiz oder in eine Tabellenzelle setzen. Eine oder mehrere Dateien aus dem Finder oder Explorer auf die geöffnete Notiz ziehen. Innerhalb des gelben Rahmens können Sie überall loslassen, auch über dem Datum oder am Rand. Die Dateien erscheinen an der Schreibposition. **Rückgängig** entfernt die Gruppe in einem Schritt.
+- Abspielbare Videos zeigen das erste Bild in der Notiz und in der Liste, sofern der Videodecoder es bereitstellt.
 - In der Notizenliste unter **… → Anhänge** zwischen **Klein** und **Groß** wählen. Die Einstellung gilt für Bilder und PDF in allen Notizen auf diesem Gerät. Sie bleibt nach einem Neustart erhalten. Bis zur ersten Auswahl gelten die bisherigen Größen.
 - Einen Anhang öffnen. Der Stift öffnet das Namensfeld, der Papierkorb fragt vor dem Entfernen nach. Bilder und PDF-Seiten passen sich beim Drehen an. Mit zwei Fingern zoomen, mit einem Finger den vergrößerten Ausschnitt verschieben. Das Rahmensymbol setzt den Zoom zurück.
 - Unter Android führt das gelbe Teilen-Symbol zu **Auf Gerät sichern** und **Mit anderer App teilen**. Beide Aktionen geben das Original aus. Die zweite öffnet die Android-Auswahl und legt dafür eine vorübergehende lesbare Kopie im privaten App-Cache an. Auf Geräten ohne Teilen-Funktion sichert der Download-Pfeil das Original direkt.
@@ -111,7 +113,7 @@ Beim Start sehen Sie die Ordnerübersicht. Auf großen Bildschirmen stehen Notiz
 
 ## Arbeiten mit der Vorschau
 
-Die Notizenübersicht zeigt die Buildnummer links unten an. Alle drei Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
+Die Notizenübersicht zeigt die Buildnummer links unten an. Alle vier Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **… → Nach Datum gruppieren → Aus** blendet die Datumsüberschriften im aktuellen Ordner aus. **Standard** übernimmt wieder die Einstellung „Alle Ordner gruppieren“. Ordner mit eigener Wahl behalten sie. Angeheftete Notizen bleiben oben. Bei Titelsortierung pausiert die Gruppierung. Die App merkt sich beides auf dem Gerät.
 - **Unterordner am Desktop** direkt in der Seitenleiste benennen und mit der Eingabetaste bestätigen. Esc bricht ab. Eine Notiz lässt sich aus der Liste auf den Zielordner ziehen. Nach dem Duplizieren steht die Einfügemarke am Titelanfang der Kopie.
@@ -164,13 +166,15 @@ Nach dem erfolgreichen Lauf `gh run download <Laufnummer> -n android-start -D ar
 
 Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerechte](src-tauri/Entitlements.plist) in die Signatur ein. Die [Info.plist](src-tauri/Info.plist) enthält die Texte der Systemabfragen. Der [Mac-Test](scripts/test-macos.sh) prüft beide Texte und liest mit `codesign` die Kamera- und Audioeingangsrechte direkt aus der signierten App. Der [native Auswahltest](tests/mac-camera.m) prüft sechs Reihenfolgen mit einer internen und zwei simulierten USB-Kameras. Die [Oberflächentests](tests/mac-camera.spec.ts) prüfen Einfügen, Wiederholen, Abbrechen und den Fehlerfall ohne eingebaute Kamera. Die endgültige Prüfung der installierten App mit Bild und Ton bleibt Teil der Geräteprüfung.
 
-### Gemeinsame Veröffentlichung auf Dev
+### Gemeinsame Veröffentlichung auf GitHub und Dev
 
 Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
 
-Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3007` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+Für eine gemeinsame GitHub-Veröffentlichung den geprüften Windows-Installer in `windows/Dementia-Windows-x64.exe` unterhalb des Build-Verzeichnisses ablegen. Mit `--windows` prüft das Werkzeug Version, abgeschlossenen Installationstest, gemeinsamen Quellstand und Prüfsumme gegen die separate Windows-Vorschau.
 
-[Die GitHub-Veröffentlichung](scripts/github_preview.py) lädt die drei Pakete unter gleichbleibenden Namen mit SHA-256-Prüfsummen in einen Entwurf für `build-<Nummer>`. Die Commit-ID stammt aus dem Mac-Protokoll. Erst nach der Prüfung aller Dateien und der Dev-Vorschau wird der Release als „Latest“ veröffentlicht. Der Titel kennzeichnet die Vorschau. Die [festen GitHub-Links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) folgen diesem Release. Der nächste Build benötigt eine höhere Nummer.
+Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3008 --windows` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+
+[Die GitHub-Veröffentlichung](scripts/github_preview.py) lädt die Pakete unter gleichbleibenden Namen mit SHA-256-Prüfsummen in einen Entwurf für `build-<Nummer>`. Die Commit-ID stammt aus dem Mac-Protokoll. Erst nach der Prüfung aller Dateien und der Dev-Vorschau wird der Release als „Latest“ veröffentlicht. Der Titel kennzeichnet die Vorschau. Die [festen GitHub-Links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) folgen diesem Release. Der nächste Build benötigt eine höhere Nummer.
 
 ### Mac-Vorschau installieren
 
