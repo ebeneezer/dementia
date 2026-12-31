@@ -1,4 +1,4 @@
-"""Publish one verified preview on Dev. Usage: python3 scripts/publish-preview.py artifacts/Tranche-2-Build-2005"""
+"""Publish a verified preview on Dev and GitHub. See README.md."""
 import ctypes
 import fcntl
 import hashlib
@@ -14,6 +14,7 @@ import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
+import github_preview
 
 
 def check(ok, message):
@@ -76,6 +77,7 @@ base = 'https://dev.ts.mraus.de:4174/'
 tls = ssl.create_default_context(cafile=str(Path.home()/'.local/state/dementia/preview/dev.ts.mraus.de.pem'))
 with tempfile.TemporaryDirectory(dir='artifacts') as directory:
     tmp = Path(directory)
+    github = github_preview.prepare(tmp/'github', build, version, log, mac, apk, archive)
     shutil.copytree(web, tmp/'dist')
     # Already running tabs may still need lazy modules from their old build.
     for f in Path('dist/assets').iterdir():
@@ -102,4 +104,5 @@ with tempfile.TemporaryDirectory(dir='artifacts') as directory:
         for source,target in reversed(changed):
             exchange(source,target)
         raise
+    github_preview.publish(*github)
 print('Build',build,'über HTTPS geprüft,',len(files),'Webdateien sowie Startseite, Mac-ZIP und Android-APK')

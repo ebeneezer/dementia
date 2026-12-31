@@ -4,7 +4,11 @@ Eine offline nutzbare Notiz-App für Web, macOS und Android mit optionalem versc
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3 · Build 3001 (0.3.1) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://dev.ts.mraus.de:4174/Dementia-Mac.zip) und [Android](https://dev.ts.mraus.de:4174/Dementia.apk) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Ältere Clients können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 3 · Build 3001 (0.3.1) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk) gemeinsam aktualisieren, bevor Sie den ersten Anhang einfügen. Ältere Clients können diese Notizen nicht öffnen. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+
+**Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
+
+Bitte im Browser bei GitHub mit Zugang zum privaten Repository anmelden. Das Web-ZIP ist für den Betrieb auf einem HTTPS-Server bestimmt. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand.
 
 ## Anhänge und Export
 
@@ -117,11 +121,13 @@ Das normale und das runde Android-Symbol verwenden den Graphitverlauf der Mac-Ap
 
 Web, Mac und Android immer gemeinsam aktualisieren. In einem getrennten Build-Verzeichnis bauen, da die laufende Vorschau aus `dist/` und `artifacts/` liest. Für den geprüften Programmstand alle Pakete, das entpackte Webpaket in `web/` und das Protokoll des passenden Mac-Laufs in `mac-build.log` zusammen ablegen. Die Versionsnummern von Tauri, npm und Cargo müssen übereinstimmen.
 
-Nach der Abnahme mit gesetztem `ANDROID_HOME` auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3001` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+Nach der Abnahme mit gesetztem `ANDROID_HOME` und angemeldeter GitHub-CLI (`gh`) auf Dev beispielsweise `python3 scripts/publish-preview.py artifacts/Tranche-3-Build-3001` aufrufen. Das Werkzeug prüft die Pakete vor dem Austausch, gleicht danach die Startseite, alle Webdateien und beide Downloads per HTTPS ab und stellt bei einer Abweichung die vorherigen Dateien wieder her. Zum Schluss das Update im bestehenden Browserprofil mit einer Testnotiz und einem Offline-Start prüfen. Die installierten Apps per Update ersetzen.
+
+[Die GitHub-Veröffentlichung](scripts/github_preview.py) lädt die drei Pakete unter gleichbleibenden Namen mit SHA-256-Prüfsummen in einen Entwurf für `build-<Nummer>`. Die Commit-ID stammt aus dem Mac-Protokoll. Erst nach der Prüfung aller Dateien und der Dev-Vorschau wird der Release als „Latest“ veröffentlicht. Der Titel kennzeichnet die Vorschau. Die [festen GitHub-Links](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases) folgen diesem Release. Der nächste Build benötigt eine höhere Nummer.
 
 ### Mac-Vorschau installieren
 
-Auf einem Mac mit Apple Silicon das ZIP vom Vorschau-Server unter `/Dementia-Mac.zip` laden und entpacken. Eine offene Vorversion beenden, `Dementia.app` nach „Programme“ ziehen und dort öffnen. Xcode wird nur zum Bauen benötigt. Für die nicht notarisierte Vorschau kann beim ersten Öffnen eine Bestätigung erforderlich sein. Hierzu die [Hinweise von Apple](https://support.apple.com/de-de/102445) beachten.
+Auf einem Mac mit Apple Silicon das [aktuelle ZIP von GitHub](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) laden und entpacken. Eine offene Vorversion beenden, `Dementia.app` nach „Programme“ ziehen und dort öffnen. Xcode wird nur zum Bauen benötigt. Für die nicht notarisierte Vorschau kann beim ersten Öffnen eine Bestätigung erforderlich sein. Hierzu die [Hinweise von Apple](https://support.apple.com/de-de/102445) beachten.
 
 Für das Mac-Symbol verwendet [die macOS-Konfiguration](src-tauri/tauri.macos.conf.json) ab Build 1010 zusätzlich ein [Icon-Composer-Dokument](src-tauri/icons/Dementia.icon/icon.json). Die Papiergrafik ist eine unveränderte Kopie der 1024-Pixel-Vorlage aus `assets/`. Xcode 26 kompiliert die Ebenen in `Assets.car`. Das klassische `icon.icns` bleibt für ältere Systeme im Paket.
 
