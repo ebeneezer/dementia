@@ -60,7 +60,7 @@ button:disabled { opacity: .33; cursor: default }
 button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px }
 svg { flex-shrink: 0; width: 19px; height: 19px; stroke-width: 1.75 }
 .workspace { display: grid; grid-template-columns: clamp(178px, 18vw, 270px) clamp(232px, 23vw, 332px) 1fr; height: 100dvh }
-section { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--canvas) }
+:where(.workspace) > section { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--canvas) }
 .folders { background: var(--sidebar); border-right: 1px solid var(--line) }
 .notes { border-right: 1px solid var(--line) }
 header, footer { flex-shrink: 0; display: flex; align-items: center; gap: 3px; padding: 0 14px }
@@ -189,7 +189,7 @@ aside { z-index: 7; position: fixed; bottom: 65px; left: 50%; transform: transla
     display: block; position: fixed; inset: var(--visible-top, 0px) 0 auto; overflow: clip;
     height: var(--visible-height, 100vh); height: var(--visible-height, 100dvh)
   }
-  section {
+  :where(.workspace) > section {
     position: absolute; inset: 0; padding-top: env(safe-area-inset-top);
     visibility: hidden; pointer-events: none; transform: translateX(100%);
     transition: transform .24s ease-out, visibility .24s
@@ -238,7 +238,7 @@ aside { z-index: 7; position: fixed; bottom: 65px; left: 50%; transform: transla
   .tiptap p[data-style=title] { font-size: 28px }
   .check[aria-checked=true]::before { border-color: var(--gold); background: var(--gold) }
 }
-@media (prefers-reduced-motion: reduce) { section { transition: none } }
+@media (prefers-reduced-motion: reduce) { :where(.workspace) > section { transition: none } }
 
 /* Folder tree and context menus */
 .libraryItem { position: relative; min-width: 0; -webkit-touch-callout: none }
