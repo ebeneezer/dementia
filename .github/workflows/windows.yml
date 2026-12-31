@@ -139,3 +139,23 @@ jobs:
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
+
+  publish:
+    needs: [issuer, windows, installed]
+    if: github.repository == 'ebeneezer/dementia' && github.ref == 'refs/heads/ci/windows-tranche-3-5'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: windows-preview
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Geprüften Windows-Installer und SHA-256 veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/publish-windows.py
