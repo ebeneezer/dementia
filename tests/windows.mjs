@@ -1,3 +1,4 @@
+import * as desktop from './desktop.ts'
 import {chromium,expect} from '@playwright/test'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
@@ -53,7 +54,6 @@ try {
     await window.__TAURI_INTERNALS__.invoke('languages'),
     await window.__TAURI_INTERNALS__.invoke('regional_locale'),document.documentElement.lang]))
   if(['shoppingList','addApples','findApples','project'].includes(phase)){
-    const desktop=await import('./desktop.ts')
     await expect(page.locator('html')).toHaveAttribute('lang',/^de/)
     if(phase==='shoppingList'){
       await desktop.action(page,'Neuer Ordner').click()
@@ -75,7 +75,7 @@ try {
       assert.equal(await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke('regional_locale')),'de-AT')
       console.log('Offline restart, accessible names and regional date OK',formatted)
     }
-    await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+    await desktop.waitForSave(page)
   } else if(phase==='pairing'){
     const {pairing}=await import('./windows-pairing.mjs')
     await pairing(page)
@@ -83,7 +83,7 @@ try {
     const features=await import('./windows-media.mjs')
     if(phase==='offlineOCR' || phase==='ocr') await features.ocr(page,phase==='offlineOCR')
     else await features[phase](page,name=>features.saveDialog(app.pid,name))
-    await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+    await desktop.waitForSave(page)
   } else if(phase==='missing'){
     await expect(page.locator('.startup[role=alert]')).toBeVisible()
     await expect(edit).toHaveCount(0)

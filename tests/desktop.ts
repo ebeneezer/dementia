@@ -1,5 +1,11 @@
 import {expect, type Locator, type Page} from '@playwright/test'
 
+// Playwright bypasses the unsaved-changes warning on reload and close.
+// Wait for the same guard that protects a user from losing pending edits.
+export async function waitForSave(page:Page) {
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})),undefined,{timeout:5000})
+}
+
 export const action = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
 export const note = (page:Page) => page.getByRole('textbox',{name:'Notiz',exact:true})
 export const rows = (page:Page) => page.locator('.row')
@@ -131,7 +137,7 @@ export async function project(page:Page) {
   await action(page,'In den Papierkorb').click()
   await page.locator('.trash').click()
   await menu(page,folder(page,'Archiv'),'Wiederherstellen')
-  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await waitForSave(page)
   await page.context().setOffline(true)
   await page.reload()
   await folder(page,'Archiv').click()

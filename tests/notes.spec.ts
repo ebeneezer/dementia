@@ -1,5 +1,5 @@
 import { chromium, test, expect, type Page } from '@playwright/test'
-import {shoppingList,addApples,findApples} from './desktop'
+import {shoppingList,addApples,findApples,waitForSave} from './desktop'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const editor = (page: Page) => page.getByRole('textbox', { name: 'Notiz', exact: true })
@@ -124,10 +124,12 @@ async function shopping(page: Page, touch: boolean) {
   await page.reload()
   if (touch) await page.locator('.folders .folder').tap()
   await shoppingList(page,touch)
+  await waitForSave(page)
   await page.close()
   const second = await context.newPage()
   await second.goto('/')
   await addApples(second,touch)
+  await waitForSave(second)
   await second.close()
   const third = await context.newPage()
   await third.goto('/')
@@ -148,8 +150,7 @@ test('D-04 · volles Chromium-Kontingent bewahrt den letzten Stand bis zum Wiede
     const page = initial.pages()[0]
     await open(page)
     await startNote(page, 'Einkauf')
-    // Playwright automatically accepts the unsaved-changes warning on reload.
-    await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})),undefined,{timeout:5000})
+    await waitForSave(page)
     await page.reload()
     await expect(editor(page).locator('p')).toHaveText(['Einkauf',''])
   } finally {

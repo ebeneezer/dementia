@@ -1,6 +1,6 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
 
-import {action,note,rows,folder,menu,nameItem,subfolder,write,format,editTable,project} from './desktop'
+import {action,note,rows,folder,menu,nameItem,subfolder,write,format,editTable,project,waitForSave} from './desktop'
 
 async function touchMenu(page:Page,item:Locator,name:string) {
   const box = (await item.boundingBox())!
@@ -154,8 +154,7 @@ test('Papierkorb bestätigt endgültiges Löschen separat',async ({page}) => {
   await expect(rows(page)).toHaveCount(1)
   await menu(page,rows(page),'Endgültig löschen')
   await action(page,'Endgültig löschen').click()
-  // Playwright automatically accepts the unsaved-changes warning on reload.
-  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})),undefined,{timeout:5000})
+  await waitForSave(page)
   await page.reload()
   await page.locator('.trash').click()
   await expect(rows(page)).toHaveCount(0)
@@ -380,6 +379,7 @@ test('Verschachtelte Nummerierung und Listentypen per Tastatur',async ({page}) =
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await page.keyboard.type('* Punkt')
+  await waitForSave(page)
   await page.reload()
   await expect(p.nth(1)).toHaveAttribute('data-number','1')
   await expect(p.nth(2)).toHaveAttribute('data-number','1')
