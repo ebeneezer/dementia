@@ -80,7 +80,8 @@ export async function pdf(store:Store,note:Note) {
       if(!r.file) {text.push(formatted(r));continue}
       const file=r.file
       flush()
-      if(previewType(file)) {
+      const kind=previewType(file)
+      if(kind==='photo' || kind==='pdf') {
         const preview=await drawPreview(store,file,1300).catch(()=>null)
         if(preview) stack.push({image:preview.canvas.toDataURL(),fit:[file.small?Math.min(120,width):width,440]})
       }

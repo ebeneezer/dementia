@@ -10,7 +10,7 @@ import type {Attachment} from './model'
 import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
 import {drawPreview,previewType} from './preview'
 import {saveFile,shareFile} from './files'
-import {android} from './platform'
+import {android,macApp} from './platform'
 import {pickMedia} from './AndroidShare'
 import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
@@ -137,6 +137,31 @@ export function fileNode(actions:FileActions) {
         },
         props:{
           decorations:state=>pending.getState(state),
+          handleScrollToSelection(view) {
+            if(!macApp || view.composing) return false
+            const {selection}=view.state
+            const {$from}=selection
+            if(!(selection instanceof TextSelection) || !selection.empty || $from.parent.content.size ||
+              !$from.depth || !$from.index(-1) ||
+              $from.node(-1).child($from.index(-1)-1).lastChild?.type.name!=='attachment') return false
+            // WKWebView can paint the previous inline object's caret in the
+            // empty line. Refresh only the native range after layout, keeping
+            // the editor selection, document and undo history intact.
+            queueMicrotask(()=>{
+              if(view.isDestroyed || view.composing || !view.hasFocus() || !view.state.selection.eq(selection)) return
+              const native=view.dom.ownerDocument.getSelection()
+              if(!native?.isCollapsed || !native.rangeCount || !view.dom.contains(native.anchorNode)) return
+              const page=view.dom.closest('.page')
+              if(page) {
+                const gap=page.getBoundingClientRect().bottom-view.coordsAtPos(selection.head).bottom
+                if(gap<24) page.scrollTop+=24-gap
+              }
+              const range=native.getRangeAt(0).cloneRange()
+              native.removeAllRanges()
+              native.addRange(range)
+            })
+            return false
+          },
           handleDrop(view,event) {
             const files=Array.from(event.dataTransfer?.files ?? [])
             if(!files.length) return false
@@ -258,6 +283,7 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
 export function Thumbnail({file,store}:{file:Attachment;store:Store}) {
   const ref=useRef<HTMLSpanElement>(null)
   useEffect(()=>{
+    if(!previewType(file)) return
     let active=true
     const draw=()=>void drawPreview(store,file,118).then(({canvas})=>{
       if(active) ref.current?.replaceChildren(canvas)
@@ -267,8 +293,8 @@ export function Thumbnail({file,store}:{file:Attachment;store:Store}) {
     observer.observe(ref.current!)
     window.addEventListener('media-ready',ready)
     return ()=>{active=false;observer.disconnect();window.removeEventListener('media-ready',ready)}
-  },[store,file.id])
-  return <span className="thumbnail" ref={ref} aria-hidden="true"><Paperclip/></span>
+  },[store,file.id,file.mime,file.name])
+  return <span className={previewType(file)==='video'?'thumbnail video':'thumbnail'} ref={ref} aria-hidden="true"><Paperclip/></span>
 }
 
 export function FileDialog({selected,store,close}:{selected:SelectedFile;store:Store;close:()=>void}) {
@@ -286,6 +312,7 @@ export function FileDialog({selected,store,close}:{selected:SelectedFile;store:S
   const zoom=useRef<ReturnType<typeof previewZoom>>(undefined)
   const rename=useRef<HTMLInputElement>(null)
   const kind=previewType(file)
+  const zoomable=kind==='photo'||kind==='pdf'
   const canShare=!!android || !!(data && navigator.canShare?.({files:[data]}))
   const extension=file.name.lastIndexOf('.')
   const split=extension>0 && file.name.length-extension<=12 ? extension : file.name.length
@@ -318,15 +345,16 @@ export function FileDialog({selected,store,close}:{selected:SelectedFile;store:S
     let active=true,url=''
     setProblem('')
     setZoomed(false)
-    if(kind) void drawPreview(store,file,2048,page,data).then(result=>{
+    if(zoomable) void drawPreview(store,file,2048,page,data).then(result=>{
       if(!active) return
       stage.replaceChildren(result.canvas)
       setPages(result.pages)
       zoom.current=previewZoom(stage,result.canvas,setZoomed)
     }).catch(()=>{if(active)setProblem(t('Keine Vorschau verfügbar.'))})
-    else if(/^(audio|video)\//.test(data.type)) {
+    else if(kind==='video' || /^(audio|video)\//.test(data.type)) {
       const media=document.createElement(data.type.startsWith('audio')?'audio':'video')
       media.controls=true
+      if(media instanceof HTMLVideoElement) media.playsInline=true
       media.src=url=URL.createObjectURL(data)
       stage.replaceChildren(media)
     }
@@ -337,7 +365,7 @@ export function FileDialog({selected,store,close}:{selected:SelectedFile;store:S
       stage.replaceChildren()
       if(url) URL.revokeObjectURL(url)
     }
-  },[page,store,file,data,kind])
+  },[page,store,file,data,kind,zoomable])
 
   function change(remove=false) {
     if(!editor.isDestroyed && (remove || safeName(name)!==file.name)) {
@@ -390,7 +418,7 @@ export function FileDialog({selected,store,close}:{selected:SelectedFile;store:S
       </>}
     </form>
     <div className="viewerBody" inert={overlay}>
-      <div ref={display} className="fileDisplay" data-zoomable={!!kind} tabIndex={kind?0:undefined} aria-label={file.name}/>
+      <div ref={display} className="fileDisplay" data-zoomable={zoomable} tabIndex={zoomable?0:undefined} aria-label={file.name}/>
       {data && !kind && !/^(audio|video)\//.test(data.type) && <span className="filePlaceholder"><FileText/>{file.name}</span>}
       {zoomed && <button className="resetZoom" aria-label={t('Ansicht zurücksetzen')} title={t('Ansicht zurücksetzen')}
         onPointerUp={e=>{

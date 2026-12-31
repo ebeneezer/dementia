@@ -1,9 +1,8 @@
-import {invoke,isTauri} from '@tauri-apps/api/core'
-import {android} from './platform'
+import {invoke} from '@tauri-apps/api/core'
 
 // The two native clients share the same bundle. Browsers (including Safari on
 // macOS) keep using the browser's own capture and permission controls.
-export const macCamera=isTauri() && !android && (/^Mac/.test(navigator.platform) || /Macintosh/.test(navigator.userAgent))
+export {macApp as macCamera} from './platform'
 
 export async function openBuiltInCamera(canvas:HTMLCanvasElement,signal:AbortSignal,
   failed:(error:unknown)=>void,film=false) {

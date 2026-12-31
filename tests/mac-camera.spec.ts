@@ -86,6 +86,34 @@ test('Mac – kompakte Vorschau, neu aufnehmen und Original am Cursor einfügen'
   expect(await page.evaluate(()=>(window as any).cam)).toMatchObject({stills:2,closes:[1,2],audio:0})
 })
 
+test('Mac – Enter nach dem letzten Bild zeigt die leere Schreibzeile vor dem ersten Zeichen',async({page})=>{
+  const editor=page.locator('.ProseMirror')
+  await page.keyboard.press('End')
+  for(let i=0;i<15;i++) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText('Absatz '+i)
+  }
+  await page.keyboard.press('Enter')
+  await capture(page)
+  await button(page,'Auslösen').click()
+  await button(page,'Einfügen').click()
+  await expect(editor.locator('.attachment canvas')).toBeVisible()
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Enter')
+  const line=editor.locator('p').last()
+  await expect(line).toHaveText('')
+  await expect.poll(()=>line.evaluate(p=>{
+    const sel=getSelection()
+    const rect=p.getBoundingClientRect()
+    const area=p.closest('.page')!.getBoundingClientRect()
+    return sel?.isCollapsed && sel.anchorNode===p && sel.anchorOffset===0 &&
+      rect.height>0 && rect.top>=area.top && rect.bottom<=area.bottom-12
+  })).toBe(true)
+  await page.keyboard.insertText('Unter dem Foto')
+  await expect(line).toHaveText('Unter dem Foto')
+  await expect(editor.locator('p:has(.attachment) + p')).toHaveText('Unter dem Foto')
+})
+
 test('Mac – Abbruch durch Außenklick und Escape, danach in dieselbe Tabellenzelle einfügen',async({page})=>{
   await button(page,'Tabelle einfügen').click()
   const cell=page.locator('.ProseMirror td').first()
@@ -155,7 +183,21 @@ test('Mac – Videovorschau und Einfügen mit synthetischem Bild und Ton',async(
   await expect(page.locator('.macCapture video')).toBeVisible()
   await expect.poll(()=>page.locator('.macCapture video').evaluate(e=>(e as HTMLVideoElement).videoWidth)).toBe(800)
   await button(page,'Einfügen').click()
-  await expect(page.locator('.attachment')).toBeVisible()
+  await expect(page.locator('.attachment.video canvas')).toHaveJSProperty('width',800)
+  await expect(page.locator('.thumbnail.video canvas')).toBeVisible()
+  for(const canvas of await page.locator('.video canvas').all()) {
+    // The test camera has a light centre stripe with a dark frame on both sides.
+    expect(await canvas.evaluate(element=>{
+      const image=element as HTMLCanvasElement
+      const ctx=image.getContext('2d')!
+      const red=(x:number)=>ctx.getImageData(x,image.height/2,1,1).data[0]
+      return red(image.width/2)-red(1)
+    })).toBeGreaterThan(100)
+  }
+  await page.locator('.attachment.video').click()
+  await expect(page.locator('.fileDisplay video[controls]')).toBeVisible()
+  await expect(page.locator('.fileDisplay')).toHaveAttribute('data-zoomable','false')
+  await button(page,'Fertig').click()
   expect(await page.evaluate(()=>(window as any).cam)).toMatchObject({audio:1,videoRequests:0,closes:[1]})
 })
 

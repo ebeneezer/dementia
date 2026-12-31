@@ -97,7 +97,7 @@ test('Foto und Video erst nach Freigabe am Cursor einfügen, Kamera schließen',
   await open(page)
   await capture(page,'Foto aufnehmen')
   await button(page,'Auslösen').click()
-  await expect(page.locator('.scanSheet img')).toBeVisible()
+  await expect(page.getByRole('img',{name:'Bild prüfen'})).toBeVisible()
   await expect.poll(()=>page.evaluate(()=>(window as any).stream.active)).toBe(false)
   await button(page,'Abbrechen').click()
   await expect(page.locator('.attachment')).toHaveCount(0)
@@ -113,9 +113,98 @@ test('Foto und Video erst nach Freigabe am Cursor einfügen, Kamera schließen',
   await expect.poll(()=>page.locator('.capture video[controls]').evaluate(e=>(e as HTMLVideoElement).videoWidth)).toBe(640)
   await button(page,'Einfügen').click()
   await expect(page.locator('.attachment')).toHaveCount(2)
+  const poster=page.locator('.attachment.video canvas')
+  await expect(poster).toHaveJSProperty('width',640)
+  await expect(poster).toHaveJSProperty('height',480)
   await expect.poll(()=>page.evaluate(()=>(window as any).stream.active)).toBe(false)
+  await page.context().setOffline(true)
   await page.reload()
   await expect(page.locator('.attachment')).toHaveCount(2)
+  await expect(poster).toBeVisible()
+  await poster.click()
+  const player=page.locator('.fileDisplay video[controls]')
+  await expect(player).toHaveJSProperty('videoWidth',640)
+  await expect(player).toHaveJSProperty('paused',true)
+})
+
+test('Standbild und Freigabe am Auslöser, auch wenn das JPEG noch aussteht',async({page,browserName})=>{
+  test.skip(browserName!=='chromium','Kamerastream aus einem Canvas')
+  await page.setViewportSize({width:390,height:780})
+  await open(page,true)
+  await page.evaluate(()=>{
+    const encode=HTMLCanvasElement.prototype.toBlob
+    const pending:((fail?:boolean)=>Promise<void>)[]=[]
+    HTMLCanvasElement.prototype.toBlob=function(callback,type,quality) {
+      if(type!=='image/jpeg' || this.width!==640) return encode.call(this,callback,type,quality)
+      pending.push(fail=>new Promise<void>(resolve=>{
+        const done=(blob:Blob|null)=>{callback(blob);resolve()}
+        if(fail) done(null)
+        else encode.call(this,done,type,quality)
+      }))
+    }
+    let shots=0
+    Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+      const live=document.createElement('canvas')
+      live.width=640;live.height=480
+      const ctx=live.getContext('2d')!
+      const stream=live.captureStream(20)
+      ctx.fillStyle=++shots===1?'red':'blue'
+      const timer=setInterval(()=>{
+        ctx.fillRect(0,0,640,480)
+        if(!stream.active) clearInterval(timer)
+      },30)
+      Object.assign(window,{stream,pending})
+      return stream
+    }}})
+  })
+  await capture(page,'Foto aufnehmen')
+  const still=page.locator('.scanSheet canvas')
+  const release=(index:number,fail=false)=>page.evaluate(({index,fail})=>
+    (window as any).pending[index](fail),{index,fail})
+  async function take(count:number) {
+    await button(page,'Auslösen').click()
+    await page.waitForFunction(count=>(window as any).pending.length===count,count)
+    await expect(page.getByText('Kamera wird geöffnet …')).toHaveCount(0)
+    await expect(still).toBeVisible()
+    await expect(button(page,'Einfügen')).toBeEnabled()
+    await expect(button(page,'Neu aufnehmen')).toBeEnabled()
+    expect(await page.evaluate(()=>(window as any).stream.active)).toBe(false)
+  }
+  await take(1)
+  await button(page,'Neu aufnehmen').click()
+  await take(2)
+  await release(0)
+  await page.setViewportSize({width:780,height:390})
+  await expect(still).toBeInViewport({ratio:1})
+  expect(await still.evaluate(c=>(c as HTMLCanvasElement).getContext('2d')!.getImageData(20,20,1,1).data[2])).toBeGreaterThan(240)
+  await button(page,'Einfügen').click()
+  await expect(page.getByRole('status').filter({hasText:'Bild wird verarbeitet'})).toBeVisible()
+  await expect(page.locator('.attachment')).toHaveCount(0)
+  await release(1)
+  await expect(page.locator('.attachment canvas')).toBeVisible()
+  await expect(page.locator('.attachment')).toHaveCount(1)
+  expect(await page.locator('.attachment canvas').evaluate(c=>
+    (c as HTMLCanvasElement).getContext('2d')!.getImageData(20,20,1,1).data[2])).toBeGreaterThan(240)
+  await capture(page,'Foto aufnehmen')
+  await take(3)
+  await button(page,'Einfügen').click()
+  await release(2,true)
+  await expect(page.locator('.capture [role=alert]')).toContainText('nicht verarbeitet')
+  await expect(still).toBeVisible()
+  await button(page,'Einfügen').click()
+  await button(page,'Abbrechen').click()
+  await release(3)
+  await expect(page.locator('.capture')).toHaveCount(0)
+  await expect(page.locator('.attachment')).toHaveCount(1)
+
+  // The scanner can work on the captured pixels directly, without a JPEG round trip.
+  await capture(page,'Dokument scannen')
+  await button(page,'Auslösen').click()
+  await expect(button(page,'Ecke 1')).toBeVisible()
+  await expect(still).toHaveJSProperty('width',640)
+  await button(page,'Drehen').click()
+  await expect(page.locator('.scanSheet img')).toHaveJSProperty('naturalWidth',480)
+  await button(page,'Abbrechen').click()
 })
 
 test('Dokument mit zwei Seiten, Ränder, Perspektive und Drehung im Telefonformat',async({page})=>{
