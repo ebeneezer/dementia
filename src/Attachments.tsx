@@ -63,12 +63,13 @@ export async function insertFiles(editor:Editor,actions:FileActions,files:File[]
   } finally {actions.busy(-1)}
 }
 
+const hasMouse=()=>matchMedia('(any-pointer: fine)').matches || !navigator.maxTouchPoints
+
 // Capture file drags before ProseMirror paints a drop cursor or moves the
 // selection. Text and internal drags still belong to the editor.
 export function watchFileDrops(page:HTMLElement,editor:Editor|null,actions:FileActions) {
   const clear=()=>page.classList.remove('fileDrop')
-  const canDrop=()=>!page.closest('[inert]') &&
-    (matchMedia('(any-pointer: fine)').matches || !navigator.maxTouchPoints)
+  const canDrop=()=>!page.closest('[inert]') && hasMouse()
   // Switching to Finder or Explorer can blur the editor before the browser
   // delivers the last selectionchange. Preserve that last visible caret.
   const rememberCaret=()=>{
@@ -162,6 +163,11 @@ export function fileNode(actions:FileActions) {
           if(pos===undefined || !editor.isEditable) return
           editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc,pos)))
           actions.open({editor,file,position:getPos})
+        }
+        // WebKit can scroll back to the old selection on mousedown. Let the
+        // completed click select the attachment and open it in one step.
+        dom.onmousedown=event=>{
+          if(event.button===0 && !event.shiftKey && hasMouse()) event.preventDefault()
         }
         dom.oncontextmenu=open
         dom.onclick=open

@@ -218,6 +218,24 @@ test('D-12 · Dateiablage über anderem Text und Abbruch lassen die Schreibposit
   await expect(page.locator('.tiptap p').last()).toHaveText('Hier')
 })
 
+test('D-12 · Nach dem Ablegen zwei große Bilder nacheinander öffnen',async({page})=>{
+  await open(page)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Bilder')
+  await page.keyboard.press('Enter')
+  await page.locator('.page time').drop({files:['Oben.png','Unten.png'].map(name=>
+    ({name,mimeType:'image/png',buffer:png}))})
+  const images=page.locator('.attachment.photo')
+  await expect(images).toHaveCount(2)
+  for(const image of await images.all()) {
+    await image.evaluate(el=>el.scrollIntoView({block:'center'}))
+    await image.click()
+    await expect(page.locator('.viewerName')).toHaveText((await image.getAttribute('title'))!)
+    await button(page,'Fertig').click()
+    await expect(page.locator('.attachmentViewer')).toHaveCount(0)
+  }
+})
+
 test('D-12 · Dateiablage lässt Textbewegungen und Papierkorb in Ruhe',async({page})=>{
   await open(page)
   await button(page,'Neue Notiz').click()
