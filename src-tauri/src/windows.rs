@@ -2,7 +2,8 @@ use dementia_core::{Result, Vault};
 use windows_sys::Win32::{
     Foundation::{GetLastError, ERROR_NOT_FOUND},
     Security::Credentials::{
-        CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
+        CredDeleteW, CredFree, CredReadW, CredWriteW, CREDENTIALW, CRED_PERSIST_LOCAL_MACHINE,
+        CRED_TYPE_GENERIC,
     },
 };
 use zeroize::{Zeroize, Zeroizing};
@@ -14,14 +15,19 @@ pub fn vault(_: &tauri::AppHandle, empty: bool) -> Result<Vault> {
         .encode_utf16()
         .chain([0])
         .collect();
-    if let Some(vault) = read(&target)? {
-        return Ok(vault);
+    if let Some(bytes) = read(&target)? {
+        return Vault::from_key(&*bytes);
     }
     if !empty {
         return Err("missing-key");
     }
     let mut key = Zeroizing::new([0u8; 32]);
     getrandom::getrandom(&mut *key).map_err(|_| "random")?;
+    write(&mut target, &mut key)?;
+    Vault::from_key(&*read(&target)?.ok_or("keystore")?)
+}
+
+fn write(target: &mut [u16], key: &mut [u8; 32]) -> Result<()> {
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
         TargetName: target.as_mut_ptr(),
@@ -34,10 +40,10 @@ pub fn vault(_: &tauri::AppHandle, empty: bool) -> Result<Vault> {
     if unsafe { CredWriteW(&credential, 0) } == 0 {
         return Err("keystore");
     }
-    read(&target)?.ok_or("keystore")
+    Ok(())
 }
 
-fn read(target: &[u16]) -> Result<Option<Vault>> {
+fn read(target: &[u16]) -> Result<Option<Zeroizing<[u8; 32]>>> {
     let mut credential = std::ptr::null_mut();
     // SAFETY: target includes its trailing NUL. On success Windows owns the
     // returned allocation until CredFree. Vault copies the key before cleanup.
@@ -52,9 +58,10 @@ fn read(target: &[u16]) -> Result<Option<Vault>> {
         let entry = &*credential;
         let result = if entry.CredentialBlobSize == 32 && !entry.CredentialBlob.is_null() {
             let key = std::slice::from_raw_parts_mut(entry.CredentialBlob, 32);
-            let value = Vault::from_key(key);
+            let mut value = Zeroizing::new([0u8; 32]);
+            value.copy_from_slice(key);
             key.zeroize();
-            value.map(Some)
+            Ok(Some(value))
         } else {
             Err("keystore")
         };
@@ -94,4 +101,93 @@ pub fn regional_locale() -> Result<String> {
         return Err("locale");
     }
     Ok(String::from_utf16_lossy(&buffer[..len as usize - 1]))
+}
+
+// Desktop applications must associate the Hello prompt with their HWND.
+// The local Credential Manager entry is never a synced device grant.
+#[tauri::command(async)]
+pub fn biometric(
+    window: tauri::Window,
+    action: String,
+    salt: String,
+    data: String,
+    reason: String,
+) -> Result<String> {
+    use ::windows::{
+        core::{factory, HSTRING},
+        Security::Credentials::UI::{
+            UserConsentVerificationResult as Consent, UserConsentVerifier as Verifier,
+            UserConsentVerifierAvailability as Availability,
+        },
+        Win32::System::WinRT::{
+            IUserConsentVerifierInterop, RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED,
+        },
+    };
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use windows_future::IAsyncOperation;
+    if salt.len() != 36 || !salt.bytes().all(|c| c.is_ascii_hexdigit() || c == b'-') {
+        return Err("invalid-id");
+    }
+    let mut target: Vec<u16> = format!("io.github.ebeneezer.dementia.protection.{salt}")
+        .encode_utf16()
+        .chain([0])
+        .collect();
+    if action == "delete" {
+        return if unsafe { CredDeleteW(target.as_ptr(), CRED_TYPE_GENERIC, 0) } != 0 {
+            Ok("ok".into())
+        } else {
+            Err("keystore")
+        };
+    }
+    struct Apartment;
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            unsafe { RoUninitialize() }
+        }
+    }
+    unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.map_err(|_| "unavailable")?;
+    let _apartment = Apartment;
+    let interop = factory::<Verifier, IUserConsentVerifierInterop>().map_err(|_| "unavailable")?;
+    let available = Verifier::CheckAvailabilityAsync()
+        .and_then(|op| op.join())
+        .map_err(|_| "unavailable")?;
+    if available != Availability::Available {
+        return Err("unavailable");
+    }
+    if action == "status" {
+        return Ok(if read(&target)?.is_some() {
+            "saved"
+        } else {
+            "available"
+        }
+        .into());
+    }
+    let handle = window.hwnd().map_err(|_| "unavailable")?;
+    let consent = unsafe {
+        interop.RequestVerificationForWindowAsync::<IAsyncOperation<Consent>>(
+            handle,
+            &HSTRING::from(reason),
+        )
+    }
+    .and_then(|op| op.join())
+    .map_err(|_| "unavailable")?;
+    if consent != Consent::Verified {
+        return Err("canceled");
+    }
+    match action.as_str() {
+        "save" => {
+            let mut key = Zeroizing::new([0u8; 32]);
+            if STANDARD
+                .decode_slice(Zeroizing::new(data).as_bytes(), &mut *key)
+                .map_err(|_| "invalid-key")?
+                != 32
+            {
+                return Err("invalid-key");
+            }
+            write(&mut target, &mut key)?;
+            Ok("ok".into())
+        }
+        "read" => Ok(STANDARD.encode(&*read(&target)?.ok_or("keystore")?)),
+        _ => Err("invalid-action"),
+    }
 }

@@ -119,6 +119,16 @@ fn write_part(state: State<'_, Local>, id: String, part: u32, data: String) -> R
 }
 
 #[tauri::command(async)]
+fn replace_records(state: State<'_, Local>, entries: Vec<Record>) -> Result<()> {
+    state
+        .lock()
+        .map_err(|_| "storage")?
+        .as_ref()
+        .ok_or("not-open")?
+        .replace_records(&entries)
+}
+
+#[tauri::command(async)]
 fn restore_collection(state: State<'_, Local>, empty: String, entries: Vec<Record>) -> Result<()> {
     state
         .lock()
@@ -178,6 +188,47 @@ fn open_remote(key: Vec<u8>, id: String, bytes: Vec<u8>) -> Result<Record> {
 #[cfg(target_os = "macos")]
 mod camera;
 
+#[cfg(target_os = "macos")]
+#[tauri::command(async)]
+fn biometric(action: String, salt: String, data: String, reason: String) -> Result<String> {
+    use std::ffi::{c_char, CString};
+    extern "C" {
+        fn dm_biometric(
+            action: *const c_char,
+            salt: *const c_char,
+            reason: *const c_char,
+            key: *mut u8,
+        ) -> i32;
+    }
+    let mut key = Zeroizing::new([0u8; 32]);
+    if action == "save"
+        && STANDARD
+            .decode_slice(Zeroizing::new(data).as_bytes(), &mut *key)
+            .map_err(|_| "invalid-key")?
+            != 32
+    {
+        return Err("invalid-key");
+    }
+    let action = CString::new(action).map_err(|_| "invalid-action")?;
+    let salt = CString::new(salt).map_err(|_| "invalid-id")?;
+    let reason = CString::new(reason).map_err(|_| "invalid-reason")?;
+    // The FFI call is synchronous. All strings and the 32-byte buffer stay alive.
+    match unsafe {
+        dm_biometric(
+            action.as_ptr(),
+            salt.as_ptr(),
+            reason.as_ptr(),
+            key.as_mut_ptr(),
+        )
+    } {
+        1 => Ok("ok".into()),
+        2 => Ok("available".into()),
+        3 => Ok("saved".into()),
+        4 => Ok(STANDARD.encode(&*key)),
+        _ => Err("unavailable"),
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -194,14 +245,19 @@ pub fn run() {
             read_part,
             write_part,
             restore_collection,
+            replace_records,
             #[cfg(any(windows, target_os = "macos"))]
             save_export,
             #[cfg(windows)]
             windows::languages,
             #[cfg(windows)]
+            windows::biometric,
+            #[cfg(windows)]
             windows::regional_locale,
             #[cfg(target_os = "macos")]
             languages,
+            #[cfg(target_os = "macos")]
+            biometric,
             #[cfg(target_os = "macos")]
             camera::camera_open,
             #[cfg(target_os = "macos")]

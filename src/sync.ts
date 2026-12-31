@@ -1,9 +1,9 @@
 import {t} from './language'
-import {MediaQueue} from './media'
+import {MediaQueue,prepareFiles} from './media'
 import { changeDevice, createAccount, createCodec, parse, recovery, resetOwner, unlock, type Connection, type Grant } from './access'
 import { allocate, issue, proofFor } from './cloud'
 import { Gateway, readRecords, RgwStore, type Access, type RemoteRecord } from './rgw'
-import { hierarchy, upgrade } from './model'
+import { hierarchy, upgrade, type Entry } from './model'
 import { Replica, type Conflict } from './replica'
 import type { Writer } from './storage'
 
@@ -216,7 +216,7 @@ export class Sync {
         if(!this.pristine) {
           const names=new Set(tree.live.filter(e=>!e.depth).map(e=>e.folder.name))
           for(const local of this.writer.saved.values()) {
-            if(local.kind!=='directory' || local.parent || local.trashed || !names.has(local.name)) continue
+            if(local.kind!=='directory' || local.protection || local.parent || local.trashed || !names.has(local.name)) continue
             const base=['Notizen','Notes'].includes(local.name)?t('Übernommen'):local.name+t(' (übernommen)')
             let to=base
             for(let i=2;names.has(to);i++) to=base+' '+i
@@ -446,6 +446,19 @@ export class Sync {
     this.replica?.media?.resume()
     this.wake()
   }
+  async protect(entries:Entry[]) {
+    await this.pause()
+    try {
+      if(this.writer.dirty || this.replica?.conflicts.size || this.enrolling) throw Error('not-clean')
+      await this.writer.store.alone?.()
+      for(const entry of entries) {
+        if(this.replica) await this.replica.forgetBase(entry.id)
+        else if(await this.writer.store.readState(entry.id)) await this.writer.store.writeState(entry.id,'{}')
+      }
+      return await this.writer.replace(entries)
+    } finally { this.resume() }
+  }
+
   async manage(operation:{add:string}|{remove:string}) {
     if(this.reserved) await this.automatic(true)
     if(!this.connection) throw new Error('cloud-offline')
@@ -488,9 +501,13 @@ export class Sync {
       throw error
     }
   }
-  async resolve(conflict:Conflict, choice:'local'|'remote'|'both') {
+  async resolve(conflict:Conflict, choice:'local'|'remote'|'both',encode?:(entry:Entry)=>Entry) {
     await this.pause()
-    try { await this.replica!.resolve(conflict,choice) }
+    try {
+      const chosen=choice==='local'?conflict.local:conflict.remote
+      if(conflict.installed && chosen.kind==='document' && !chosen.protection) await prepareFiles(this.writer.store,chosen)
+      await this.replica!.resolve(conflict,choice,encode)
+    }
     finally { this.resume() }
   }
   async restore(install:(store:Writer['store'],empty:string)=>Promise<void>) {

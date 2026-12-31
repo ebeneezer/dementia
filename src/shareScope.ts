@@ -19,7 +19,8 @@ const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b)
 
 export async function project(records:Entry[],root:string,locked:string[]=[]):Promise<Projection> {
   const scopeOf=await (ready??=library())
-  const scope:Scope=JSON.parse(scopeOf(JSON.stringify([records,root,locked])))
+  const excluded=records.filter(e=>e.kind!=='deleted' && e.protection).map(e=>e.id)
+  const scope:Scope=JSON.parse(scopeOf(JSON.stringify([records,root,[...locked,...excluded]])))
   const byId=new Map(records.map(record=>[record.id,record]))
   const entries=scope.records.map(id=>{
     const item=byId.get(id)

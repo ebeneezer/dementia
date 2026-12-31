@@ -23,7 +23,7 @@ Dementia is a free, offline-first notes app for **macOS, Windows, Android and th
 ## Working with notes
 
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
-- **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Supported videos show a still frame in the note and in the notes list.
+- **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Audio clips show a play symbol and supported videos show a still frame in both the note and the note list.
 - **Add a photo from your phone.** Open the same note on a linked phone, place the cursor and tap the paperclip. Choose **Take Photo** or **Choose Photo or Video**. The attachment appears on your other devices after sync. You can also insert a photo into a table cell.
 - **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
@@ -45,13 +45,13 @@ The owner can choose **Remove Access** for one person or **Stop Sharing** for ev
 
 Pair only your own devices. Pairing grants access to the entire library.
 
-New profiles can reserve a preview cloud slot automatically when online. Capacity is limited. You can keep writing locally when offline or when no slot is available. You can also configure your own S3-compatible storage.
+[Build 3010](https://github.com/ebeneezer/dementia/releases/tag/build-3010) allocates cloud storage when you first edit or share a library. Pairing uses the existing library. The preview has no fixed library count or per-library storage quota. You can work offline or configure your own S3-compatible storage.
 
 1. In the folder view, open **Sync** on both devices.
 2. On the device with your notes, choose **Add Device**. On the other device, choose **Scan Code** and scan the QR code. A manual code is available under **Without Camera**.
 3. Confirm **Allow Access** on the first device. Store the recovery code separately and keep device codes private.
 
-**Preview retention.** After one calendar month without a read or write from a connected device, the preview service deletes the cloud library, including trash and device grants. Local copies remain. A recovery code cannot bring back a deleted library. If your cloud copy has expired, use **Save Local Copy as New Library …** on the device with the most complete copy.
+**Preview retention.** After **30 days** without a read or change reported by any linked device, the preview service deletes the entire cloud library, including attachments, trash and grants. Background polling does not extend the deadline. Offline activity counts when the device reconnects. Local copies remain. A recovery code cannot bring back a deleted library. If your cloud copy has expired, use **Save Local Copy as New Library …** on the device with the most complete copy.
 
 **Back up the whole library.** Let all devices finish syncing. When the current device shows **Synced**, open **List Options → Create Backup …** and choose a password of at least 12 characters. The encrypted `.dementia` file includes folders, notes, original attachments and trash. Changes still waiting on another device are absent. Keep the password separate from the file.
 

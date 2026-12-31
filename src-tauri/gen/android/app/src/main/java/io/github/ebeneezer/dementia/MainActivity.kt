@@ -14,6 +14,7 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     shared.bind(webView)
+    if (android.os.Build.VERSION.SDK_INT >= 30) Biometry(this).bind(webView)
   }
 
   override fun onNewIntent(intent: Intent) {

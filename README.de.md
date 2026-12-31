@@ -6,7 +6,7 @@ Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optiona
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
-**Tranche 3.6 · Build 3009 (0.3.9) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor dem Test der Freigaben aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
+**Tranche 3.6 · Build 3010 (0.3.10) · [Prüfstand](referenzen/Tranche-3-Pruefstand.md).** [Web](https://dev.ts.mraus.de:4174/), [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip), [Windows](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) und [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) vor dem Test der Freigaben aktualisieren. Bestehende Daten und Schlüssel behalten. Bitte verwenden Sie in der Vorschau Testdaten.
 
 **Feste Downloads für die jeweils aktuelle Vorschau** · [Mac](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) · [Windows x64](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) · [Android](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) · [Web-ZIP](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) · [Prüfsummen](https://github.com/ebeneezer/dementia/releases/latest/download/SHA256SUMS)
 
@@ -42,6 +42,7 @@ Beim ersten Erkennen lädt die App etwa 9 MB Sprachdaten von GitHub für Deutsch
 - **Mit Maus oder Trackpad** den Cursor in die Notiz oder in eine Tabellenzelle setzen. Eine oder mehrere Dateien aus dem Finder oder Explorer auf die geöffnete Notiz ziehen. Innerhalb des gelben Rahmens können Sie überall loslassen, auch über dem Datum oder am Rand. Die Dateien erscheinen an der Schreibposition. **Rückgängig** entfernt die Gruppe in einem Schritt.
 - Abspielbare Videos zeigen das erste Bild in der Notiz und in der Liste, sofern der Videodecoder es bereitstellt.
 - In der Notizenliste unter **… → Anhänge** zwischen **Klein** und **Groß** wählen. Die Einstellung gilt für Bilder und PDF in allen Notizen auf diesem Gerät. Sie bleibt nach einem Neustart erhalten. Bis zur ersten Auswahl gelten die bisherigen Größen.
+- Audioanhänge zeigen in der Notiz und der Notizenliste ein Wiedergabesymbol.
 - Textdateien und mehrseitige PDF lassen sich im geöffneten Anhang durchscrollen. Der Stift öffnet das Namensfeld, der Papierkorb fragt vor dem Entfernen nach. Bilder und PDF-Seiten passen sich beim Drehen an. Mit zwei Fingern zoomen, mit einem Finger den vergrößerten Ausschnitt verschieben. Das Rahmensymbol setzt den Zoom zurück.
 - Unter Android führt das gelbe Teilen-Symbol zu **Auf Gerät sichern** und **Mit anderer App teilen**. Beide Aktionen geben das Original aus. Die zweite öffnet die Android-Auswahl und legt dafür eine vorübergehende lesbare Kopie im privaten App-Cache an. Auf Geräten ohne Teilen-Funktion sichert der Download-Pfeil das Original direkt.
 - Über **Notizoptionen → Als Markdown exportieren** oder **Als PDF exportieren** geben Sie eine einzelne Notiz unverschlüsselt aus. Markdown enthält eingebettete Originale als Daten-URLs. Manche Programme blenden solche Links aus. Das PDF gibt die Ansicht mit Bildern, der ersten PDF-Seite und Dateinamen wieder.
@@ -57,7 +58,7 @@ Das Passwort ist für diese Datei unverzichtbar. Der Wiederherstellungscode der 
 
 ## Dementia Cloud ab Build 2002
 
-Neue Profile reservieren online einen Platz in Oldfire, ohne Anmeldung. Die erste Notiz, eine Ordneränderung oder eine Gerätefreigabe aktiviert den eigenen Bestand. Ohne Netz oder freien Platz können Sie lokal schreiben. Vorhandene lokale Daten werden erst mit Ihrer Zustimmung einbezogen. Eigene S3-Zugänge bleiben bestehen.
+Ein leeres Profil zeigt online **Bereit**. Erst die erste Notiz, eine Ordneränderung oder eine Gerätefreigabe aktiviert den eigenen Cloud-Speicher. Ein zusätzliches Gerät nutzt den vorhandenen Bestand. Für die Anzahl und Größe der Bestände gilt keine feste Obergrenze. Ohne Netz können Sie lokal schreiben. Vorhandene lokale Daten werden erst mit Ihrer Zustimmung einbezogen. Eigene S3-Zugänge bleiben bestehen.
 
 **Geräte verbinden ab Build 2004**
 
@@ -81,7 +82,7 @@ Für die umgekehrte Richtung sind die Schritte dieselben. Haben beide Geräte no
 
 **Aufbewahrung in der Vorschau**
 
-Nach einem Kalendermonat ohne Lese- oder Schreibzugriff eines verbundenen Geräts löscht der Dienst den gesamten Cloud-Bestand einschließlich Papierkorb und Freigaben. Die lokalen Kopien bleiben erhalten. Offline-Nutzung zählt erst, wenn das Gerät die Aktivität an den Dienst meldet. Der Wiederherstellungscode allein kann gelöschte Daten nicht zurückholen.
+Wenn 30 Tage lang kein verbundenes Gerät einen Lese- oder Schreibzugriff meldet, löscht der Dienst den gesamten Cloud-Bestand einschließlich Anhängen, Papierkorb und Freigaben. Automatische Abfragen verlängern die Frist nicht. Die lokalen Kopien bleiben erhalten. Offline-Nutzung zählt erst, wenn das Gerät die Aktivität an den Dienst meldet. Der Wiederherstellungscode allein kann gelöschte Daten nicht zurückholen.
 
 Wenn der Zugang erloschen ist, wählen Sie auf dem Gerät mit der vollständigsten Kopie im Abgleich **Lokale Kopie als neuen Bestand sichern …**. Erst nach Bestätigung entsteht ein getrennter Bestand. Sichern Sie den neuen Wiederherstellungscode und verbinden Sie die übrigen Geräte neu. Wurde nur eine einzelne Freigabe entzogen, können Sie das Gerät erneut mit dem bisherigen Bestand koppeln. Melden Sie sich im Browser nur ab, wenn Sie eine weitere Kopie haben.
 

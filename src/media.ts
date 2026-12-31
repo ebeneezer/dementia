@@ -1,11 +1,13 @@
 import {v4 as uuid,validate} from 'uuid'
-import {attachments,type Attachment,type Entry} from './model'
+import {base64} from './binary'
+import {attachments,type Attachment,type Entry,type ProtectedFile} from './model'
 import type {Gateway} from './rgw'
 import type {Store} from './storage'
 
 export const blockSize=1_048_576
-export const parts=(file:Attachment)=>Math.max(1,Math.ceil(file.size/blockSize))
-export function partLength(file:Attachment,index:number) {
+type TransferFile=Attachment|ProtectedFile
+export const parts=(file:TransferFile)=>Math.max(1,Math.ceil(file.size/blockSize))
+export function partLength(file:TransferFile,index:number) {
   return Math.min(blockSize,file.size-index*blockSize)+28
 }
 export const safeName=(s:string)=>s.replace(/[\\/\u0000-\u001f\u007f]/g,'_').trim().slice(0,240).replace(/^\.{1,2}$/,'_') || 'Datei'
@@ -18,6 +20,56 @@ export function fileMap(entries:Iterable<Entry>) {
     files.set(f.id,f)
   }
   return files
+}
+
+// Opaque files can be backed up and transferred before unlocking. Only
+// hashes of the encrypted blocks leave the inner password envelope.
+const digests=new Map<string,string[]>()
+async function digest(bytes:Uint8Array<ArrayBuffer>) {
+  return base64(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)))
+}
+export function rememberFiles(files:ProtectedFile[]) {
+  for(const file of files) digests.set(file.id,file.hashes)
+}
+export async function prepareFiles(store:Store,entry:Entry) {
+  for(const file of attachments(entry)) {
+    if(digests.has(file.id)) continue
+    const hashes:string[]=[]
+    for(let i=0;i<parts(file);i++) {
+      const bytes=await store.readPart(file.id,i)
+      if(!bytes) throw Error('missing-part')
+      await decryptPart(file,i,bytes)
+      hashes.push(await digest(bytes))
+    }
+    digests.set(file.id,hashes)
+  }
+}
+export function protectedFiles(entry:Entry) {
+  if(entry.kind!=='document') return []
+  if(entry.protection) return entry.protection.files
+  return [...fileMap([entry]).values()].map(({id,size})=>{
+    const hashes=digests.get(id)
+    if(!hashes) throw Error('missing-part')
+    return {id,size,hashes}
+  })
+}
+export function transferFiles(entries:Iterable<Entry>) {
+  const snapshot=[...entries]
+  const files=new Map<string,TransferFile>(fileMap(snapshot))
+  for(const entry of snapshot) {
+    if(entry.kind!=='document') continue
+    for(const f of entry.protection?.files??[]) {
+      const previous=files.get(f.id)
+      if(!validate(f.id) || !Number.isSafeInteger(f.size) || f.size<0 || f.size>2**40 ||
+          f.hashes.length!==parts(f) || (previous && previous.size!==f.size)) throw Error('invalid-attachment')
+      if(!previous) files.set(f.id,f)
+    }
+  }
+  return files
+}
+export async function verifyPart(f:TransferFile,i:number,bytes:Uint8Array<ArrayBuffer>) {
+  if('key' in f) await decryptPart(f,i,bytes)
+  else if(bytes.length!==partLength(f,i) || await digest(bytes)!==f.hashes[i]) throw Error('invalid-part')
 }
 
 function keyOf(file:Attachment) {
@@ -58,15 +110,18 @@ export async function ingest(store:Store,source:File):Promise<Attachment> {
   const file={id:uuid(),key,name:safeName(source.name),size:source.size,small:false,
     mime:source.type.split(';')[0].replace(/[^\x21-\x7e]/g,'').slice(0,255) || 'application/octet-stream'}
   const secret=await keyOf(file)
+  const hashes:string[]=[]
   for(let i=0;i<parts(file);i++) {
     const length=partLength(file,i)
     const raw=await readBlock(source,i*blockSize,length-28)
     const bytes=new Uint8Array(length)
     const iv=crypto.getRandomValues(bytes.subarray(0,12))
     bytes.set(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(file,i)},secret,raw)),12)
+    hashes.push(await digest(bytes))
     try {await store.writePart(file.id,i,bytes)}
     catch(e) {throw new AttachmentWriteError(e instanceof DOMException && e.name==='QuotaExceededError'?'quota':'write')}
   }
+  digests.set(file.id,hashes)
   return file
 }
 
@@ -85,7 +140,7 @@ export async function original(store:Store,f:Attachment) {
 export class MediaQueue {
   private verified=new Set<string>()
   private remote=new Set<string>()
-  private pending=new Map<string,Attachment>()
+  private pending=new Map<string,TransferFile>()
   private running=new Map<string,Promise<void>>()
   private uploaded=new Set<string>()
   private retry=new Map<string,number>()
@@ -94,13 +149,13 @@ export class MediaQueue {
   constructor(private store:Store,private gateway:Gateway,private changed:()=>void) {}
   get busy() {return !!this.pending.size}
   get failed() {return !!this.retry.size}
-  ready=(f:Attachment)=>this.verified.has(f.id) || this.remote.has(f.id)
+  ready=(f:TransferFile)=>this.verified.has(f.id) || this.remote.has(f.id)
   observe(entry:Entry) {
-    for(const f of attachments(entry)) this.remote.add(f.id)
+    for(const id of transferFiles([entry]).keys()) this.remote.add(id)
   }
   update(entries:Iterable<Entry>,uploaded:Set<string>) {
     if(this.stopped) return
-    const needed=fileMap(entries)
+    const needed=transferFiles(entries)
     for(const id of this.verified) needed.delete(id)
     this.pending=needed
     this.uploaded=uploaded
@@ -132,19 +187,19 @@ export class MediaQueue {
       this.running.set(id,task)
     }
   }
-  private async transfer(file:Attachment,uploaded:Set<string>) {
+  private async transfer(file:TransferFile,uploaded:Set<string>) {
     const id=file.id
     let downloaded=this.progress.has(id)
     for(let i=this.progress.get(id) ?? 0;i<parts(file);i++) {
       if(this.stopped || !this.pending.has(id)) return
       this.progress.set(id,i)
       const local=await this.store.readPart(id,i)
-      if(local) await decryptPart(file,i,local)
+      if(local) await verifyPart(file,i,local)
       const listed=uploaded.has(id+'/'+i)
       if(local && listed && this.remote.has(id)) continue
       if(local && !listed && await this.gateway.createPart(id,i,local)) continue
       const bytes=await this.gateway.getPart(id,i,partLength(file,i))
-      await decryptPart(file,i,bytes)
+      await verifyPart(file,i,bytes)
       if(!local) {
         await this.store.writePart(id,i,bytes)
         downloaded=true

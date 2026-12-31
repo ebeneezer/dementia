@@ -1,6 +1,6 @@
 [package]
 name = "dementia"
-version = "0.3.10"
+version = "0.4.0"
 edition = "2021"
 publish = false
 
@@ -31,4 +31,5 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["NSA
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Security_Credentials", "Win32_Globalization"] }
-windows = { version = "0.62", features = ["System_UserProfile"] }
+windows = { version = "0.62", features = ["System_UserProfile", "Security_Credentials_UI", "Win32_System_WinRT"] }
+windows-future = "0.3"

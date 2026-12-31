@@ -8,6 +8,7 @@ export interface Store {
   readPart(id:string,part:number):Promise<Uint8Array<ArrayBuffer> | undefined>
   writePart(id:string,part:number,bytes:Uint8Array<ArrayBuffer>):Promise<void>
   restore(empty:string,entries:Entry[]):Promise<void>
+  replaceRecords(entries:Entry[]):Promise<void>
   readState(slot: string): Promise<string | null>
   writeState(slot: string, json: string): Promise<void>
   merge(base: Entry, local: Entry, remote: Entry): Promise<Entry | null>
@@ -36,6 +37,7 @@ async function initialize(): Promise<Store> {
         return bytes.length ? bytes : undefined
       },
       writePart:(id,part,data)=>invoke('write_part',{id,part,data:base64(data)}),
+      replaceRecords:entries=>invoke('replace_records',{entries}),
       restore:(empty,entries)=>invoke('restore_collection',{empty,entries}),
       save: record => invoke('save_record', { record }),
       readState: slot => invoke('read_state', {slot}),
@@ -68,7 +70,7 @@ export class Writer {
   private receiving = new Set<string>()
   readonly saved = new Map<string, Entry>()
   onCommit = () => {}
-  canReceive = () => true
+  canReceive = (_incoming?:Entry) => true
   onReceive = (_entry: Entry) => {}
 
   constructor(readonly store: Store) {
@@ -84,7 +86,7 @@ export class Writer {
   // queue that edit, leave the editor intact and reconcile against the old base.
   async receive(previous: Entry | undefined, incoming: Entry): Promise<Entry | undefined> {
     const {id} = incoming
-    if (this.dirty || this.saved.get(id) !== previous || !this.canReceive()) return
+    if (this.dirty || this.saved.get(id) !== previous || !this.canReceive(incoming)) return
     const next = {...incoming, revision:(this.revisions.get(id) ?? 0) + 1}
     this.receiving.add(id)
     try {
@@ -98,6 +100,21 @@ export class Writer {
       this.receiving.delete(id)
       this.flush()
     }
+  }
+
+  async replace(entries:Entry[]) {
+    if(this.dirty || entries.some(e=>this.saved.get(e.id)?.revision!==e.revision)) throw Error('not-clean')
+    const next=entries.map(e=>({...e,revision:e.revision+1}))
+    for(const entry of next) this.receiving.add(entry.id)
+    try {
+      await this.store.replaceRecords(next)
+      for(const entry of next) {
+        this.saved.set(entry.id,entry)
+        this.revisions.set(entry.id,entry.revision)
+      }
+      this.onCommit()
+      return next
+    } finally { this.receiving.clear() }
   }
 
   write(entry: Entry) {

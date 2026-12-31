@@ -4,7 +4,8 @@ import { readRecords, type RemoteRecord, type RgwStore } from './rgw'
 import { Writer } from './storage'
 
 interface Receipt {
-  base: Entry
+  offline?: Entry
+  base?: Entry
   etag: string
   revision: number | null
 }
@@ -14,6 +15,7 @@ interface Checkpoint {
   applying?: { target: Entry; receipt: Receipt }
 }
 export interface Conflict {
+  installed?: Entry
   local: Entry
   remote: Entry
   etag: string
@@ -71,7 +73,11 @@ export class Replica {
         // A restart between the record replacement and its receipt must not
         // apply a three-way merge twice or acknowledge an unwritten revision.
         const receipt = applying && equal(entry,applying.target) ? applying.receipt : confirmed
-        if (receipt) { this.receipts.set(id,receipt); this.media?.observe(receipt.base) }
+        if (receipt) {
+          this.receipts.set(id,receipt)
+          if(receipt.base) this.media?.observe(receipt.base)
+          if(receipt.offline && receipt.base) this.conflicts.set(id,{local:receipt.offline,installed:entry,remote:receipt.base,etag:receipt.etag})
+        }
       }
     }
   }
@@ -90,7 +96,17 @@ export class Replica {
   private async confirm(id:string, confirmed:Receipt) {
     await this.writer.store.writeState(id, JSON.stringify({account:this.account,confirmed}))
     this.receipts.set(id,confirmed)
-    this.conflicts.delete(id)
+    if(confirmed.offline && confirmed.base) {
+      this.conflicts.set(id,{local:confirmed.offline,installed:this.writer.saved.get(id),remote:confirmed.base,etag:confirmed.etag})
+    } else this.conflicts.delete(id)
+  }
+
+  // Remove the previous clear merge base before adding a password. Keep
+  // the ETag for conditional upload and require a decision on concurrent edits.
+  async forgetBase(id:string) {
+    const prior=this.receipts.get(id)
+    if(prior) await this.confirm(id,{etag:prior.etag,revision:prior.revision})
+    else await this.writer.store.writeState(id,'{}')
   }
 
   private valid(next: Entry) {
@@ -107,15 +123,15 @@ export class Replica {
     } catch { return false }
   }
 
-  private async apply(local: Entry | undefined, target: Entry, base: Entry, etag: string) {
+  private async apply(local: Entry | undefined, target: Entry, base: Entry, etag: string,offline?:Entry) {
     const {id} = base
     if (!this.valid(target)) { this.blocked.add(id); return }
     const clean = equal(target,base)
     if (local && equal(local,target)) {
-      await this.confirm(id,{base,etag,revision:clean ? local.revision : null})
+      await this.confirm(id,{base,etag,offline,revision:clean ? local.revision : null})
       return
     }
-    const receipt = {base,etag,revision:clean ? (local?.revision ?? 0) + 1 : null}
+    const receipt = {base,etag,offline,revision:clean ? (local?.revision ?? 0) + 1 : null}
     const journal: Checkpoint = {
       account:this.account,confirmed:this.receipts.get(id),applying:{target,receipt},
     }
@@ -132,11 +148,23 @@ export class Replica {
     const {id} = remote
     const local = this.writer.saved.get(id)
     const receipt = this.receipts.get(id)
+    // A remotely applied lock immediately replaces a stale clear editor,
+    // including across restart. Keep unsent work only in the device-encrypted
+    // conflict journal until the owner unlocks and compares both versions.
+    if(receipt?.offline || (local && local.kind!=='deleted' && !local.protection &&
+       remote.kind!=='deleted' && remote.protection && local.revision!==receipt?.revision)) {
+      if(receipt?.offline && (remote.kind==='deleted' || !remote.protection)) {
+        this.blocked.add(id)
+        return
+      }
+      await this.apply(local,remote,remote,etag,receipt?.offline??local)
+      return
+    }
     if (!local || local.revision === receipt?.revision || equal(local,remote)) {
       await this.apply(local,remote,remote,etag)
       return
     }
-    const combined = receipt && await this.writer.store.merge(receipt.base,local,remote)
+    const combined = receipt?.base && await this.writer.store.merge(receipt.base,local,remote)
     if (!combined) {
       this.conflicts.set(id,{local,remote,etag})
       return
@@ -146,9 +174,12 @@ export class Replica {
 
   // Explicit choices are tied to both versions shown. A later remote edit
   // must still pass If-Match, even when choosing the local version.
-  async resolve(conflict: Conflict, choice: 'local' | 'remote' | 'both') {
+  async resolve(conflict: Conflict, choice: 'local' | 'remote' | 'both', encode?:(entry:Entry)=>Entry) {
     const {local,remote,etag} = conflict
-    if (this.writer.saved.get(local.id) !== local || this.conflicts.get(local.id)?.etag !== etag ||
+    const installed=conflict.installed??local
+    const protectedConflict=(local.kind!=='deleted' && local.protection) || (remote.kind!=='deleted' && remote.protection)
+    if(protectedConflict && (!encode || choice==='both')) throw Error('conflict-changed')
+    if (this.writer.saved.get(local.id) !== installed || this.conflicts.get(local.id)?.etag !== etag ||
         this.writer.dirty) throw new Error('conflict-changed')
     if (choice === 'both') {
       if (local.kind !== 'document' || remote.kind !== 'document' || !this.valid(remote)) throw new Error('conflict-changed')
@@ -156,7 +187,10 @@ export class Replica {
       const copy = {...duplicate(local),pinned:local.pinned,trashed:local.trashed}
       if (!await this.writer.receive(undefined,copy)) throw new Error('conflict-changed')
     }
-    await this.apply(local,choice === 'local' ? local : remote,remote,etag)
+    const chosen=choice==='local'?local:remote
+    const target=protectedConflict && chosen.kind!=='deleted' && !chosen.protection ? encode!(chosen) : chosen
+    if(protectedConflict && target.kind!=='deleted' && !target.protection) throw Error('conflict-changed')
+    await this.apply(installed,target,remote,etag)
     if (this.conflicts.has(local.id)) throw new Error('conflict-changed')
   }
 
@@ -167,7 +201,7 @@ export class Replica {
       const cached = new Map<string,RemoteRecord>()
       for (const [id,etag] of index) {
         if (this.receipts.get(id)?.etag === etag) {
-          this.conflicts.delete(id)
+          if(!this.receipts.get(id)?.offline) this.conflicts.delete(id)
           continue
         }
         const conflict = this.conflicts.get(id)
@@ -202,11 +236,19 @@ export class Replica {
       const {id} = entry
       if (candidates.get(id) !== entry || this.writer.saved.get(id) !== entry || this.conflicts.has(id) || this.blocked.has(id)) continue
       const parent = parentOf(entry)
+      if(parent && entry.kind!=='deleted') {
+        const owner=this.writer.saved.get(parent)
+        if(owner?.kind==='directory' && owner.protection && entry.protection?.salt!==owner.protection.salt) {
+          this.blocked.add(id)
+          continue
+        }
+      }
       if (parent && (pending.has(parent) || this.blocked.has(parent) || this.conflicts.has(parent))) continue
-      if (entry.kind === 'deleted' && [...this.receipts.values()].some(r => parentOf(r.base) === id)) continue
+      if (entry.kind === 'deleted' && [...this.receipts.values()].some(r => r.base && parentOf(r.base) === id)) continue
       const base = this.receipts.get(id)
+      if(this.media && entry.kind==='document' && entry.protection?.files.some(f=>!this.media!.ready(f))) continue
       const send=this.media ? publishable(entry,this.media.ready) : entry
-      if(send!==entry && base && equal(send,base.base)) continue
+      if(send!==entry && base?.base && equal(send,base.base)) continue
       const result = await remote.write(send,base?.etag ?? null)
       if (result.status === 'conflict') {
         await this.reconcile(result.remote)

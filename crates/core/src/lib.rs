@@ -50,7 +50,26 @@ pub enum Content {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProtectedFile {
+    id: Uuid,
+    size: u64,
+    hashes: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Protection {
+    root: Uuid,
+    salt: Uuid,
+    body: String,
+    files: Vec<ProtectedFile>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Record {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protection: Option<Protection>,
     pub version: u32,
     pub id: Uuid,
     pub revision: u64,
@@ -63,6 +82,42 @@ impl Record {
     fn validate(&self) -> Result<()> {
         if self.id.is_nil() || self.revision == 0 {
             return Err("unsupported");
+        }
+        if let Some(lock) = &self.protection {
+            let base64 = |s: &str| {
+                s.bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
+            };
+            if self.version != 4
+                || lock.root.is_nil()
+                || lock.salt.is_nil()
+                || lock.body.len() < 40
+                || !base64(&lock.body)
+                || lock.files.iter().any(|file| {
+                    file.id.is_nil()
+                        || file.size > 1 << 40
+                        || file.hashes.len() as u64 != file.size.div_ceil(1 << 20).max(1)
+                        || file.hashes.iter().any(|h| h.len() != 44 || !base64(h))
+                })
+            {
+                return Err("invalid-protection");
+            }
+            return match &self.content {
+                Content::Directory { name, parent, .. }
+                    if name.is_empty()
+                        && lock.files.is_empty()
+                        && !parent.is_some_and(|id| id.is_nil() || id == self.id) =>
+                {
+                    Ok(())
+                }
+                Content::Document {
+                    folder,
+                    blocks,
+                    pinned: false,
+                    ..
+                } if !folder.is_nil() && *folder != self.id && blocks.is_empty() => Ok(()),
+                _ => Err("invalid-protection"),
+            };
         }
         match (self.version, &self.content) {
             (1, Content::Folder { name }) if !name.trim().is_empty() => Ok(()),

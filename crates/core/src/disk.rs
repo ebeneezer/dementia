@@ -172,6 +172,28 @@ impl Store {
             r.validate()?;
         }
         let json = serde_json::to_string(&(empty, entries)).map_err(|_| "invalid-record")?;
+        self.install(json)
+    }
+
+    // One durable journal covers the complete subtree. A nil placeholder
+    // distinguishes an in-place replacement from a restore of an empty profile.
+    pub fn replace_records(&self, entries: &[Record]) -> Result<()> {
+        if entries.is_empty() || self.dir.join("restore.pending").exists() {
+            return Err("invalid-batch");
+        }
+        let mut seen = std::collections::HashSet::new();
+        for r in entries {
+            if r.revision < 2 || !seen.insert(r.id) {
+                return Err("invalid-batch");
+            }
+            self.stage(r)?;
+        }
+        let json =
+            serde_json::to_string(&(uuid::Uuid::nil(), entries)).map_err(|_| "invalid-record")?;
+        self.install(json)
+    }
+
+    fn install(&self, json: String) -> Result<()> {
         let bytes = self.vault.seal_state("restore", &json)?;
         let mut tmp = NamedTempFile::new_in(&self.dir).map_err(|_| "storage")?;
         tmp.write_all(&bytes).map_err(|_| "storage")?;
@@ -194,6 +216,9 @@ impl Store {
             tmp.write_all(&self.vault.seal(r)?).map_err(|_| "storage")?;
             tmp.as_file().sync_all().map_err(|_| "storage")?;
             self.commit(tmp, self.dir.join(format!("{}.note", r.id)))?;
+        }
+        if empty.is_nil() {
+            return self.retire(journal);
         }
         let original = self.dir.join(format!("{empty}.note"));
         if !entries.iter().any(|e| e.id == empty) {

@@ -23,7 +23,10 @@ function Code({value,label}:{value:string; label:string}) {
     onFocus={e => e.currentTarget.select()} onClick={e => e.currentTarget.select()}/></label>
 }
 
-export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
+export function SyncDialog({sync,close,inspect,encode,compare}:{
+  compare:(item:Exclude<Entry,{kind:'deleted'}>)=>void
+  sync:Sync;close:()=>void;inspect:(e:Entry)=>Entry|undefined;encode:(e:Entry)=>Entry
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const current = sync.connection
   const [mode,setMode] = useState<'home'|'join'|'pair'|'create'|'logout'|'remove'|'renew'|'rebuild'|
@@ -157,21 +160,28 @@ export function SyncDialog({sync,close}:{sync:Sync;close:()=>void}) {
         {sync.problem && <p role="alert">{sync.problem}</p>}
         {managed && sync.revoked && <button className="wide" onClick={()=>setMode('rebuild')}>{t('Lokale Kopie als neuen Bestand sichern …')}</button>}
         {!!sync.replica?.blocked.size && <p>{t('Einträge fehlen oder warten auf zugehörige Ordner. Lokale Daten bleiben erhalten.')}</p>}
-        {conflicts.map(c => <article key={c.local.id}>
+        {conflicts.map(c => {
+          const local=inspect(c.local),remote=inspect(c.remote)
+          if(!c.installed && local && remote && remote.kind!=='deleted' && remote.protection &&
+            (local.kind==='deleted' || !local.protection)) return <article key={c.local.id}>
+            <button onClick={()=>compare(remote)}>{t('Entfernte Fassung entsperren')}</button>
+          </article>
+          if(!local || !remote || local.kind!=='deleted' && local.protection || remote.kind!=='deleted' && remote.protection) return <article key={c.local.id}>{t('Entsperren Sie den Inhalt, um beide Fassungen zu prüfen.')}</article>
+          return <article key={c.local.id}>
           <b>{t('Beide Fassungen sind erhalten.')}</b>
-          <p>{t('Hier ·')} {describe(c.local)}<br/>{t('Im Speicher ·')} {describe(c.remote)}</p>
+          <p>{t('Hier ·')} {describe(local)}<br/>{t('Im Speicher ·')} {describe(remote)}</p>
           <details><summary>{t('Beide Fassungen prüfen')}</summary>
-            <h3>{t('Auf diesem Gerät')}</h3><pre>{preview(c.local)}</pre>
-            <h3>{t('Im Speicher')}</h3><pre>{preview(c.remote)}</pre>
+            <h3>{t('Auf diesem Gerät')}</h3><pre>{preview(local)}</pre>
+            <h3>{t('Im Speicher')}</h3><pre>{preview(remote)}</pre>
           </details>
-          {c.local.kind === 'document' && c.remote.kind === 'document' &&
+          {c.local.kind === 'document' && c.remote.kind === 'document' && !c.local.protection && !c.remote.protection &&
             <button className="wide primary" onClick={() => void run(() => sync.resolve(c,'both'))}>{t('Beide als eigene Notizen behalten')}</button>}
           <p>{t('Wenn Sie eine Fassung wählen, ersetzt sie die andere auf allen Geräten.')}</p>
           <div>
-            <button onClick={() => void run(() => sync.resolve(c,'local'))}>{t('Lokale behalten')}</button>
-            <button onClick={() => void run(() => sync.resolve(c,'remote'))}>{t('Entfernte behalten')}</button>
+            <button onClick={() => void run(() => sync.resolve(c,'local',encode))}>{t('Lokale behalten')}</button>
+            <button onClick={() => void run(() => sync.resolve(c,'remote',encode))}>{t('Entfernte behalten')}</button>
           </div>
-        </article>)}
+        </article>})}
         {sync.devices && !sync.revoked && <>
           {sync.devices.length>0 && <h3>{t('Freigegebene Geräte')}</h3>}
           {sync.devices.map(d => <div className="device" key={d.id}>
