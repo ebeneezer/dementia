@@ -253,6 +253,7 @@ test('D-12 · Dateiablage lässt Textbewegungen und Papierkorb in Ruhe',async({p
   expect(await drag()).toEqual([true,false,true])
   await page.locator('.row').click({button:'right'})
   await page.getByRole('menuitem',{name:'In den Papierkorb'}).click()
+  await button(page,'Ordner').click()
   await page.locator('.trash').click()
   await expect(page.locator('.restoreBar')).toBeVisible()
   expect(await drag()).toEqual([true,false,false])

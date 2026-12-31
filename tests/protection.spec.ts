@@ -1,6 +1,7 @@
 import {test,expect,type Locator,type Page} from '@playwright/test'
 import {readFileSync} from 'node:fs'
 import {startBucket,connected,configure} from './s3'
+import {pinFolders} from './sidebar'
 
 const pass='Birkenweg 1845'
 const other='Ordner 950 Hase'
@@ -87,8 +88,39 @@ test('D-14 · Abbruch, falsches Passwort, Suche, Änderung und Offline-Neustart'
   await expect(paper(p)).toContainText('94218 geändert')
 })
 
+test('Web · Ordnersperre in der wechselnden Seitenleiste und in Alle Notizen',async({page:p})=>{
+  await p.goto('/')
+  await write(p)
+  await button(p,'Listenoptionen').click()
+  await button(p,'Ordner sperren').click()
+  await enter(p,pass,'Sperren')
+  const locked=folder(p,'Gesperrter Ordner')
+  await expect(locked).toBeVisible()
+  await expect(p.locator('.lockScreen button')).toHaveCount(0)
+  await locked.click()
+  await expect(p.getByLabel('Passwort',{exact:true})).toBeVisible()
+  await button(p,'Abbrechen').click()
+  await button(p,'Alle Notizen').click()
+  await expect(row(p)).toHaveCount(0)
+  await hidden(p)
+  await button(p,'Ordner').click()
+  await p.locator('.trash').click()
+  await button(p,'Ordner').click()
+  await unlock(p,locked)
+  await expect(p.locator('.notes .listTitle .lockIcon')).toHaveAttribute('data-state','open')
+  await expect(row(p)).toContainText(title)
+  await button(p,'Ordner').click()
+  await button(p,'Alle Notizen').click()
+  await expect(row(p)).toContainText(title)
+  await button(p,'Listenoptionen').click()
+  await button(p,'Jetzt sperren').click()
+  await expect(row(p)).toHaveCount(0)
+  await hidden(p)
+})
+
 test('D-14 · verschachtelter Ordner, eigene Notizsperre, neue Notiz und Dateivorschau',async({page:p})=>{
   await p.goto('/')
+  await pinFolders(p)
   await menu(p,folder(p,'Notizen'),'Neuer Unterordner …')
   await p.getByLabel('Ordnername').fill('Unterlagen')
   await p.keyboard.press('Enter')
@@ -281,6 +313,8 @@ test('D-14 · offline entstandene Notiz wartet auf die neue Ordnersperre',async(
     await configure(b,s3.endpoint,code)
     await connected(b)
     await button(b,'Fertig').click()
+    await pinFolders(a)
+    await pinFolders(b)
     await b.context().setOffline(true)
     await write(b)
     await lock(a,folder(a,'Notizen'))
@@ -331,6 +365,7 @@ test('D-14 · fünf Minuten ohne Eingabe schließen die Notiz auch im Papierkorb
   await lock(p,row(p))
   await unlock(p,row(p))
   await menu(p,row(p),'In den Papierkorb')
+  await button(p,'Ordner').click()
   await p.locator('.trash').click()
   await expect(row(p)).toContainText(title)
   await p.clock.fastForward(240000)

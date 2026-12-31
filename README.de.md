@@ -131,13 +131,15 @@ Beim Zugriff über eine Tailscale-IP muss der Browser dem HTTPS-Zertifikat für 
 
 ## Ordner durchsuchen
 
-Beim Start sehen Sie die Ordnerübersicht. Auf großen Bildschirmen stehen Notizenliste und Editor daneben. Geben Sie unter **Ordner** einen Suchbegriff ein. Die Liste zeigt nur Hauptordner mit passenden Notizen. Die Trefferzahl schließt Unterordner ein. Der Papierkorb bleibt während der Ordnersuche ausgeblendet.
+Im breiten Browserfenster führt der **Pfeil links über der Notizenliste** zu den Ordnern. **Alle Notizen** zeigt die Notizen aller aktiven Ordner mit ihrer Herkunft. Unten links legen Sie einen **neuen Ordner** an. Die Lupe unten öffnet die Ordnersuche. Mit **Ordnerleiste fixieren** daneben bleiben Ordner und Notizenliste gleichzeitig sichtbar. Der Browser merkt sich diese Wahl.
+
+Auf dem Telefon öffnet sich die Ordnerübersicht beim Start. In den Desktop-Apps steht sie links neben der Notizenliste. Geben Sie in der Ordnersuche einen Suchbegriff ein. Die Liste zeigt nur Hauptordner mit passenden Notizen. Die Trefferzahl schließt Unterordner ein. Der Papierkorb bleibt während der Ordnersuche ausgeblendet.
 
 Öffnen Sie einen Hauptordner, um seine Treffer und die seiner Unterordner zu sehen. Bei jeder Notiz steht der Ordnerpfad. Beim Zurückgehen bleibt der Filter erhalten. Leeren Sie das Suchfeld oder wählen Sie **×**, um die vollständige Ordnerliste und alle direkten Notizen des geöffneten Ordners wieder anzuzeigen. Die separate Notizensuche durchsucht ohne Ordnerfilter alle aktiven Ordner. Beide Suchen funktionieren offline.
 
 ## Arbeiten mit der Vorschau
 
-Die Notizenübersicht zeigt die Buildnummer links unten an. Alle vier Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
+Die Buildnummer steht am unteren Rand der Notizenliste. Alle vier Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **… → Nach Datum gruppieren → Aus** blendet die Datumsüberschriften im aktuellen Ordner aus. **Standard** übernimmt wieder die Einstellung „Alle Ordner gruppieren“. Ordner mit eigener Wahl behalten sie. Angeheftete Notizen bleiben oben. Bei Titelsortierung pausiert die Gruppierung. Die App merkt sich beides auf dem Gerät.
 - **Unterordner am Desktop** direkt in der Seitenleiste benennen und mit der Eingabetaste bestätigen. Esc bricht ab. Eine Notiz lässt sich aus der Liste auf den Zielordner ziehen. Nach dem Duplizieren steht die Einfügemarke am Titelanfang der Kopie.

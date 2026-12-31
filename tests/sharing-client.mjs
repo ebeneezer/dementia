@@ -95,6 +95,8 @@ async function profile(index) {
     await expect(button(page,'Abgleich')).toHaveText('Bereit')
     return page
   }
+  await button(page,'Ordner').click()
+  await button(page,'Ordnerleiste fixieren').click()
   await button(page,'Neue Notiz').click()
   await page.keyboard.insertText('Privater Titel '+index)
   await ready(page)

@@ -1,4 +1,5 @@
 import {test, expect, type Locator, type Page} from '@playwright/test'
+import {pinFolders} from './sidebar'
 
 const action = (page:Page,name:string) => page.getByRole('button',{name,exact:true})
 const note = (page:Page) => page.getByRole('textbox',{name:'Notiz',exact:true})
@@ -49,6 +50,7 @@ test.beforeEach(async ({page}) => {
 })
 
 test('Datumsgruppen je Ordner und als Standard ohne Änderung der Sortierung',async ({page,context}) => {
+  await pinFolders(page)
   const choose = async (option:string) => {
     await action(page,'Listenoptionen').click()
     await action(page,'Nach Datum gruppieren').click()
@@ -93,6 +95,7 @@ test('Datumsgruppen je Ordner und als Standard ohne Änderung der Sortierung',as
 })
 
 test('Duplikat am Titelanfang bearbeiten und direkt in den Unterordner ziehen',async ({page}) => {
+  await pinFolders(page)
   await menu(page,folder(page,'Notizen'),'Neuer Unterordner')
   await page.keyboard.press('Escape')
   await expect(page.locator('.folder')).toHaveCount(1)
@@ -111,6 +114,7 @@ test('Duplikat am Titelanfang bearbeiten und direkt in den Unterordner ziehen',a
 })
 
 test('Umbenennen, anheften, duplizieren, verschieben und wiederherstellen',async ({page,context}) => {
+  await pinFolders(page)
   await action(page,'Neuer Ordner').click()
   await nameItem(page,'Büro')
   await write(page,'Auftrag')
@@ -146,6 +150,7 @@ test('Umbenennen, anheften, duplizieren, verschieben und wiederherstellen',async
 })
 
 test('Unterordner, Zyklusschutz, Papierkorb und Wiederherstellung des Baums',async ({page}) => {
+  await pinFolders(page)
   await action(page,'Neuer Ordner').click()
   await nameItem(page,'Kunden')
   await subfolder(page,'Kunden','Nord')
@@ -174,6 +179,7 @@ test('Unterordner, Zyklusschutz, Papierkorb und Wiederherstellung des Baums',asy
 })
 
 test('Papierkorb bestätigt endgültiges Löschen separat',async ({page}) => {
+  await pinFolders(page)
   await write(page,'Testdaten')
   await menu(page,rows(page),'In den Papierkorb')
   await page.locator('.trash').click()
@@ -471,6 +477,7 @@ test('2×2-Tabelle, Tab, Zeilen und Spalten verändern, Offline-Suche',async ({p
 })
 
 test('Projekt · formatierte Arbeitsnotiz und unabhängige Kopie im wiederhergestellten Unterordner',async ({page,context}) => {
+  await pinFolders(page)
   await write(page,'Projekt')
   const k = page.keyboard
   await k.insertText('Reise')
@@ -693,6 +700,7 @@ test.describe('Mobil',()=>{
 })
 
 test('Zwei Fenster können keinen Kreis aus Ordnern erzeugen',async ({page,context}) => {
+  await pinFolders(page)
   for (const name of ['Nord','Süd']) {
     await action(page,'Neuer Ordner').click()
     await nameItem(page,name)

@@ -93,6 +93,7 @@ test('D-04 · fertiges Web-Update ankündigen und offene Eingabe behalten',async
 test('D-01 und D-05 · Ordner, Titel, Vorschau und Fokus', async ({page}) => {
   await open(page)
   await expect(action(page, 'Checkliste')).toBeDisabled()
+  await action(page, 'Ordner').click()
   await action(page, 'Neuer Ordner').click()
   await page.getByLabel('Ordnername').fill('Dementia UX')
   await action(page, 'OK').click()
@@ -110,6 +111,7 @@ test('D-01 und D-05 · Ordner, Titel, Vorschau und Fokus', async ({page}) => {
   await expect(rows(page)).toBeFocused()
   await editor(page).click()
   await expect(rows(page)).toHaveAttribute('aria-current', 'true')
+  await action(page, 'Ordner').click()
   await page.locator('.folder').first().click()
   await expect(rows(page)).toHaveCount(0)
   await search(page).fill('test-wort')
