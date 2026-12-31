@@ -141,9 +141,10 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 
 ## Tranche 3 – Anhänge, Medien, Export und Wiederherstellung
 
-**Die Geräteprüfung wird mit Build 3007 (0.3.7) aus Tranche 3.5 fortgesetzt.** D-12, D-13 und D-37 bleiben bis zur Abnahme in **Doing**. Die automatisierten Ergebnisse und die offenen Geräteschritte stehen im [Prüfstand](referenzen/Tranche-3-Pruefstand.md).
+**Die Geräteprüfung wird mit Build 3008 (0.3.8) aus Tranche 3.5 fortgesetzt.** D-12, D-13 und D-37 bleiben bis zur Abnahme in **Doing**. Die automatisierten Ergebnisse und die offenen Geräteschritte stehen im [Prüfstand](referenzen/Tranche-3-Pruefstand.md).
 
 - **D-12** · Dieselbe formatierte Arbeitsnotiz mit Tabelle, Foto und PDF auf allen drei Clients öffnen. Eine größere Datei anhängen, ihre Übertragung unterbrechen und weiterschreiben. Nach Wiederverbindung das Original auf den anderen Geräten öffnen und vergleichen. Teilen über Android und die Bedienung mit der Apple-Referenz prüfen.
+- **D-12 · Dateiablage am Desktop.** Cursor in eine Tabellenzelle setzen. Zwei Dateien aus dem Finder oder Explorer auf das Datum der Notiz ziehen. Schreibposition, Reihenfolge, Öffnen beider Anhänge und gemeinsames Rückgängigmachen prüfen. Dieselbe Datei auf Mac, Windows und im Browser wieder sichern und die Bytes vergleichen.
 - **D-13** · Eine Einzelnotiz als Markdown und PDF ausgeben. Die Sicherung des Bestands ist nur bei **Abgeglichen** aktiv. Auch bei einer Unterbrechung im geöffneten Dialog müssen die Schaltflächen dem Status folgen. Die verschlüsselte Kopie in einem getrennten, leeren Bestand öffnen und Inhalte, Papierkorb und Originaldateien vergleichen.
 - **D-37** · Dieselbe Notiz bei verschiedenen [System- und Browsersprachen](BEDIENKONZEPT.md#sprache-der-oberfläche) öffnen. Nur die Browservorgabe ändern und die Web-App offline neu laden. Sprache und regionale Formate prüfen. Die installierten Apps und der Notizinhalt bleiben unverändert.
 

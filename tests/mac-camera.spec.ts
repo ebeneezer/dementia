@@ -99,6 +99,69 @@ test('Mac – kompakte Vorschau, neu aufnehmen und Original am Cursor einfügen'
   expect(await page.evaluate(()=>(window as any).cam)).toMatchObject({stills:2,closes:[1,2],audio:0})
 })
 
+async function expectEmptyLine(page:Page) {
+  const editor=page.locator('.ProseMirror')
+  const line=editor.locator('p').last()
+  await expect(editor).toBeFocused()
+  await expect(line).toHaveText('')
+  await expect(line).toHaveAttribute('data-style','text')
+  await expect.poll(()=>line.evaluate(p=>{
+    const sel=getSelection()
+    const rect=p.getBoundingClientRect()
+    const area=p.closest('.page')!.getBoundingClientRect()
+    return sel?.isCollapsed && sel.anchorNode===p && sel.anchorOffset===0 &&
+      rect.height>0 && rect.top>=area.top && rect.bottom<=area.bottom-12
+  }),{timeout:2000}).toBe(true)
+  return line
+}
+
+for(const colorScheme of ['light','dark'] as const) {
+  test('Mac – leere Zeile mitten in der Notiz blinkt ohne Scrollen – '+colorScheme,async({page})=>{
+    await page.emulateMedia({colorScheme})
+    const editor=page.locator('.ProseMirror')
+    for(let i=0;i<6;i++) await page.keyboard.press('ArrowRight')
+    for(const text of ['Abschnitt','Darunter','Noch mehr Text']) {
+      await page.keyboard.press('Enter')
+      await page.keyboard.insertText(text)
+    }
+    const paragraphs=editor.locator('p')
+    await paragraphs.nth(1).evaluate(p=>getSelection()!.collapse(p,p.childNodes.length))
+    await button(page,'Formatierung').click()
+    await page.getByRole('group',{name:'Format',exact:true}).getByRole('button',{name:'Überschrift',exact:true}).click()
+    await expect(paragraphs.nth(1)).toHaveAttribute('data-style','heading')
+    await page.keyboard.press('Enter')
+    const line=paragraphs.nth(2)
+    await expect(paragraphs).toHaveText(['LinksRechts','Abschnitt','','Darunter','Noch mehr Text'])
+    await expect.poll(()=>line.evaluate(p=>{
+      const caret=getComputedStyle(p,'::after')
+      return getSelection()?.anchorNode===p && p.closest('.page')!.scrollTop===0 &&
+        caret.animationName!=='none' && parseFloat(caret.width)>0 && parseFloat(caret.height)>0
+    }),{timeout:2000}).toBe(true)
+    await page.keyboard.insertText('Mitte')
+    await expect(line).toHaveText('Mitte')
+    expect(await line.evaluate(p=>getComputedStyle(p,'::after').content)).toBe('none')
+    await expect(paragraphs.nth(3)).toHaveText('Darunter')
+  })
+
+  test('Mac – Enter nach Überschrift hält die Schreibzeile sichtbar – '+colorScheme,async({page})=>{
+    await page.emulateMedia({colorScheme})
+    await page.setViewportSize({width:1180,height:670})
+    for(let i=0;i<6;i++) await page.keyboard.press('ArrowRight')
+    for(let i=0;i<26;i++) {
+      await page.keyboard.press('Enter')
+      await page.keyboard.insertText('Absatz '+i)
+    }
+    for(const style of ['Überschrift','Unterüberschrift','Titel']) {
+      await button(page,'Formatierung').click()
+      await page.getByRole('group',{name:'Format',exact:true}).getByRole('button',{name:style,exact:true}).click()
+      await page.keyboard.press('Enter')
+      const line=await expectEmptyLine(page)
+      await page.keyboard.insertText('Nach '+style)
+      await expect(line).toHaveText('Nach '+style)
+    }
+  })
+}
+
 test('Mac – Enter nach dem letzten Bild zeigt die leere Schreibzeile vor dem ersten Zeichen',async({page})=>{
   const editor=page.locator('.ProseMirror')
   // End scrolls on macOS. Move across the six remaining characters.
@@ -115,15 +178,7 @@ test('Mac – Enter nach dem letzten Bild zeigt die leere Schreibzeile vor dem e
   await expect(editor.locator('.attachment canvas')).toBeVisible()
   await expect(editor).toBeFocused()
   await page.keyboard.press('Enter')
-  const line=editor.locator('p').last()
-  await expect(line).toHaveText('')
-  await expect.poll(()=>line.evaluate(p=>{
-    const sel=getSelection()
-    const rect=p.getBoundingClientRect()
-    const area=p.closest('.page')!.getBoundingClientRect()
-    return sel?.isCollapsed && sel.anchorNode===p && sel.anchorOffset===0 &&
-      rect.height>0 && rect.top>=area.top && rect.bottom<=area.bottom-12
-  })).toBe(true)
+  const line=await expectEmptyLine(page)
   await page.keyboard.insertText('Unter dem Foto')
   await expect(line).toHaveText('Unter dem Foto')
   await expect(editor.locator('p:has(.attachment) + p')).toHaveText('Unter dem Foto')

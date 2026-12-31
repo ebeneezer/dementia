@@ -135,6 +135,17 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
   user-select: text; -webkit-user-select: text; cursor: text; caret-color: var(--blue)
 }
 .tiptap p { position: relative; margin: 0; min-height: 1.52em }
+/* The trailing break is ProseMirror's placeholder. As soon as text (including
+   an IME composition) appears, let the native caret take over again. */
+.tiptap[contenteditable=true]:focus p.macCaret:has(>br:only-child) { caret-color: transparent }
+.tiptap[contenteditable=true]:focus p.macCaret:has(>br:only-child)::after {
+  content: ''; position: absolute; pointer-events: none; inset-inline-start: 0; top: calc(50% - .6em);
+  width: 2px; height: 1.2em; background: var(--blue); animation: macCaretBlink 1s step-end infinite
+}
+@keyframes macCaretBlink { 50% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) {
+  .tiptap[contenteditable=true]:focus p.macCaret:has(>br:only-child)::after { animation: none }
+}
 .tiptap p[data-style=title] { font-size: 27px; font-weight: 700; letter-spacing: -.65px; line-height: 1.3; margin-bottom: 4px }
 .tiptap p[data-kind=dash] { padding-left: 1.65em }
 .tiptap p[data-kind=dash]::before { content: '–'; position: absolute; left: .45em; color: var(--ink) }
@@ -526,9 +537,31 @@ dialog.attachmentViewer[open] {
 .attachmentViewer .fileDisplay { position:absolute; inset:0; overflow:hidden; outline:none }
 .fileDisplay[data-zoomable=true] { touch-action:none }
 .fileDisplay canvas { position:absolute; left:50%; top:50%; transform-origin:center; pointer-events:none }
+.attachmentViewer .fileDisplay:is([data-preview=text],[data-preview=pdf]) {
+  display:block; overflow:auto; overscroll-behavior:contain; overflow-anchor:none
+}
+.fileDisplay pre {
+  margin:0; min-height:100%; padding:16px 20px; font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;
+  white-space:pre-wrap; overflow-wrap:anywhere; tab-size:4; unicode-bidi:plaintext;
+  user-select:text; -webkit-user-select:text; cursor:text; background:var(--canvas)
+}
+.attachmentViewer .fileDisplay[data-preview=pdf] { touch-action:pan-x pan-y }
+.attachmentViewer .pdfDocument { display:block; position:relative; margin:0 auto; padding:8px 0 }
+.attachmentViewer .pdfPage {
+  position:relative; aspect-ratio:var(--page-ratio); color:#454545; background:white;
+  box-shadow:0 1px 5px #0002; overflow:hidden
+}
+.attachmentViewer .pdfPage + .pdfPage { margin-top:12px }
+.fileDisplay .pdfPage canvas { inset:0; width:100%; height:100% }
+.attachmentViewer[data-readonly=true] :is(.viewerTitle,.viewerTools)::after { content:""; width:48px; flex:none }
+@media (max-width:390px) {
+  .attachmentViewer .viewerPages button { min-width:38px }
+  .attachmentViewer .viewerPages { font-size:12px }
+}
 .fileDisplay :is(video,audio) { width:100%; max-height:100%; object-fit:contain }
 .fileDisplay audio { max-width:min(90%,420px) }
-.filePlaceholder { max-width:85%; text-align:center; overflow-wrap:anywhere; max-height:100%; overflow:auto }
+.filePlaceholder { position:relative; max-width:85%; text-align:center; overflow-wrap:anywhere; max-height:100%; overflow:auto }
+.filePlaceholder button { margin:6px auto 0 }
 .filePlaceholder svg { display:block; width:62px; height:62px; margin:0 auto 16px; color:var(--accent); stroke-width:1.25 }
 .attachmentViewer .resetZoom {
   position:absolute; bottom:10px; right:10px; border-radius:50%; background:var(--canvas); box-shadow:0 1px 5px #0002

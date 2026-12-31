@@ -1,0 +1,245 @@
+import {test,expect,type Page} from '@playwright/test'
+import {readFileSync} from 'node:fs'
+import make from 'pdfmake/build/pdfmake.js'
+import fonts from 'pdfmake/build/vfs_fonts.js'
+import type {ContentText} from 'pdfmake/interfaces'
+
+const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true})
+const file=(name:string,text:string|Buffer,mimeType='application/octet-stream')=>
+  ({name,mimeType,buffer:typeof text==='string'?Buffer.from(text):text})
+async function attach(page:Page,files:ReturnType<typeof file>[],mobile=false) {
+  await page.goto('/')
+  if(mobile) await page.locator('.folder').first().click()
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.insertText('Prüfprotokoll')
+  await page.keyboard.press('Enter')
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready})
+  await button(page,'Anhängen').click()
+  const chooser=page.waitForEvent('filechooser')
+  await page.getByRole('menuitem',{name:'Datei anhängen'}).click()
+  await (await chooser).setFiles(files)
+  await expect(page.locator('.attachment')).toHaveCount(files.length)
+}
+async function documentFile() {
+  const content=Array.from({length:6},(_,i):ContentText=>({
+    text:'Seite '+(i+1),pageBreak:i>0?'before':undefined,pageOrientation:i===1?'landscape':'portrait',
+  }))
+  const pdf=make.createPdf({
+    pageSize:{width:420,height:600},content,
+    background:page=>({canvas:[{type:'rect',x:0,y:0,w:380,h:380,color:page%2?'#ff0000':'#0000ff'}]}),
+  },undefined,undefined,fonts)
+  return file('Scan.PDF',await new Promise<Buffer>(resolve=>pdf.getBuffer(resolve)))
+}
+
+test('D-12 · langer TXT-Bericht bleibt offline vollständig, scrollbar und als Klartext auswählbar',async({page,context})=>{
+  const report='<img src=x onerror="document.body.id=1"><script>document.body.id=2</script>\n'+
+    'Größe\t1.234\tSicherung vollständig\n'.repeat(2400)+'Letzte Zeile'
+  const source=file('Integritätsbericht-20261213.TXT',report)
+  await attach(page,[source])
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await context.setOffline(true)
+  await page.reload()
+  await page.locator('.attachment').click()
+  const stage=page.locator('.fileDisplay')
+  const text=stage.locator('pre')
+  await expect(text).toBeVisible()
+  expect(await text.textContent()).toBe(report)
+  await expect(stage.locator('img,script,iframe,object')).toHaveCount(0)
+  await expect(page.locator('body')).toHaveJSProperty('id','')
+  const first=await text.evaluate(e=>{
+    const range=document.createRange()
+    range.setStart(e.firstChild!,0)
+    range.setEnd(e.firstChild!,20)
+    const {x,y,width,height}=range.getBoundingClientRect()
+    return {x,y:y+height/2,width}
+  })
+  await page.mouse.move(first.x,first.y)
+  await page.mouse.down()
+  await page.mouse.move(first.x+first.width,first.y,{steps:5})
+  await page.mouse.up()
+  expect(await page.evaluate(()=>getSelection()?.toString())).toContain('img src')
+  await stage.hover()
+  await page.mouse.wheel(0,600)
+  await expect.poll(()=>stage.evaluate(e=>e.scrollTop)).toBeGreaterThan(0)
+  await stage.press('End')
+  await expect.poll(()=>stage.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop)).toBeLessThan(2)
+  await stage.press('Control+a')
+  expect(await page.evaluate(()=>getSelection()?.toString().trim())).toBe(report)
+  const download=page.waitForEvent('download')
+  if(await button(page,'Teilen').isVisible()) {
+    await button(page,'Teilen').click()
+    await button(page,'Auf Gerät sichern').click()
+  } else await button(page,'Original sichern').click()
+  expect(readFileSync(await (await download).path()).equals(source.buffer)).toBe(true)
+})
+
+test('D-12 · Textformate, falscher MIME-Typ, UTF-16 und alte Berichte',async({page})=>{
+  const samples=[
+    file('Beispiel.txt','Klartext','application/pdf'),
+    file('Protokoll.log',Buffer.from('\ufeffGrüße','utf16le')),
+    file('Tabelle.csv',Buffer.from('Größe,7','latin1')),
+    file('Hinweis.md','**Klartext**'),file('Daten.json','{"x":42}'),
+    file('Dokument.xml','<tag>Inhalt</tag>','application/xml'),
+    file('Start.py','print("Test")'),file('README','Sichtbar'),
+    file('Webseite.html','<script>throw 1</script>','text/html'),
+    file('leer.txt',''),
+  ]
+  await attach(page,samples)
+  for(const [index,entry] of samples.entries()) {
+    await page.locator('.attachment').nth(index).click()
+    const text=page.locator('.fileDisplay pre')
+    await expect(text).toHaveText(index===1?'Grüße':index===2?'Größe,7':entry.buffer.toString() || 'Leere Datei.')
+    await expect(text.locator('*')).toHaveCount(0)
+    await button(page,'Fertig').click()
+  }
+})
+
+test('D-12 · PDF offline durchscrollen, blättern und zoomen, Seiten außerhalb des Ausschnitts freigeben',async({page,context})=>{
+  const errors:Error[]=[]
+  page.on('pageerror',error=>errors.push(error))
+  await attach(page,[await documentFile()])
+  await expect(page.locator('.attachment.pdf')).toContainText('6 Seiten')
+  await context.setOffline(true)
+  await page.locator('.attachment').click()
+  const stage=page.locator('.fileDisplay')
+  const canvas=(n:number)=>stage.locator('[data-page="'+n+'"] canvas')
+  const color=async(n:number)=>canvas(n).evaluate(c=>
+    Array.from((c as HTMLCanvasElement).getContext('2d')!.getImageData(10,10,1,1).data))
+  const pages=page.locator('.viewerPages')
+  await expect(pages).toContainText('1 / 6')
+  expect(await color(1)).toEqual([255,0,0,255])
+  const width=(await canvas(1).boundingBox())!.width
+  await stage.hover()
+  await page.mouse.wheel(0,1100)
+  await expect(pages).toContainText('2 / 6')
+  expect(await color(2)).toEqual([0,0,255,255])
+  await button(page,'Nächste Seite').click()
+  await expect(pages).toContainText('3 / 6')
+  await expect(canvas(3)).toBeInViewport()
+  await expect(canvas(1)).toHaveCount(0)
+  await button(page,'Vergrößern').click()
+  await expect.poll(async()=>(await canvas(3).boundingBox())!.width).toBeGreaterThan(width*1.4)
+  const left=await stage.evaluate(e=>e.scrollLeft)
+  expect(left).toBeGreaterThan(0)
+  await stage.hover()
+  await page.mouse.down()
+  await page.mouse.move(660,380,{steps:5})
+  await page.mouse.up()
+  await expect.poll(()=>stage.evaluate(e=>e.scrollLeft)).toBeLessThan(left)
+  await button(page,'Ansicht zurücksetzen').click()
+  await expect.poll(async()=>(await canvas(3).boundingBox())!.width).toBeCloseTo(width,0)
+  await stage.press('End')
+  await expect(pages).toContainText('6 / 6')
+  await expect(canvas(6)).toBeInViewport()
+  expect(await color(6)).toEqual([0,0,255,255])
+  await expect(button(page,'Nächste Seite')).toBeDisabled()
+  await button(page,'Vorherige Seite').click()
+  await expect(pages).toContainText('5 / 6')
+  await button(page,'Fertig').click()
+  await page.locator('.attachment').click()
+  await expect(pages).toContainText('1 / 6')
+  await button(page,'Fertig').click()
+  expect(errors).toEqual([])
+})
+
+test('D-12 · Bild lässt sich weiterhin mit Doppelklick und Tastatur vergrößern',async({page})=>{
+  await attach(page,[file('Bild.png',readFileSync('public/192x192.png'),'image/png')])
+  await page.locator('.attachment.photo').click()
+  const stage=page.locator('.fileDisplay')
+  const image=stage.locator('canvas')
+  await expect(image).toBeVisible()
+  const width=async()=>(await image.boundingBox())!.width
+  const initial=await width()
+  await stage.dblclick()
+  await expect.poll(width).toBeCloseTo(initial*2,0)
+  await stage.press('0')
+  await expect.poll(width).toBeCloseTo(initial,0)
+  await stage.press('=')
+  await expect.poll(width).toBeCloseTo(initial*1.5,0)
+  await button(page,'Ansicht zurücksetzen').click()
+  await expect.poll(width).toBeCloseTo(initial,0)
+})
+
+test('D-12 · Binärdateien, defektes PDF und Medien ohne Decoder lassen sich unverändert sichern',async({page})=>{
+  await page.addInitScript(()=>{HTMLMediaElement.prototype.canPlayType=()=>''})
+  const samples=[file('Messung.bin',Buffer.from([0,255,10])),file('kaputt.pdf','%PDF-1.6\ninvalid'),
+    file('Ton.wav','RIFF','audio/wav'),file('Film.webm',Buffer.from([26,69,223,163]),'video/webm')]
+  await attach(page,samples)
+  for(const [index,source] of samples.entries()) {
+    await page.locator('.attachment').nth(index).click()
+    await expect(page.getByRole('alert')).toContainText('Keine Vorschau')
+    const download=page.waitForEvent('download')
+    await button(page,'Auf Gerät sichern').click()
+    expect(readFileSync(await (await download).path()).equals(source.buffer)).toBe(true)
+    await button(page,'Fertig').click()
+  }
+})
+
+test('D-12 · Abbruch während des Ladens lässt die nächste Datei unverändert',async({page})=>{
+  await attach(page,[file('Lang.txt','A'.repeat(90_000)),file('Kurz.txt','Zweiter Bericht')])
+  await page.evaluate(()=>{
+    const read=File.prototype.arrayBuffer
+    File.prototype.arrayBuffer=async function() {
+      if(this.name==='Lang.txt') {
+        await new Promise<void>(resolve=>{
+          document.addEventListener('continue-load',()=>resolve(),{once:true})
+          document.body.dataset.pending='yes'
+        })
+      }
+      return read.call(this)
+    }
+  })
+  await page.locator('.attachment').first().click()
+  await expect(page.locator('body')).toHaveAttribute('data-pending','yes')
+  await expect(page.locator('.attachmentViewer [role=status]')).toBeVisible()
+  await button(page,'Fertig').click()
+  await page.locator('.attachment').last().click()
+  const text=page.locator('.fileDisplay pre')
+  await expect(text).toHaveText('Zweiter Bericht')
+  await page.evaluate(()=>document.dispatchEvent(new Event('continue-load')))
+  await expect(text).toHaveText('Zweiter Bericht')
+  await expect(page.locator('.attachmentViewer [role=alert]')).toHaveCount(0)
+})
+
+test.describe('Mobile PDF-Vorschau',()=>{
+  test.use({viewport:{width:375,height:720},hasTouch:true,isMobile:true})
+  test('D-12 · Scrollen mit einem Finger, Pinch mit zwei Fingern und Drehen',async({page,browserName})=>{
+    await attach(page,[await documentFile()],true)
+    await page.locator('.attachment.pdf').tap()
+    const stage=page.locator('.fileDisplay')
+    await expect(stage.locator('canvas').first()).toBeVisible()
+    const width=()=>stage.locator('.pdfDocument').evaluate(e=>e.clientWidth)
+    const initial=await width()
+    if(browserName==='chromium') {
+      const session=await page.context().newCDPSession(page)
+      const gesture=(type:'touchStart'|'touchMove'|'touchEnd',...coords:number[][])=>
+        session.send('Input.dispatchTouchEvent',{type,touchPoints:coords.map(([x,y])=>({x,y}))})
+      await gesture('touchStart',[150,450])
+      await gesture('touchMove',[150,350])
+      await gesture('touchMove',[150,280])
+      await gesture('touchEnd')
+      await expect.poll(()=>stage.evaluate(e=>e.scrollTop)).toBeGreaterThan(0)
+      await gesture('touchStart',[120,340],[240,340])
+      await gesture('touchMove',[80,340],[280,340])
+      await gesture('touchMove',[60,340],[300,340])
+      await gesture('touchEnd')
+      await session.detach()
+    } else {
+      // Playwright's WebKit backend exposes taps but no multi-touch input.
+      await stage.evaluate(e=>{
+        const touch=(type:string,xs:number[])=>e.dispatchEvent(Object.assign(new Event(type,{cancelable:true}),
+          {touches:xs.map(clientX=>({clientX,clientY:340}))}))
+        touch('touchstart',[120,240])
+        touch('touchmove',[60,300])
+        touch('touchend',[])
+      })
+    }
+    await expect.poll(width).toBeGreaterThan(initial*1.5)
+    await page.setViewportSize({width:915,height:412})
+    await expect.poll(width).toBeGreaterThan(1300)
+    await button(page,'Ansicht zurücksetzen').tap()
+    await expect.poll(width).toBeLessThan(915)
+    await page.goBack()
+    await expect(stage).toHaveCount(0)
+  })
+})

@@ -59,13 +59,42 @@ Der Client erzeugt eine UUID für den verschlüsselten Bestand. Der Dienst erken
 
 ### Einrichtung und Kontrolle
 
-`npm ci --prefix server --ignore-scripts` installiert die festgelegten Abhängigkeiten. Auf Dev richtet `node server/prepare-retention.mjs lab` beziehungsweise `preview` einen eigenen RGW-Benutzer mit Lese- und Löschrechten ein. Nur die Regeln für die ausgewählten Buckets werden ergänzt. Die private `prune.json` des jeweiligen Bestands getrennt vom Vergabezugang behandeln. Für den laufenden Dienst in Oldfire ist die Datei `issuer-enabled.json` mit `retention: true` als `issuer.json` installiert. Der Laborzugang bleibt auf Dev. In den Ordner `app/` gehören die fünf Dienstmodule `issuer.mjs`, `start.mjs`, `inactivity.mjs`, `retention.mjs`, `prune.mjs` und `server/node_modules/`. Der Benutzer 1000 benötigt Schreibzugriff auf `state/` im Vergabedienst sowie auf `state/receipts/` im Wartungsdienst.
+`npm ci --prefix server --ignore-scripts` installiert die festgelegten Abhängigkeiten. Auf Dev richtet `node server/prepare-retention.mjs lab` beziehungsweise `preview` einen eigenen RGW-Benutzer mit Lese- und Löschrechten ein. Nur die Regeln für die ausgewählten Buckets werden ergänzt. Die private `prune.json` des jeweiligen Bestands getrennt vom Vergabezugang behandeln. Für den laufenden Dienst in Oldfire ist die Datei `issuer-enabled.json` mit `retention: true` als `issuer.json` installiert. Der Laborzugang bleibt auf Dev. In den Ordner `app/` gehören für diesen Quellstand `issuer.mjs`, `sharing.mjs`, `validation.mjs`, `start.mjs`, `inactivity.mjs`, `retention.mjs`, `prune.mjs` und `server/node_modules/`. Der Benutzer 1000 benötigt Schreibzugriff auf `state/` im Vergabedienst sowie auf `state/receipts/` im Wartungsdienst.
 
 Zur Kontrolle im Containerhost `docker compose ps`, `docker compose logs --tail 30 issuer prune` und `docker exec dementia-issuer node /app/inactivity.mjs /run/issuer.json` verwenden. Der letzte Befehl zeigt die rechnerische Frist vor der zusätzlichen Sicherheitsminute. Ein freier Platz ohne Zeitstempel erscheint als `unknown`. Bei Fehlern den Wartungsdienst anhalten, den betroffenen Auftrag und die Objektliste prüfen. Sperren und Quittungen bei einem Versionswechsel beibehalten. Bei noch offenen Aufträgen keine ältere Vergabe ohne Sperrprüfung starten.
 
+## D-30 – Freigaben für Originale im lokalen Prüfstand
+
+[Der Freigabedienst](sharing.mjs) nutzt den vorhandenen POST-Endpunkt `/v1/storage`. Jede Anfrage enthält `op: "share"`, `action`, `bucket` und `proof` des **eigenen** Bestands. Die Vergabe prüft die aktive Geräteberechtigung nach vollständigem Empfang in derselben Warteschlange wie Geräteentzug, Rechteänderungen und Stilllegung. Reservierungen und Bestände ohne veröffentlichten Zugang genügen nicht. Weder Einladung noch Annahme verleihen S3-Rechte am fremden Bestand.
+
+Die folgenden Aktionen verwenden UUIDs für Personen, Freigaben, Datensätze und Anhänge. `Share` enthält `id`, `owner`, `recipient`, `root`, `kind` (`note` oder `folder`), `status` (`pending` oder `accepted`), `role` (`view` oder `edit`), `version` und `rights`. Eigentümer und angenommene Empfänger erhalten außerdem `scope` mit den sortierten UUID-Listen `records` und `attachments`. Bei einer einzelnen Notiz darf nur die gewählte Notiz in `records` stehen. Der Server prüft die eindeutigen Kennungen und die Zugehörigkeit zur freigegebenen Menge. Die Baumstruktur und die tatsächlichen Verweise im verschlüsselten Dokument prüfen die Clients.
+
+| Aktion | Weitere Felder | Ergebnis |
+|---|---|---|
+| `identity` | optional zusammen `publicKey`, `privateBox` | Eigene `person` und gegebenenfalls das bereits hinterlegte Paar. Bei gleichzeitiger Einrichtung gilt das erste Paar. |
+| `lookup` | `person` | Nur `person` und `publicKey`. |
+| `list` | – | Eigene `person` und `shares` mit selbst erteilten und selbst empfangenen Freigaben. Keine Inhalte oder Schlüssel. |
+| `invite` | neue `id`, `recipient`, `root`, `kind`, optional `role`, `scope`, `box`, `ownerBox`, `recipientBox` | Offene `Share`, standardmäßig `view`. Jede Person erhält eine eigene Freigabe mit getrennten Schlüsselumschlägen. |
+| `accept` | `id` | Angenommene `Share`. Nur der benannte Empfänger darf annehmen. |
+| `role` | `id`, `role` | Aktualisierte `Share`. Nur der Eigentümer darf die Rolle ändern. |
+| `read` | `id` | `Share`, `box` und eigener Umschlag `envelope`. Nach einer Bearbeitung durch den Empfänger erhält ausschließlich der Eigentümer zusätzlich `baseBox`. |
+| `write` | `id`, `base`, `scope`, `box` | Aktualisierte `Share`. Nur der Eigentümer darf den Umfang ändern. Bearbeiter benötigen ein angenommenes Recht `edit`. |
+| `put` | `id`, `base`, `attachment`, `index`, `box` | Nur der Eigentümer legt einen unveränderlichen Block ab. Identische Wiederholung möglich. |
+| `get` | `id`, `base`, `attachment`, `index` | `box` des Blocks. HTTP 404 kennzeichnet bei dieser Aktion einen erlaubten, noch fehlenden Block. |
+| `revoke` / `leave` | `id` | Der Eigentümer widerruft oder der Empfänger verlässt die Freigabe. |
+| `stop` | `root` | Beendet alle direkten Freigaben des Eigentümers für dieses Original einschließlich offener Einladungen. Ein Recht über einen anderen Hauptordner bleibt erkennbar und unabhängig widerrufbar. |
+
+`base` muss der aktuellen `version` entsprechen. Die Zähler `version` und `rights` beginnen bei 1. Die Annahme, jede tatsächliche Rollenänderung und jedes `write` erhöhen `version`. Nur Rollenänderungen erhöhen auch `rights`. Vor dem Nachsenden eines Entwurfs Freigabe-ID, Rolle und `rights` mit dem gespeicherten Stand vergleichen. Nach Entzug oder zwischenzeitlicher Herabstufung keinen alten Entwurf senden. Bei HTTP 409 den aktuellen Stand erneut lesen. HTTP 403 verweigert den Zugriff. Ein Netzausfall beweist keinen Entzug.
+
+Der Dienst hält für den Dreiwegeabgleich den letzten vom Eigentümer geschriebenen Stand fest. Weitere Änderungen des Empfängers ersetzen nur die aktuelle Fassung. Erst ein erfolgreicher Schreibvorgang des Eigentümers entfernt die bisherige Basis. Ein vom Bearbeiter eingereichtes `baseBox` hat keinen Einfluss.
+
+Öffentliche Schlüssel liegen als Base64url-kodiertes P-256-SPKI vor. Alle Umschläge und Inhalte verwenden `IV.Chiffretext` in Base64url ohne Füllzeichen. Jeder Umschlag darf bis zu 8.192 Zeichen enthalten, ein Dokument bis zu 8.388.608 und ein Medienblock bis zu 1.500.000. Die Blocknummer liegt zwischen 0 und 1.048.575. Für eine neue Datei zuerst die neue UUID ins Dokument aufnehmen, dann die Blöcke übertragen. Entfernte UUIDs verlieren sofort den Zugriff auf ältere Blöcke. Große Anfragen bis 9 MiB sind nur für `invite`, `write` und `put` zugelassen.
+
+Der lokale Dienst benötigt `activityPath` und genau eine schreibende Instanz. Im privaten Verzeichnis `<activityPath>.shares/` liegen die Zuordnungen, Rechte, verschlüsselten Umschläge, Dokumentstände und Medienblöcke. Die Freigabedaten liegen damit vorerst auf dem Datenträger des Dienstes. Der atomar ersetzte Index entscheidet über die Berechtigung. Stilllegung eines Bestands entfernt beide Richtungen der Zusammenarbeit vor der Wiedervergabe. Zurückgezogene Freigabe-UUIDs bleiben gesperrt. Die lokale Prüfung ersetzt keinen Lasttest oder die Abnahme auf den vier Endgeräten. Auf dem öffentlichen Dienst wurde dieser Stand nicht eingerichtet.
+
 ## Tests
 
-`node --test tests/issuer.mjs tests/retention.mjs` prüft die Vergabe, die Bindung der Signatur an den Bestand, den Widerruf, Neustarts, die Frist und den Abbruch einer Löschung. Die Playwright-Standardprofile sind von der automatischen Vergabe ausgenommen.
+`node --test tests/issuer.mjs tests/retention.mjs tests/sharing-service.mjs` prüft die Vergabe, die Bindung der Signatur an den Bestand, den Widerruf, Neustarts, die Frist und den Abbruch einer Löschung. Der [lokale Prüfstand](../tests/sharing-service-fixture.mjs) startet den HTTP-Dienst mit drei unabhängigen Beständen und simuliert ausschließlich den S3-Transport. Mit `sharingFixture(undefined,0)` bleiben alle drei Plätze zunächst frei. Die Playwright-Standardprofile sind von der automatischen Vergabe ausgenommen.
 
 Die folgenden Tests benötigen die beiden leeren privaten Laborbuckets und `prune.json` aus der Laboreinrichtung. Die Vergabe läuft lokal, die verschlüsselten Daten gehen per HTTPS direkt an Oldfire. [Die Laborprüfung](../tests/lab.mjs) verwirft den Lauf bei belegten Buckets. Nach dem Test springt die Uhr ausschließlich im Testprozess vor. Der Wartungsdienst löscht die Testobjekte und kontrolliert beide Buckets. Die Läufe nacheinander starten.
 

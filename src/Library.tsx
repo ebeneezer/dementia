@@ -1,10 +1,10 @@
 import {german,t} from './language'
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
-import {FileText,FileDown,Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Trash2} from 'lucide-react'
+import {FileText,FileDown,Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Share, Trash2} from 'lucide-react'
 import {titleOf, type Folder, type Note, type hierarchy} from './model'
 
 export type Item = Folder | Note
-export type Task = 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
+export type Task = 'share' | 'markdown' | 'pdf' | 'create' | 'rename' | 'move' | 'delete' | 'purge' | 'pin' | 'copy' | 'restore'
 export type Context = {item: Item; x:number; y:number}
 export type Prompt = {item?:Item; task:Task}
 type Tree = ReturnType<typeof hierarchy>
@@ -82,8 +82,9 @@ export function DateGrouping({options,folderId,close,contextMenu=false}: {
   </>
 }
 
-export function ContextMenu({context, close, run, purge, inTrash, grouping}: {
+export function ContextMenu({context, close, run, purge, inTrash, grouping, share}: {
   context:Context; close:()=>void; run:(task:Task)=>void; purge:boolean; inTrash:boolean
+  share?:string
   grouping:GroupOptions
 }) {
   const {item,x,y} = context
@@ -129,6 +130,7 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping}: {
         {option('rename',t('Umbenennen …'),<Pencil/>)}
         {item.kind === 'directory' ? option('create',t('Neuer Unterordner …'),<FolderPlus/>) : option('copy',t('Duplizieren'),<Copy/>)}
         {option('move',t('Verschieben …'),<FolderInput/>)}
+        {share && option('share',share,<Share/>)}
         {item.kind==='document' && <>
           {option('markdown',t('Als Markdown exportieren'),<FileText/>)}
           {option('pdf',t('Als PDF exportieren'),<FileDown/>)}

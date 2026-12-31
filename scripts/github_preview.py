@@ -1,4 +1,4 @@
-"""Keep the three public /releases/latest/download/ links on the same build."""
+"""Publish verified clients together under /releases/latest/download/."""
 import hashlib
 import json
 import re
@@ -21,7 +21,24 @@ def verify(release, expected):
         raise RuntimeError('Unvollständige oder abweichende GitHub-Pakete')
 
 
-def prepare(directory, build, version, log, mac, apk, web):
+def verify_windows(path, version, commit):
+    preview = api('/releases/tags/windows-preview')
+    proof = re.search(r'<!-- windows-run:(\d+):(\d+) -->', preview['body'] or '')
+    if not proof or preview['draft'] or not preview['prerelease'] or preview['name'] != f'Dementia {version} · Windows x64 preview':
+        raise RuntimeError('Keine passende Windows-Vorschau')
+    run = api(f'/actions/runs/{proof[1]}/attempts/{proof[2]}')
+    source = api('/git/ref/tags/windows-preview')['object']['sha']
+    if (run['path'] != '.github/workflows/windows.yml' or run['conclusion'] != 'success'
+            or run['head_sha'] != source or run['head_branch'] != 'ci/windows-tranche-3-5'):
+        raise RuntimeError('Windows-Installationstest oder Quellstand nicht bestätigt')
+    subprocess.run(['git', 'merge-base', '--is-ancestor', commit, source], check=True)
+    digest = 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest()
+    if not any(a['name'] == path.name and a['state'] == 'uploaded' and a['digest'] == digest
+               for a in preview['assets']):
+        raise RuntimeError('Windows-Paket weicht von der getesteten Vorschau ab')
+
+
+def prepare(directory, build, version, log, mac, apk, web, windows=None):
     match = re.search(r'git log -1 --format=%H[^\n]*\n[^\n]*?\b([0-9a-f]{40})\b', log)
     repo = api('')
     if not match or repo.get('id') != REPO_ID or repo.get('full_name') != REPO or repo.get('visibility') != 'public':
@@ -35,6 +52,9 @@ def prepare(directory, build, version, log, mac, apk, web):
 
     directory.mkdir()
     files = {'Dementia-Mac.zip': mac, 'Dementia-Web.zip': web, 'Dementia.apk': apk}
+    if windows is not None:
+        verify_windows(windows, version, commit)
+        files['Dementia-Windows-x64.exe'] = windows
     for name, source in files.items():
         shutil.copyfile(source, directory/name)
     checksums = {name: hashlib.sha256((directory/name).read_bytes()).hexdigest() for name in files}
@@ -45,9 +65,10 @@ def prepare(directory, build, version, log, mac, apk, web):
 
     release = next((r for r in api('/releases?per_page=100') if r['tag_name'] == tag), None)
     if release is None:
+        platforms = 'macOS (Apple Silicon), Android (ARM64), ' + ('Windows (x64), ' if windows else '') + 'and the web.'
         release = api('/releases', '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + commit,
                       '-F', 'draft=true', '-f', f'name=Dementia {version} · Preview build {build}',
-                      '-f', 'body=Preview for macOS (Apple Silicon), Android (ARM64) and the web. '
+                      '-f', f'body=Preview for {platforms} '
                       'Update all your devices and keep your local data and keys. '
                       'Please use test data during the preview.')
     if release['target_commitish'] != commit or release['prerelease']:
@@ -65,7 +86,8 @@ def prepare(directory, build, version, log, mac, apk, web):
 def publish(release, expected):
     # A bad upload or a failed Dev check must leave the previous links intact.
     if release['draft']:
-        api(f"/releases/{release['id']}", '--method', 'PATCH', '-F', 'draft=false',
+        api(f"/releases/{release['id']}", '--method', 'PATCH', '-f', 'tag_name=' + release['tag_name'],
+            '-f', 'target_commitish=' + release['target_commitish'], '-F', 'draft=false',
             '-f', 'make_latest=true')
     current = api('/releases/latest')
     if current['id'] != release['id']:

@@ -1,4 +1,5 @@
 import {t} from './language'
+import {macApp} from './platform'
 import {fileNode,type FileActions} from './Attachments'
 import { Editor, Mark, Node, InputRule, isMacOS, isiOS } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
@@ -110,7 +111,7 @@ function outlineLevel(node: PMNode) {
   return style === 'title' ? 1 : style === 'heading' ? 2 : style === 'subheading' ? 3 : Infinity
 }
 
-function decorations(doc: PMNode, query: string) {
+function decorations(doc: PMNode, query: string, cursor: number | null) {
   const marks: Decoration[] = []
   // Numbering is derived from the surrounding list and never stored in the text.
   const numbers: number[] = []
@@ -133,6 +134,15 @@ function decorations(doc: PMNode, query: string) {
     if (!node.isTextblock) {
       numbers.length = 0
       return true
+    }
+    // WKWebView can miss the native caret until a scroll repaints the empty
+    // line. Decorate only the actual insertion point, never the saved text.
+    if (macApp && cursor === pos + 1 && !node.content.size && kind === 'text' &&
+        node.attrs.style === 'text' && parent && index > 0) {
+      const previous = parent.child(index - 1)
+      if (outlineLevel(previous) < Infinity || previous.lastChild?.type.name === 'attachment') {
+        marks.push(Decoration.node(pos, pos + node.nodeSize, {class: 'macCaret'}))
+      }
     }
     numbers.length = indent + 1
     numbers[indent] = kind === 'number' ? (numbers[indent] ?? 0) + 1 : 0
@@ -250,7 +260,8 @@ const Paragraph = Node.create({
     return [new Plugin({
       key,
       state: {init: () => '', apply: (tr, previous) => tr.getMeta('search') ?? previous},
-      props: {decorations: state => decorations(state.doc, key.getState(state) ?? '')},
+      props: {decorations: state => decorations(state.doc, key.getState(state) ?? '',
+        state.selection instanceof TextSelection && state.selection.empty ? state.selection.head : null)},
       // Reveal a paragraph split off a folded heading before the DOM selection
       // lands in a hidden block. This also covers soft keyboards without keydown.
       appendTransaction(transactions, before, after) {
@@ -290,6 +301,9 @@ export function createEditor(element: HTMLElement, note: Note, update: (blocks: 
     editable: !note.trashed,
     content: asDocument(note.blocks),
     editorProps: {
+      // Keep the new line clear of the lower edge when typing at the bottom.
+      scrollThreshold: macApp ? {top: 0, right: 0, bottom: 20, left: 0} : undefined,
+      scrollMargin: macApp ? {top: 5, right: 5, bottom: 24, left: 5} : undefined,
       // The persisted grid has one cell per position. Let ProseMirror pad
       // uneven rows instead of retaining unsupported merged cells.
       transformPastedHTML(html) {

@@ -294,12 +294,17 @@ test('D-12 · Datei ziehen, umbenennen, entfernen und rückgängig machen',async
 })
 
 test('D-12 · Audioaufnahme abbrechen oder als abspielbare Datei sichern',async({page,browserName})=>{
-  test.skip(browserName!=='chromium','Ein synthetischer stummer Audiostream für den Chromium-Recorder')
+  test.skip(browserName!=='chromium','Synthetisches Testsignal für den Chromium-Recorder')
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:async()=>{
       const context=new AudioContext()
       await context.resume()
-      return context.createMediaStreamDestination().stream
+      const sink=context.createMediaStreamDestination()
+      const source=context.createOscillator()
+      source.connect(sink)
+      source.start()
+      Object.assign(window,{captureTime:()=>context.currentTime})
+      return sink.stream
     }}})
   })
   await open(page)
@@ -313,10 +318,14 @@ test('D-12 · Audioaufnahme abbrechen oder als abspielbare Datei sichern',async(
   await button(page,'Abbrechen').click()
   await expect(page.locator('.attachment')).toHaveCount(0)
   await record()
-  await page.waitForTimeout(500)
+  // Under load a silent, disconnected stream can produce a WebM header
+  // without a single audio frame. Wait for recorded signal time.
+  const started=await page.evaluate(()=>(window as any).captureTime())
+  await expect.poll(()=>page.evaluate(()=>(window as any).captureTime())).toBeGreaterThan(started+0.65)
   await button(page,'Aufnahme beenden').click()
   await page.locator('.attachment').click({timeout:5000})
   await expect(page.locator('.fileDisplay audio')).toBeVisible()
+  await expect.poll(()=>page.locator('.fileDisplay audio').evaluate(node=>(node as HTMLAudioElement).readyState)).toBeGreaterThan(1)
   expect((await download(page,()=>button(page,'Original sichern').click())).buffer.length).toBeGreaterThan(0)
 })
 

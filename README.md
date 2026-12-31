@@ -2,7 +2,7 @@
 
 # Dementia
 
-Dementia is a free, offline-first notes app for **macOS, Android and the web**. Write on one device, add a photo or scan from another, and keep editing when you lose your connection. Each device keeps a local copy. Linked devices sync changes with end-to-end encryption.
+Dementia is a free, offline-first notes app for **macOS, Windows, Android and the web**. Write on one device, add a photo or scan from another, and keep editing when you lose your connection. Each device keeps a local copy. Linked devices sync changes with end-to-end encryption.
 
 [Deutsche Anleitung](README.de.md) · [Latest release](https://github.com/ebeneezer/dementia/releases/latest) · [Report an issue](https://github.com/ebeneezer/dementia/issues) · [Contribute](#contributing)
 
@@ -14,6 +14,7 @@ Dementia is a free, offline-first notes app for **macOS, Android and the web**. 
 | --- | --- | --- |
 | Windows | [Dementia-Windows-x64.exe](https://github.com/ebeneezer/dementia/releases/download/windows-preview/Dementia-Windows-x64.exe) | Unsigned x64 installer with WebView2. This link follows the latest tested Windows prerelease. |
 | macOS | [Dementia-Mac.zip](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Mac.zip) | Apple Silicon. Quit Dementia, unzip the archive and move the app to Applications. This preview is ad hoc signed and has not been notarized. |
+| Windows | [Dementia-Windows-x64.exe](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Windows-x64.exe) | Unsigned x64 installer. Requires WebView2. The [rolling preview](https://github.com/ebeneezer/dementia/releases/tag/windows-preview) may receive updates between releases. |
 | Android | [Dementia.apk](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia.apk?download=1) | ARM64 debug build. Install it over the previous version to keep your notes. |
 | Web | [Dementia-Web.zip](https://github.com/ebeneezer/dementia/releases/latest/download/Dementia-Web.zip) | Serve the extracted files at the root of an HTTPS site or on localhost. Use the same browser profile and origin after updates. |
 
@@ -22,6 +23,7 @@ Dementia is a free, offline-first notes app for **macOS, Android and the web**. 
 ## Working with notes
 
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
+- **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Supported videos show a still frame in the note and in the notes list.
 - **Add a photo from your phone.** Open the same note on a linked phone, place the cursor and tap the paperclip. Choose **Take Photo** or **Choose Photo or Video**. The attachment appears on your other devices after sync. You can also insert a photo into a table cell.
 - **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
