@@ -34,6 +34,7 @@ import { Writer, type Store } from './storage'
 import { OfflineNotice } from './OfflineNotice'
 import { FormatPanel, insertTable, TableHandles } from './Formatting'
 import { ContextMenu, DateGrouping, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
+import {useLibraryDrag} from './useLibraryDrag'
 
 const ImportDialog=lazy(()=>import('./onenote/ImportDialog'))
 
@@ -155,8 +156,6 @@ export default function App({ store }: { store: Store }) {
   const [format, setFormat] = useState(false)
   const [context, setContext] = useState<Context>()
   const [prompt, setPrompt] = useState<Prompt>()
-  const dragging = useRef<string | undefined>(undefined)
-  const [dropTarget,setDropTarget] = useState<string>()
   const [mobile, setMobile] = useState(narrow.matches)
   const web = browser && !mobile
   const inlineParent = !mobile && prompt?.task === 'create' ? prompt.item : undefined
@@ -216,6 +215,19 @@ export default function App({ store }: { store: Store }) {
   const current = chosen?.protection || offlineConflict ? undefined : chosen
   const closed = chosen?.protection ? chosen : !current && activeFolder && folder.protection ? folder : undefined
   const lookup=(id:string)=>notes.find(n=>n.id===id) ?? tree.byId.get(id)
+  const drag=useLibraryDrag({
+    lookup,mobile,collapsed,expand:id=>setCollapsed(prev=>{const next=new Set(prev);next.delete(id);return next}),
+    canDrag:item=>!item.trashed && !item.protection && item.id!==draft.current &&
+      !tree.hidden.has(item.kind==='document'?item.folder:item.id) && !sync.replica?.conflicts.get(item.id)?.installed &&
+      !access.blocked.has(item.id) && !access.inside(item),
+    canDrop:(item,id)=>{
+      if(!id) return item.kind==='directory' && !!item.parent
+      return tree.byId.has(id) && !tree.hidden.has(id) && !access.protectedIds.has(id) &&
+        !sync.replica?.conflicts.get(id)?.installed &&
+        (item.kind==='document' ? item.folder!==id : item.parent!==id && !tree.within(id,item.id))
+    },
+    move:(item,id)=>apply('move',item,id),
+  })
   const latest = useRef(current)
   latest.current = current
   // The editor survives React renders. Its input callback must always use
@@ -226,7 +238,7 @@ export default function App({ store }: { store: Store }) {
     setFile(undefined);setCapture(undefined);setMenu(false);setSharingId(undefined)
     setContext(undefined);setPrompt(undefined);setRequest(undefined);setSharedMove(undefined)
     setSearch('');setSearchScope('notes');setFormat(false)
-    dragging.current=undefined
+    drag.cancel()
   }
   function closeLocks(item?:Item,selectFolder=false) {
     locks.close(item ? id=>access.contains(item,id) : undefined)
@@ -399,7 +411,7 @@ export default function App({ store }: { store: Store }) {
 
   writer.canReceive = incoming => !request && (
     !!(incoming && incoming.kind!=='deleted' && incoming.protection && locks.read(incoming).protection) ||
-    !editor.current?.view.composing && !context && !prompt && !sharedMove && !draft.current && !file && !capture && !sync.insertingFiles)
+    !editor.current?.view.composing && !context && !prompt && !sharedMove && !drag.active.current && !draft.current && !file && !capture && !sync.insertingFiles)
   writer.onReceive = entry => {
     const old=entry.kind==='directory'?rawFolders.find(f=>f.id===entry.id):rawNotes.find(n=>n.id===entry.id)
     const changed=old?.protection?.salt!==(entry.kind==='deleted'?undefined:entry.protection?.salt) ||
@@ -724,7 +736,7 @@ export default function App({ store }: { store: Store }) {
     if (task === 'pin') next.pinned = !next.pinned
     if (task === 'move') {
       next.folder = value
-      if (!query && !allNotes && value !== folder.id) removeSelection(note.id)
+      if (scoped ? !tree.within(value,folder.id) : !query && !allNotes && value !== folder.id) removeSelection(note.id)
     }
     if (task === 'delete') {next.trashed = true;removeSelection(note.id)}
     if (task === 'restore') {
@@ -917,8 +929,11 @@ export default function App({ store }: { store: Store }) {
 
   const FolderSymbol = web ? FolderClosed : FolderIcon
   const showFolderSearch = !web || sidebar || folderSearch || !!folderQuery
-  return <main className={'workspace' + (web ? ' web' : '') + (sidebar ? '' : ' collapsed')} data-pane={pane} data-previews={previewSize}>
-    <section className="folders" aria-label={t('Ordner')} inert={mobile && pane !== 'folders'} aria-hidden={mobile && pane !== 'folders'}>
+  const rootTarget=drag.preview==='root' || undefined
+  const hideFolders=mobile && pane!=='folders' && drag.preview!=='folders'
+  return <main className={'workspace' + (web ? ' web' : '') + (sidebar ? '' : ' collapsed')} data-pane={pane} data-previews={previewSize}
+    {...drag.handlers}>
+    <section className="folders" aria-label={t('Ordner')} inert={hideFolders} aria-hidden={hideFolders}>
       {!web && <header>
         {!mobile && <Action label={t('Seitenleiste ausblenden')} onClick={() => setSidebar(false)}><PanelLeft /></Action>}
         {mobile && !sync.connection && !store.localOnly && sync.pristine &&
@@ -933,9 +948,9 @@ export default function App({ store }: { store: Store }) {
         {searchScope !== 'notes' && search && <button aria-label={t('Ordnersuche löschen')} onClick={() => filter('')}><X /></button>}
       </label>}
       <div className="folderRows">
-        {web ? !folderQuery && <button className="allNotes" aria-current={allNotes && !query} onClick={() => chooseFolder('all')}>
-          <FolderSymbol/><span>{t('Alle Notizen')}</span>
-        </button> : <h3>{sync.connection ? 'Dementia Cloud' : t('Auf diesem Gerät')}</h3>}
+        {web ? !folderQuery && <button className="allNotes" data-drop-root={rootTarget} aria-current={allNotes && !query} onClick={() => chooseFolder('all')}>
+          <FolderSymbol/><span>{rootTarget ? t('Oberste Ebene') : t('Alle Notizen')}</span>
+        </button> : <h3 data-drop-root={rootTarget}>{rootTarget ? t('Oberste Ebene') : sync.connection ? 'Dementia Cloud' : t('Auf diesem Gerät')}</h3>}
         {folderQuery && !counts.size && <div className="empty">{t('Keine Treffer')}</div>}
         {tree.live.map(({folder:f,depth}) => {
           if (folderQuery ? depth || !counts.has(f.id) : [...collapsed].some(id => id !== f.id && tree.within(f.id,id))) return null
@@ -948,25 +963,8 @@ export default function App({ store }: { store: Store }) {
                 if (next.has(f.id)) next.delete(f.id); else next.add(f.id)
                 setCollapsed(next)
               }}><ChevronRight/></button>}
-            <button className="folder" data-item={f.id} data-drop={dropTarget === f.id || undefined}
+            <button className="folder" data-item={f.id} draggable={!navigator.maxTouchPoints && !f.protection}
               style={{paddingLeft: web ? 24 + depth*10 : (parent ? 23 : 10) + depth*14}}
-              onDragOver={e => {
-                if (!dragging.current) return
-                e.preventDefault()
-                e.dataTransfer.dropEffect = 'move'
-                setDropTarget(f.id)
-              }}
-              onDragLeave={e => {
-                if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setDropTarget(undefined)
-              }}
-              onDrop={e => {
-                const note = notes.find(n => n.id === dragging.current)
-                if (!note) return
-                e.preventDefault()
-                dragging.current = undefined
-                setDropTarget(undefined)
-                if (!inTrash(note) && note.folder !== f.id) apply('move',note,f.id)
-              }}
               aria-current={!trash && !allNotes && f.id === folder.id && (!term || scoped)} onClick={() => f.protection?run('unlock',f):chooseFolder(f,'list',!!folderQuery)}>
               {lockSymbol(f)??<FolderSymbol/>}
               <span>{f.name}</span><small className={browsingFolders && !folderQuery ? 'visuallyHidden' : undefined}>{f.protection?'':counts.get(f.id) ?? 0}</small>
@@ -1091,11 +1089,7 @@ export default function App({ store }: { store: Store }) {
             {label && (!i || section(visible[i-1]) !== label) && <h2>{label}</h2>}
             <LibraryItem item={note} show={showItem}>
               <button className="row" data-item={note.id} aria-current={note.id === selected}
-                draggable={!mobile && !trash && !note.protection} onDragStart={e => {
-                  dragging.current = note.id
-                  e.dataTransfer.effectAllowed = 'move'
-                  e.dataTransfer.setData('application/x-dementia-note','move')
-                }} onDragEnd={() => {dragging.current = undefined; setDropTarget(undefined)}} onClick={() => {
+                draggable={!navigator.maxTouchPoints && !trash && !note.protection} onClick={() => {
                 if(note.protection) run('unlock',note)
                 else {setSelected(note.id); navigate('editor')}
               }}>

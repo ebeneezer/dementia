@@ -26,6 +26,9 @@ export function LibraryItem({item, show, children}: {item: Item; show:(value: Co
     onPointerDown={e => {
       pressed.current = false
       cancel()
+      // On a hybrid device choose per gesture, even if it reports no touch points.
+      const row=(e.target as Element).closest<HTMLButtonElement>('button[data-item]')
+      if(row) row.draggable=e.pointerType==='mouse' && e.button===0 && !item.trashed && !item.protection
       if (e.pointerType === 'mouse') return
       const {clientX:x,clientY:y} = e
       origin.current = {x,y}

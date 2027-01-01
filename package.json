@@ -1,10 +1,10 @@
 {
   "name": "dementia",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "type": "module",
   "scripts": {
-    "wasm": "node scripts/build-wasm.mjs",
+    "wasm": "node scripts/build-wasm.mjs && node scripts/build-importer.mjs",
     "dev": "npm run wasm && vite",
     "build": "npm run wasm && tsc --noEmit && vite build && node scripts/offline.mjs",
     "preview": "vite preview",
@@ -47,8 +47,16 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "@zip.js/zip.js": "2.7.60",
+    "esbuild": "0.28.1",
+    "linkedom": "0.18.13",
+    "marked": "15.0.12",
+    "moment": "2.30.1",
+    "obsidian-importer": "https://codeload.github.com/obsidianmd/obsidian-importer/tar.gz/fa9444a188459f227b07ec121ad03d26bd6b301a",
     "saxes": "6.0.0",
+    "turndown": "7.2.4",
     "typescript": "5.9",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "yaml": "2.9.0"
   }
 }

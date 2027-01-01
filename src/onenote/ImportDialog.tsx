@@ -2,6 +2,7 @@ import {invoke} from '@tauri-apps/api/core'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Dialog} from '../Dialog'
 import {t} from '../language'
+import {formats,obsidian,rootName,type Provider} from '../importer/source'
 import {plain} from '../model'
 import {macApp,windowsApp} from '../platform'
 import {failure,local,microsoft,type Section,type Source} from './source'
@@ -48,8 +49,17 @@ function Preview({plan,done}:{plan:Plan;done:boolean}) {
 export default function ImportDialog({context,close}:{context:Context;close:(folder?:string)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
   const picker=useRef<HTMLInputElement>(null)
+  const folderPicker=useRef<HTMLInputElement>(null)
+  const [provider,setProvider]=useState<Provider>('onenote')
+  const one=provider==='onenote'
+  const apple=provider==='apple'
+  const plugin=provider!=='onenote' && provider!=='apple'
+  const directories=provider==='markdown'||provider==='html'||provider==='logseq'
+  const groupName=one?t('Abschnitte'):t('Ordner')
+  const locked=(count:number)=>t('Gesperrte Notizen übersprungen')+' · '+count
   const [session]=useState(()=>crypto.randomUUID())
   const active=useRef<AbortController|null>(null)
+  const oneSession=useRef(false)
   const [client,setClient]=useState(configured??'')
   const [created]=useState(()=>new Set<string>())
   const [cancelled,setCancelled]=useState(false)
@@ -64,7 +74,7 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
   const [status,setStatus]=useState('')
   const [problem,setProblem]=useState('')
   useLayoutEffect(()=>{dialog.current!.showModal()},[])
-  useEffect(()=>()=>{active.current?.abort();if(desktop) void invoke('onenote_close',{session}).catch(()=>{})},[session])
+  useEffect(()=>()=>{active.current?.abort();if(oneSession.current) void invoke('onenote_close',{session}).catch(()=>{})},[session])
   useEffect(()=>()=>source?.close?.(),[source])
 
   function finish() {
@@ -75,7 +85,7 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
   function cancel() {
     if(!active.current) {finish();return}
     active.current.abort()
-    if(desktop && !source) void invoke('onenote_close',{session}).catch(()=>{})
+    if(one && desktop && !source) void invoke('onenote_close',{session}).catch(()=>{})
   }
   async function run(work:(s:AbortSignal)=>Promise<void>) {
     if(active.current) return
@@ -94,22 +104,27 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
       setTarget(roots.size===1?[...roots][0]:'new')
       setNewId(crypto.randomUUID())
       const names=new Set(destinations(context).map(x=>x.path))
-      let value='OneNote'
-      for(let n=2;names.has(value);n++) value='OneNote '+n
+      const base=rootName(provider)
+      let value=base
+      for(let n=2;names.has(value);n++) value=base+' '+n
       setName(value)
     }
     setPlan(next);setDone(false)
   }
   function open(online:boolean,files?:File[]) {
-    if(!desktop && !files) {picker.current?.click();return}
+    if(!files && (plugin || one && !desktop)) {picker.current?.click();return}
     void run(async signal=>{
-      const book=files && !import.meta.env.VITE_DESKTOP_READER?
-        await (await import('./portable')).portable(files,signal,setStatus):
-        online?await microsoft(client.trim(),signal):await local(session,signal,setStatus)
-      signal.throwIfAborted()
+      let book:Source|undefined
+      oneSession.current=desktop && one
+      if(provider==='apple') book=await (await import('../apple-notes/source')).appleNotes(session,signal)
+      else if(provider!=='onenote') book=await obsidian(provider,files!,signal)
+      else if(files && !import.meta.env.VITE_DESKTOP_READER) book=await (await import('./portable')).portable(files,signal,setStatus)
+      else book=online?await microsoft(client.trim(),signal):await local(session,signal,setStatus)
       if(!book) return
+      if(signal.aborted) {book.close?.();return}
       if(!book.sections.length) {
         book.close?.()
+        if(book.locked) {setProblem(locked(book.locked));return}
         if(book.fileErrors?.length) {setProblem(book.fileErrors.join(' · '));return}
         throw Error('empty')
       }
@@ -118,6 +133,11 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
       select(selected?book.sections:[])
       if(selected) await preview(book,book.sections,signal)
     })
+  }
+  function picked(input:HTMLInputElement) {
+    const files=Array.from(input.files??[])
+    input.value=''
+    if(files.length) open(false,files)
   }
   function submit() {
     const root=target==='new'?{id:newId,name:name.trim(),created}:{id:target==='top'?null:target,created}
@@ -136,23 +156,38 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     <h2>{heading}</h2>
     {busy?<p role="status">{t('Bitte warten …')} {status}</p>:<>
       {!source?<section className="importSource">
-        <h3>Microsoft OneNote</h3>
-        <button onClick={()=>open(false)}>{t('Dateien öffnen …')} <small>.one · .onepkg</small></button>
-        {!desktop && <input hidden ref={picker} type="file" multiple onChange={event=>{
-          const files=Array.from(event.target.files??[])
-          event.target.value=''
-          if(files.length) open(false,files)
-        }}/>}
-        {desktop && !configured && <label>{t('Microsoft-Anwendungs-ID')}<input value={client} autoComplete="off" spellCheck={false}
+        <label>{t('Quelle')}
+          <select value={provider} onChange={event=>{setProvider(event.target.value as Provider);setProblem('')}}>
+            <option value="onenote">Microsoft OneNote</option>
+            <optgroup label="Obsidian Importer">
+              {macApp && <option value="apple">{t('Apple Notizen')}</option>}
+              {Object.entries(formats).map(([id,[label]])=><option key={id} value={id}>{label}</option>)}
+            </optgroup>
+          </select>
+        </label>
+        {apple?<button onClick={()=>open(false)}>{t('Apple Notizen öffnen …')}</button>:<>
+          {provider!=='logseq' && <button onClick={()=>open(false)}>{t('Dateien öffnen …')}
+            <small>{plugin?formats[provider][1]:'.one · .onepkg'}</small>
+          </button>}
+          {(plugin || !desktop) && <input hidden ref={picker} type="file" multiple={provider!=='csv'}
+            onChange={e=>picked(e.currentTarget)}/>}
+          {directories && <>
+            <button onClick={()=>folderPicker.current?.click()}>{t('Ordner öffnen …')}</button>
+            <input hidden ref={folderPicker} type="file" multiple {...{webkitdirectory:''}}
+              onChange={e=>picked(e.currentTarget)}/>
+          </>}
+        </>}
+        {one && desktop && !configured && <label>{t('Microsoft-Anwendungs-ID')}<input value={client} autoComplete="off" spellCheck={false}
           onChange={e=>setClient(e.target.value)}/></label>}
-        {desktop && <button className="primary" disabled={!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(client.trim())}
+        {one && desktop && <button className="primary" disabled={!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(client.trim())}
           onClick={()=>open(true)}>{t('Bei Microsoft anmelden')}</button>}
       </section>:<>
-        {!!(source.warnings || selection.some(s=>s.warnings)) && <p role="alert">{t('Die Quelldatei enthält Lesefehler.')}</p>}
+        {!!source.locked && <p role="status">{locked(source.locked)}</p>}
+        {!!(source.warnings>(source.locked??0) || selection.some(s=>s.warnings)) && <p role="alert">{t('Die Quelldatei enthält Lesefehler.')}</p>}
         {!!source.fileErrors?.length && <div role="alert" className="importErrors">
           {source.fileErrors.map((message,i)=><p key={i}>{message}</p>)}
         </div>}
-        {plan && selection.length>1 && <h3>{t('Abschnitte')} · {selection.length}</h3>}
+        {plan && selection.length>1 && <h3>{groupName} · {selection.length}</h3>}
         {plan?<>{!done && <section className="importTarget">
             <label>{t('Zielordner')}
               <select value={target} onChange={e=>setTarget(e.target.value)}>
@@ -166,7 +201,7 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
           </section>}
           {done && cancelled && <p>{t('Import abgebrochen')}</p>}
           <Preview plan={plan} done={done}/></>:<>
-          <h3>{t('Abschnitte')}</h3>
+          <h3>{groupName}</h3>
           <section className="importRows">
             {source.sections.length>1 && <label><input type="checkbox" checked={selection.length===source.sections.length}
               onChange={e=>select(e.target.checked?source.sections:[])}/>{t('Alle auswählen')}</label>}
@@ -180,7 +215,7 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     <div>
       {!busy && source && <button onClick={()=>{
         if(plan) {setPlan(undefined);setDone(false)}
-        else {setSource(undefined);select([]);if(desktop) void invoke('onenote_close',{session})}
+        else {setSource(undefined);select([]);if(one && desktop) void invoke('onenote_close',{session})}
         setProblem('')
       }}>{t('Zurück')}</button>}
       <button onClick={cancel}>{!busy && (done || plan && !pending)?t('Fertig'):t('Abbrechen')}</button>

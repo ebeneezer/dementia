@@ -6,6 +6,8 @@ use tauri::{AppHandle, Manager, State};
 mod windows;
 #[cfg(any(windows, target_os = "macos"))]
 mod onenote;
+#[cfg(target_os = "macos")]
+mod apple_notes;
 #[cfg(not(any(windows, target_os = "ios")))]
 use tauri_plugin_secure_storage::{OptionsRequest, SecureStorageExt};
 #[cfg(windows)]
@@ -254,6 +256,8 @@ pub fn run() {
     let builder = builder.manage(ios::Exports::default());
     #[cfg(any(windows, target_os = "macos"))]
     let builder = builder.manage(onenote::Import::default());
+    #[cfg(target_os = "macos")]
+    let builder = builder.manage(apple_notes::Import::default());
     builder
         .manage(Local::default())
         .invoke_handler(tauri::generate_handler![
@@ -278,6 +282,14 @@ pub fn run() {
             onenote::onenote_resource,
             #[cfg(any(windows, target_os = "macos"))]
             onenote::onenote_close,
+            #[cfg(target_os = "macos")]
+            apple_notes::apple_notes_open,
+            #[cfg(target_os = "macos")]
+            apple_notes::apple_notes_content,
+            #[cfg(target_os = "macos")]
+            apple_notes::apple_notes_resource,
+            #[cfg(target_os = "macos")]
+            apple_notes::apple_notes_close,
             #[cfg(windows)]
             windows::languages,
             #[cfg(windows)]

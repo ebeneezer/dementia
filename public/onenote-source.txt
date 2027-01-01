@@ -1,0 +1,31 @@
+Dementia uses onenote_parser and onenote_parser-macros 2.1.1 by Markus Siemens
+under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/).
+Source code for both crates:
+https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates
+
+The following patch is the complete change to the parser source for
+Dementia, also under MPL 2.0. Apply it in the upstream repository.
+
+--- a/crates/parser/src/one/property_set/outline_node.rs
++++ b/crates/parser/src/one/property_set/outline_node.rs
+@@ -16,7 +16,7 @@
+ #[derive(Debug)]
+ #[allow(dead_code)]
+ pub(crate) struct Data {
+-    pub(crate) last_modified: Time,
++    pub(crate) last_modified: Option<Time>,
+     pub(crate) children: Vec<ExGuid>,
+     pub(crate) child_level: u8,
+     pub(crate) layout_max_height: Option<f32>,
+@@ -43,9 +43,8 @@
+ pub(crate) fn parse(object: &Object) -> Result<Data> {
+     assert_property_set(object, PropertySetId::OutlineNode)?;
+
+-    let last_modified = Time::parse(PropertyType::LastModifiedTime, object)?.ok_or_else(|| {
+-        ErrorKind::MalformedOneNoteFileData("outline has no last modified time".into())
+-    })?;
++    // Some exported outlines omit this property. Keep the page's actual timestamp.
++    let last_modified = Time::parse(PropertyType::LastModifiedTime, object)?;
+     let children =
+         ObjectReference::parse_vec(PropertyType::ElementChildNodes, object)?.unwrap_or_default();
+     let child_level = simple::parse_u8(PropertyType::OutlineElementChildLevel, object)?

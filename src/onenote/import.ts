@@ -16,7 +16,7 @@ function existing({sync}:Context,id:string,page:PageRef):Row['result'] {
   const prior=sync.writer.saved.get(id)
   if(!prior) return
   if(prior.kind!=='document'||prior.trashed) return 'removed'
-  return prior.protection || prior.modified!==page.modified?'changed':'existing'
+  return prior.protection || page.modified>0 && prior.modified!==page.modified?'changed':'existing'
 }
 
 export type Target={id:string|null;name?:string;created:Set<string>}
@@ -149,9 +149,10 @@ async function copy(source:Source,context:Context,row:Row,target:Target,signal:A
   }
   const {folder}=check()
   if(row.result) return
-  const note={...newNote(folder),id,blocks}
+  const note={...newNote(folder),id,blocks,pinned:page.pinned===true}
   if(files.length) note.version=3
-  if(page.modified>0 && page.modified<=8.64e15) note.modified=page.modified
+  const modified=page.modified||page.created
+  if(modified && modified>0 && modified<=8.64e15) note.modified=modified
   await insert(note)
   row.result='imported'
 }

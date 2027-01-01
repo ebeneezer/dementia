@@ -100,6 +100,7 @@ async function oneNote(page) {
     return {name:basename(path),mimeType:'application/octet-stream',buffer}
   }
   const files=[sample('New Section 1.one','e9ec2cc5e234681a3d701145aefcf0c19aea4d2981929da227d103d2dc44aff9')]
+  if(build>=5002) files[0].name='Büro + März #1.one'
   if(build>=5001) files.push(sample('onenote-2016/OneWithFileData.one','26ec59da7bb81c48e8f41554d06d381b53f88166727eed231baa665d9833266e'))
   await page.locator('.editor header .back').click()
   await page.getByRole('button',{name:/List Options|Listenoptionen/i}).click()
@@ -107,6 +108,7 @@ async function oneNote(page) {
   const dialog=page.locator('dialog.oneNote')
   await dialog.locator('input[type=file]').setInputFiles(files)
   await expect(dialog).toContainText('Test Page',{timeout:15000})
+  if(build>=5002) await expect(dialog.locator('h3')).toContainText(['Büro + März #1'])
   await dialog.locator('.importTarget input').fill('OneNote Android')
   await dialog.getByRole('button',{name:/^(Import|Importieren)$/i}).click()
   await expect(dialog).toContainText(new RegExp('(Imported|Übernommen) '+files.length),{timeout:15000})
