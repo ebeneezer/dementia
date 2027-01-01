@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test'
+import type {Editor} from '@tiptap/core'
 import {readFileSync} from 'node:fs'
 import make from 'pdfmake/build/pdfmake.js'
 import fonts from 'pdfmake/build/vfs_fonts.js'
@@ -140,6 +141,56 @@ test('D-12 · PDF offline durchscrollen, blättern und zoomen, Seiten außerhalb
   await expect(pages).toContainText('1 / 6')
   await page.mouse.click(2,2)
   expect(errors).toEqual([])
+})
+
+test('D-12 · Bild ohne Dateiendung und Typ bleibt offline sichtbar, Text bleibt Text',async({page,context})=>{
+  const png=readFileSync('public/192x192.png')
+  await attach(page,[file('Anlage',png),file('README','Beschreibung ohne Dateiendung')])
+  await expect(page.locator('.attachment.photo canvas')).toBeVisible()
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('.thumbnail canvas')).toBeVisible()
+  await page.locator('.attachment.photo').click()
+  await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
+  const download=page.waitForEvent('download')
+  await button(page,'Original sichern').click()
+  expect(readFileSync(await (await download).path()).equals(png)).toBe(true)
+  await page.keyboard.press('Escape')
+  await page.locator('.attachment').last().click()
+  await expect(page.locator('.fileDisplay pre')).toHaveText('Beschreibung ohne Dateiendung')
+})
+
+test('D-12 · Bildsignatur hat Vorrang vor falscher Endung und falschem Medientyp',async({page})=>{
+  const png=readFileSync('public/192x192.png')
+  await attach(page,[file('Bild.txt',png,'text/plain'),file('Bild.pdf',png,'application/pdf')])
+  await expect(page.locator('.attachment.photo canvas')).toHaveCount(2)
+  await page.locator('.attachment[aria-label="Bild.pdf"]').click()
+  await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
+})
+
+test('D-12 · Suche zeigt ältere OneNote-Bilder ohne Typ und Endung auch nach Neustart',async({page})=>{
+  const png=readFileSync('public/192x192.png')
+  await attach(page,[file('Anlage',png),file('Beispiel.conf','[Beispiel]'),file('Bild.png',png,'image/png')])
+  // Recreate the descriptor written by older imports, keeping the encrypted bytes.
+  await page.locator('.tiptap').evaluate(el=>{
+    const {state,view}=(el as HTMLElement & {editor:Editor}).editor
+    const tr=state.tr
+    state.doc.descendants((node,pos)=>{
+      if(node.type.name==='attachment' && node.attrs.file.name==='Anlage')
+        tr.setNodeMarkup(pos,undefined,{file:{...node.attrs.file,mime:'application/octet-stream'}})
+    })
+    view.dispatch(tr)
+  })
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await page.reload()
+  await page.getByRole('searchbox',{name:'Notizen durchsuchen'}).fill('prüf')
+  await expect(page.locator('.tiptap .match')).toHaveText('Prüf')
+  await expect(page.locator('.attachment.photo canvas')).toHaveCount(2)
+  await expect(page.locator('.attachment').nth(1)).toContainText('Beispiel.conf')
+  await expect(page.locator('.thumbnail canvas')).toBeVisible()
+  await page.locator('.attachment[aria-label="Anlage"]').click()
+  await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
 })
 
 test('D-12 · Bild lässt sich weiterhin mit Doppelklick und Tastatur vergrößern',async({page})=>{

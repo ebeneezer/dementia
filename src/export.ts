@@ -22,9 +22,10 @@ export async function markdown(store:Store,note:Note) {
     for(const r of p.runs) {
       if(r.file) {
         const f=r.file
-        const data=base64(new Uint8Array(await (await original(store,f)).arrayBuffer()))
-        const image=/^image\/(png|jpeg|gif|webp|avif)$/i.test(f.mime)
-        text+=(image?'!':'')+'['+escapeMD(f.name)+'](data:'+(image?f.mime:'application/octet-stream')+';base64,'+data+')'
+        const blob=await original(store,f)
+        const data=base64(new Uint8Array(await blob.arrayBuffer()))
+        const image=/^image\/(png|jpeg|gif|webp|avif)$/i.test(blob.type)
+        text+=(image?'!':'')+'['+escapeMD(f.name)+'](data:'+(image?blob.type:'application/octet-stream')+';base64,'+data+')'
         continue
       }
       let chunk=escapeMD(r.text)

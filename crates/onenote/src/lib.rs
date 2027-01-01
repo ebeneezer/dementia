@@ -246,20 +246,18 @@ impl Book {
     }
 
     fn image(&mut self, html: &mut String, image: &Image) {
-        let name = image
-            .image_filename()
-            .map(str::to_owned)
-            .unwrap_or_else(|| {
-                format!(
-                    "Image.{}",
-                    image.extension().unwrap_or("png").trim_start_matches('.')
-                )
-            });
+        // Keep the extension hint separate so unnamed pictures can be named
+        // from the actual format once the importer reads their bytes.
+        let extension = image
+            .extension()
+            .unwrap_or_default()
+            .trim_start_matches('.');
         let _ = write!(
             html,
-            r#"<img src="local:{}" data-attachment="{}">"#,
+            r#"<img src="local:{}" data-attachment="{}" data-extension="{}">"#,
             self.files.len(),
-            escape(&name)
+            escape(image.image_filename().unwrap_or_default()),
+            escape(extension)
         );
         self.files.push(Resource::Image(image.clone()));
         if !image.embeds().is_empty() {

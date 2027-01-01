@@ -2,9 +2,9 @@ import {v4 as uuid} from 'uuid'
 import {t} from '../language'
 import {paragraph,type Block,type Mark,type Paragraph,type Run} from '../model'
 import {inkImage} from './ink'
-import {safeName} from '../media'
+import {imageExtension,safeName} from '../media'
 
-type FileRef={run:Run;url:string;name:string;mime:string;data?:Blob;render?:()=>Promise<Blob>}
+type FileRef={run:Run;url:string;name:string;mime:string;unnamed?:boolean;data?:Blob;render?:()=>Promise<Blob>}
 export type Preview={blocks:Block[];files:FileRef[];warnings:string[]}
 type Format=Pick<Run,'marks'|'font'>
 type Para=Paragraph & {kind:'paragraph'}
@@ -116,11 +116,12 @@ export function convert(title:string,input:string):Preview {
       if(tag==='IMG'||tag==='OBJECT') {
         const url=node.dataset.fullresSrc||node.getAttribute(tag==='IMG'?'src':'data')||''
         const mime=node.dataset.fullresSrcType||node.dataset.srcType||node.getAttribute('type')||''
-        const ext=/^image\/(png|jpe?g|gif|bmp|webp)$/i.exec(mime)?.[1]??'png'
-        const name=safeName(node.dataset.attachment || (tag==='IMG'?'Image.'+ext:t('Datei')))
+        const given=node.dataset.attachment?.trim()
+        const ext=imageExtension(mime) || node.dataset.extension
+        const name=safeName(given || (tag==='IMG' && ext?'Image.'+ext:t('Datei')))
         const run:Run={text:name,marks:[]}
         line().runs.push(run)
-        files.push({run,url,name,mime})
+        files.push({run,url,name,mime,unnamed:!given})
         if(!url) warnings.add(t('Anhang fehlt')+' · '+name)
         return
       }

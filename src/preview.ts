@@ -1,25 +1,30 @@
 import type {Attachment} from './model'
 import type {Store} from './storage'
 import type {PDFPageProxy} from 'pdfjs-dist'
-import {blockSize,decryptPart,original} from './media'
+import {blockSize,decryptPart,imageExtension,needsImageCheck,original} from './media'
 
 const textName=/\.(txt|text|log|md|markdown|csv|tsv|jsonl?|xml|ya?ml|toml|ini|conf|html?|css|js|ts|jsx|tsx|py|rb|sh|rs|c|cpp|h|java|swift|kt|sql)$/i
 
-export function previewType(file:Attachment) {
+function knownPreviewType(file:Attachment) {
+  if(imageExtension(file.mime)) return 'photo'
   if(/\.txt$/i.test(file.name)) return
   if(file.mime==='application/pdf' || /\.pdf$/i.test(file.name)) return 'pdf'
-  if(/^image\/(png|jpe?g|gif|webp|avif|bmp|heic|heif)$/i.test(file.mime) ||
-    /\.(png|jpe?g|gif|webp|avif|bmp|heic|heif)$/i.test(file.name)) return 'photo'
+  if(/\.(png|jpe?g|gif|webp|avif|bmp|heic|heif|tiff?)$/i.test(file.name)) return 'photo'
   if(/^video\/(webm|mp4|quicktime|x-m4v|ogg|x-matroska|3gpp)$/i.test(file.mime) ||
     (file.mime==='application/octet-stream' && /\.(webm|mp4|mov|m4v|ogv|mkv|3gp)$/i.test(file.name))) return 'video'
+}
+
+// A card becomes a photo only once the signature check and decoding succeed.
+export function previewType(file:Attachment) {
+  return needsImageCheck(file) ? 'photo' : knownPreviewType(file)
 }
 
 // Text is only opened in the dialog. Never turn markup into a document,
 // navigate to a blob URL, or put large reports into the editor or note list.
 export function dialogType(file:Attachment) {
-  if(/\.txt$/i.test(file.name)) return 'text'
-  const preview=previewType(file)
+  const preview=knownPreviewType(file)
   if(preview) return preview
+  if(/\.txt$/i.test(file.name)) return 'text'
   if(/^audio\//i.test(file.mime)) return 'audio'
   if(/^video\//i.test(file.mime)) return 'video'
   if(/\.(mp3|wav|m4a|aac|flac|oga|opus)$/i.test(file.name)) return 'audio'
@@ -141,7 +146,7 @@ export function renderPage(sheet:PDFPageProxy,canvas:HTMLCanvasElement,width:num
 export async function drawPreview(store:Store,file:Attachment,width:number,page=1,source?:File) {
   const type=previewType(file)
   if(type==='video') return {canvas:await videoPoster(store,file,width),pages:1}
-  const blob=source ?? await original(store,file)
+  const blob=source ?? await original(store,file,'preview')
   if(type==='pdf') {
     const canvas=document.createElement('canvas')
     const task=await pdfTask(blob)

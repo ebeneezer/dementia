@@ -370,7 +370,7 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
   const [zoomed,setZoomed]=useState(false)
   const zoom=useRef<{reset:()=>void;goTo?:(page:number)=>void;scale?:(factor:number)=>void}>(undefined)
   const rename=useRef<HTMLInputElement>(null)
-  const kind=dialogType(file)
+  const kind=dialogType(data ? {...file,mime:data.type} : file)
   const zoomable=kind==='photo'||kind==='pdf'
   const canShare=!readonly && (!!android || iosApp || !!(data && navigator.canShare?.({files:[data]})))
   const extension=file.name.lastIndexOf('.')

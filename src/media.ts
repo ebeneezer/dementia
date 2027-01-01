@@ -86,6 +86,34 @@ export async function decryptPart(f:Attachment,i:number,bytes:Uint8Array<ArrayBu
 export class AttachmentReadError extends Error {}
 export class AttachmentWriteError extends Error {}
 
+// Only probe extensionless, untyped legacy cards when they enter the view.
+// New attachments are identified during ingestion regardless of their name.
+export function needsImageCheck(file:Attachment) {
+  return (!file.mime || file.mime==='application/octet-stream') && !file.name.includes('.') && file.size>=12
+}
+
+// Inspect the first block before encryption. Never infer active content.
+function imageMime(block:ArrayBuffer) {
+  if(block.byteLength<12) return
+  const header=String.fromCharCode(...new Uint8Array(block,0,12))
+  if(header.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png'
+  if(header.startsWith('\xff\xd8\xff')) return 'image/jpeg'
+  if(header.startsWith('GIF87a') || header.startsWith('GIF89a')) return 'image/gif'
+  if(header.startsWith('RIFF') && header.endsWith('WEBP')) return 'image/webp'
+  if(header.startsWith('BM') && header.slice(6,10)==='\0\0\0\0') return 'image/bmp'
+  if(header.startsWith('II\x2a\0') || header.startsWith('MM\0\x2a')) return 'image/tiff'
+  if(header.slice(4,8)==='ftyp') {
+    const brand=header.slice(8)
+    if(brand==='avif' || brand==='avis') return 'image/avif'
+    if(/^he(ic|ix|vc|vx|im|is|vm|vs)$/.test(brand)) return 'image/heic'
+    if(brand==='mif1' || brand==='msf1') return 'image/heif'
+  }
+}
+
+export function imageExtension(mime:string) {
+  return /^image\/(png|jpe?g|gif|webp|bmp|tiff|avif|heic|heif)$/i.exec(mime)?.[1].toLowerCase()
+}
+
 // A provider may expose a selection before its bytes are readable. Only
 // repeat the affected read, never the write or the editor transaction.
 async function readBlock(source:File,offset:number,length:number) {
@@ -114,6 +142,7 @@ export async function ingest(store:Store,source:File):Promise<Attachment> {
   for(let i=0;i<parts(file);i++) {
     const length=partLength(file,i)
     const raw=await readBlock(source,i*blockSize,length-28)
+    if(i===0) file.mime=imageMime(raw) ?? file.mime
     const bytes=new Uint8Array(length)
     const iv=crypto.getRandomValues(bytes.subarray(0,12))
     bytes.set(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad(file,i)},secret,raw)),12)
@@ -125,14 +154,23 @@ export async function ingest(store:Store,source:File):Promise<Attachment> {
   return file
 }
 
-export async function original(store:Store,f:Attachment) {
+export async function original(store:Store,f:Attachment,mode:'full'|'preview'='full') {
   const chunks:ArrayBuffer[]=[]
+  let type=f.mime
   for(let i=0;i<parts(f);i++) {
     const bytes=await store.readPart(f.id,i)
     if(!bytes) throw Error('missing-part')
-    chunks.push(await decryptPart(f,i,bytes))
+    const raw=await decryptPart(f,i,bytes)
+    if(i===0 && needsImageCheck(f)) {
+      // Older imports keep their original metadata. Stop here for non-image
+      // thumbnails instead of reading a potentially large binary file.
+      const detected=imageMime(raw)
+      if(!detected && mode==='preview') throw Error('not-image')
+      type=detected ?? type
+    }
+    chunks.push(raw)
   }
-  return new File(chunks,f.name,{type:f.mime})
+  return new File(chunks,f.name,{type})
 }
 
 type Progress = {next:number; active:number; failed:number[]; retryAt:number; downloaded:boolean}

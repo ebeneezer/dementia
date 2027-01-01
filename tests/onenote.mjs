@@ -77,11 +77,11 @@ async function client(platform,files=[localFile],engine=browser) {
       '<table><tr><td>Berlin</td><td>Hamburg</td></tr><tr><td>35 €</td></tr></table>'+
       '<script>window.pwned=1</script><iframe src="https://unsafe.invalid/frame"></iframe></div></body></html>')
     if(path.startsWith('pages/B/content')) return html('--bound\r\nContent-Type: text/html\r\n\r\n'+
-      '<p>Beleg<img src="https://unsafe.invalid/pixel" data-fullres-src="'+graph+'resources/image/$value" data-fullres-src-type="image/png"></p>'+
+      '<p>Beleg<img src="https://unsafe.invalid/pixel" data-fullres-src="'+graph+'resources/image/$value" data-fullres-src-type="image/jpeg"></p>'+
       '<object data="'+graph+'resources/pdf/$value" data-attachment="Beleg.pdf" type="application/pdf"/><p>Ende</p>'+
       '\r\n--bound\r\nContent-Type: application/inkml+xml\r\n\r\n<ink><trace>0 0,1 1</trace></ink>\r\n--bound--')
     if(path.startsWith('pages/C/content')) return html('<p>Später ergänzt</p>')
-    if(path==='resources/image/$value') return route.fulfill({body:image,contentType:'image/png'})
+    if(path==='resources/image/$value') return route.fulfill({body:image,contentType:'application/octet-stream'})
     if(path==='resources/pdf/$value') {
       if(delay) await new Promise(resolve=>setTimeout(resolve,1500))
       if(missing) return route.fulfill({status:404})
@@ -185,6 +185,8 @@ try {
   const second=docs.find(d=>d!==first)
   assert.equal(second.version,3)
   assert.equal(second.blocks[1].runs[1].file.size,image.byteLength)
+  assert.equal(second.blocks[1].runs[1].file.mime,'image/png')
+  assert.equal(second.blocks[1].runs[1].file.name,'Image.png')
   assert.equal(second.blocks.at(-2).runs[0].file.mime,'image/png')
   assert.equal(second.blocks.at(-1).runs[0].file.name,'OneNote.inkml')
   assert.equal(encoders.length,1)
