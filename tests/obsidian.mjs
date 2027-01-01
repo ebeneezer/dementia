@@ -1,6 +1,6 @@
 // Real Obsidian Importer, public converter fixtures from the pinned package.
 // All stores and source folders are private to the test process.
-import {chromium,webkit,expect} from '@playwright/test'
+import {chromium,webkit,devices,expect} from '@playwright/test'
 import {preview} from 'vite'
 import {mkdtempSync,mkdirSync,writeFileSync,readFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -35,9 +35,10 @@ const server=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_
   preview:{host:'localhost',port:4191,strictPort:true}})
 const base='http://localhost:4191/'
 async function test(kind) {
-  const mac=kind==='Mac',desktop=kind!=='Web'
-  const browser=mac?await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE||undefined}):await chromium.launch()
-  const p=await browser.newPage({locale:'de-DE'})
+  const mac=kind==='Mac',desktop=mac||kind==='Win',nativeUI=kind!=='Web'
+  const profile={Android:'Pixel 7',iPhone:'iPhone 13',iPad:'iPad Pro 11'}[kind]
+  const browser=mac||kind.startsWith('i')?await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE||undefined}):await chromium.launch()
+  const p=await browser.newPage({...devices[profile],locale:'de-DE'})
   const errors=[],outside=[],calls=[]
   const button=name=>p.getByRole('button',{name,exact:true})
   const dialog=p.locator('dialog.oneNote')
@@ -45,9 +46,14 @@ async function test(kind) {
   p.setDefaultTimeout(8500)
   p.on('pageerror',e=>errors.push(e.message))
   p.on('request',req=>{if(/^https?:/.test(req.url())&&!req.url().startsWith(base)) outside.push(req.url())})
-  if(desktop) {
+  if(nativeUI) {
     await native(p,{localOnly:true})
-    await p.addInitScript(platform=>Object.defineProperty(navigator,'platform',{value:platform}),mac?'MacIntel':'Win32')
+    if(desktop) await p.addInitScript(platform=>Object.defineProperty(navigator,'platform',{value:platform}),mac?'MacIntel':'Win32')
+    if(kind==='Android') await p.addInitScript(()=>{
+      window.DementiaFiles={postMessage:s=>{
+        if(JSON.parse(s).op==='locale') queueMicrotask(()=>window.DementiaFiles.onmessage({data:'{"languages":["de-DE"]}'}))
+      }}
+    })
   } else await p.addInitScript(()=>localStorage.setItem('dementia.localOnly','1'))
   if(mac && apple) {
     await p.exposeFunction('appleCommand',(cmd,args)=>{
@@ -67,6 +73,8 @@ async function test(kind) {
     }))
   }
   async function select(id) {
+    if(profile && await p.locator('.editor header .back').isVisible()) await p.locator('.editor header .back').click()
+    if(profile && !await button('Listenoptionen').isVisible()) await p.locator('.folder').first().click()
     await button('Listenoptionen').click()
     await button('Notizen importieren …').click()
     await expect(dialog.locator('option[value=apple]')).toHaveCount(mac?1:0)
@@ -87,8 +95,8 @@ async function test(kind) {
   }
   try {
     await p.goto(base)
-    await expect(button('Listenoptionen')).toBeVisible()
-    if(!desktop) {
+    await expect(p.locator('.folder').first()).toBeAttached()
+    if(!nativeUI) {
       await p.evaluate(async()=>{await navigator.serviceWorker.ready})
       await p.reload()
       await p.context().setOffline(true)
@@ -117,7 +125,13 @@ async function test(kind) {
       assert.equal(calls.filter(s=>s==='apple_notes_content').length,1)
       await button('Fertig').click()
     }
-    if(!mac) {
+    if(profile) {
+      await open('markdown',[join(notes,'Termin.md'),join(notes,'Aufgaben.md'),join(notes,'Probe.png')])
+      await expect(dialog).toContainText('2 Notizen')
+      await expect(dialog).toContainText('Probe.png')
+      assert(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+      await complete(2)
+    } else if(!mac) {
       await open('markdown',vault,true)
       await expect(dialog).toContainText('2 Notizen')
       await expect(dialog).toContainText('Probe.png')
@@ -151,7 +165,7 @@ async function test(kind) {
   } finally {await browser.close()}
 }
 try {
-  for(const kind of process.argv.length>2?process.argv.slice(2):['Web','Win','Mac']) await test(kind)
+  for(const kind of process.argv.length>2?process.argv.slice(2):['Web','Win','Mac','Android','iPhone','iPad']) await test(kind)
 } finally {
   server.httpServer.close()
   rmSync(root,{recursive:true,force:true})

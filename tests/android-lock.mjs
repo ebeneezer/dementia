@@ -58,7 +58,8 @@ export async function androidLock(page,adb) {
   await fill(true)
   await expect(page.locator('.ProseMirror')).toHaveCount(0)
   await expect(page.locator('.lockScreen button')).toHaveCount(0)
-  const locked=page.locator('.row').filter({hasText:/Locked Note|Gesperrte Notiz/i})
+  const locked=page.locator('.row').filter({hasText:marker})
+  await expect(locked.locator('.lockIcon')).toHaveAttribute('data-state','closed')
   const box=await locked.boundingBox()
   const touch={pointerType:'touch',pointerId:72,clientX:box.x+box.width/2,clientY:box.y+box.height/2}
   await locked.dispatchEvent('pointerdown',touch)

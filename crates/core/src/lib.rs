@@ -64,6 +64,10 @@ pub struct Protection {
     salt: Uuid,
     body: String,
     files: Vec<ProtectedFile>,
+    // Visible inside the encrypted collection, outside this item's own lock.
+    // An enclosing folder must never publish a descendant's title.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     devices: Option<String>,
     // A verified owner can move an opaque note to/from the trash. The
@@ -110,6 +114,9 @@ impl Record {
                 || lock.salt.is_nil()
                 || lock.body.len() < 40
                 || !base64(&lock.body)
+                || lock.title.as_ref().is_some_and(|s| {
+                    lock.root != self.id || s.trim().is_empty() || s.chars().count() > 256
+                })
                 || lock.devices.as_ref().is_some_and(|s| {
                     lock.root != self.id || s.len() != 80 || !base64(s) || s.contains('=')
                 })

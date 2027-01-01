@@ -65,8 +65,10 @@ try {
   await button(b,'Fertig').click()
   await expect(paper(b)).toContainText('Vertrag 4553')
   await menu(a,'Sperren')
-  await expect(row(a)).toContainText('Gesperrte Notiz')
-  await expect(row(b)).toContainText('Gesperrte Notiz',{timeout:8500})
+  await expect(row(a).locator('.lockIcon')).toHaveAttribute('data-state','closed')
+  await expect(row(a)).toContainText('Vertrag 4553')
+  await expect(row(b).locator('.lockIcon')).toHaveAttribute('data-state','closed',{timeout:8500})
+  await expect(row(b)).toContainText('Vertrag 4553')
   await connected(b)
   peer.state.cancel=true
   await row(b).click()
@@ -101,7 +103,8 @@ try {
   await expect(paper(a)).toContainText('Vertrag 4553')
   await menu(a,'Jetzt sperren')
   await menu(a,'Wiederherstellen')
-  await expect(row(b)).toContainText('Gesperrte Notiz',{timeout:8500})
+  await expect(row(b).locator('.lockIcon')).toHaveAttribute('data-state','closed',{timeout:8500})
+  await expect(row(b)).toContainText('Vertrag 4553')
   await row(b).click()
   await expect(paper(b)).toContainText('Vertrag 4553')
   await menu(b,'Sperre entfernen …')
@@ -111,7 +114,8 @@ try {
     .some(r=>r.kind==='document' && !r.protection)),{timeout:10000}).toBe(true)
   await a.reload()
   await connected(a)
-  await expect(row(a)).toContainText('Vertrag 4553',{timeout:8500})
+  await expect(row(a).locator('.lockIcon')).toHaveCount(0,{timeout:8500})
+  await expect(row(a)).toContainText('Vertrag 4553')
   console.log('Mac → '+platform+', first unlock with one prompt, cancel, offline restart, protected trash, restore and remove lock OK')
   // The Mac has no usable sensor this time. The second device does not
   // need to know the Mac password to open the newly protected note.
@@ -123,7 +127,8 @@ try {
   await a.getByLabel('Passwort',{exact:true}).fill(password)
   await a.getByLabel('Passwort wiederholen').fill(password)
   await button(a,'Sperren').click()
-  await expect(row(b)).toContainText('Gesperrte Notiz',{timeout:8500})
+  await expect(row(b).locator('.lockIcon')).toHaveAttribute('data-state','closed',{timeout:8500})
+  await expect(row(b)).toContainText('Vertrag 4553')
   await connected(b)
   peer.calls.length=0
   await row(b).click()
@@ -138,7 +143,7 @@ try {
   await a.getByRole('checkbox',{name:'Touch ID auf diesem Gerät'}).click()
   const folder=(p,name)=>p.locator('.folders .folder').filter({hasText:name})
   const active=p=>p.locator('.folders .folder[aria-current="true"]')
-  const closed=p=>folder(p,'Gesperrter Ordner')
+  const closed=p=>p.locator('.folders .folder:has(.lockIcon[data-state=closed])')
   for(const [parent,name] of [['Notizen','Archiv'],['Archiv','Belege']]) {
     await folder(a,parent).click({button:'right'})
     await a.getByRole('menuitem',{name:'Neuer Unterordner …',exact:true}).click()
@@ -157,13 +162,13 @@ try {
     }
     await folder(a,name).click({button:'right'})
     await a.getByRole('menuitem',{name:'Sperren',exact:true}).click()
-    await expect(folder(a,name)).toHaveCount(0)
-    await expect(folder(b,name)).toHaveCount(0,{timeout:8500})
+    await expect(closed(a)).toContainText(name)
+    await expect(closed(b)).toContainText(name,{timeout:8500})
     await connected(a)
     await connected(b)
     for(const p of [a,b]) {
       if(name==='Belege') {
-        await expect(active(p)).toContainText('Gesperrter Ordner')
+        await expect(active(p)).toContainText('Belege')
         await expect(folder(p,'Archiv').locator('.lockIcon')).toHaveAttribute('data-state','open')
         await expect(paper(p)).toHaveCount(0)
       }
@@ -178,7 +183,8 @@ try {
   await button(a,'Notizoptionen').click()
   await a.getByRole('menuitem',{name:'Notiz sperren',exact:true}).click()
   for(const p of [a,b]) {
-    await expect(row(p)).toContainText('Gesperrte Notiz',{timeout:8500})
+    await expect(row(p).locator('.lockIcon')).toHaveAttribute('data-state','closed',{timeout:8500})
+    await expect(row(p)).toContainText('Quittung 839')
     await expect(paper(p)).toHaveCount(0)
     await expect(active(p)).toContainText('Belege')
     await expect(closed(p)).toHaveCount(0)
@@ -193,7 +199,8 @@ try {
   await b.getByRole('menuitem',{name:'Jetzt sperren',exact:true}).click()
   await expect(b.locator('.notes h1')).toContainText('Belege')
   await expect(row(b)).toBeInViewport()
-  await expect(row(b)).toContainText('Gesperrte Notiz')
+  await expect(row(b).locator('.lockIcon')).toHaveAttribute('data-state','closed')
+  await expect(row(b)).toContainText('Quittung 839')
   await expect(paper(b)).toHaveCount(0)
   console.log('Nested folders kept open on both devices, one approval to reopen the note OK')
   await button(b,'Ordner').click()
@@ -202,7 +209,7 @@ try {
     await folder(p,'Belege').click({button:'right'})
     await p.getByRole('menuitem',{name:'Jetzt sperren',exact:true}).click()
     await expect(active(p)).toHaveAttribute('data-item',id)
-    await expect(active(p)).toContainText('Gesperrter Ordner')
+    await expect(active(p)).toContainText('Belege')
     await expect(active(p)).toBeInViewport()
     await expect(folder(p,'Archiv').locator('.lockIcon')).toHaveAttribute('data-state','open')
     await expect(row(p)).toHaveCount(0)

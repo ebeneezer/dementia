@@ -110,13 +110,15 @@ Bei Abbruch bleibt die Notiz unverändert. Ist die Einfügestelle inzwischen ent
 
 ## Notizen importieren
 
-Über **Notizen importieren** öffnet sich die Auswahl **Apple Notizen** oder **Microsoft OneNote**. Dementia zeigt nur die Schritte für die gewählte Quelle. Der Import ist eine einmalige Kopie. Die Originale bleiben unverändert.
+Über **Notizen importieren … → Quelle** wählen Sie Microsoft OneNote, eine der Quellen des Obsidian Importers oder auf dem Mac Apple Notizen. Der Import legt bearbeitbare Kopien an. Die Originale bleiben unverändert.
 
 ### Apple Notizen
 
-**Datenkopie öffnen** funktioniert ohne Mac. Wer noch keine Kopie hat, gelangt über **Bei Apple anfordern** zu [Daten und Datenschutz](https://privacy.apple.com/). Dort lässt sich eine [Kopie der iCloud-Notizen](https://support.apple.com/de-de/102208) anfordern, sofern die Kontoeinstellungen es zulassen. Sobald Apple die Daten bereitstellt, wählt der Benutzer das heruntergeladene Archiv in Dementia aus.
+Auf dem Mac öffnet **Apple Notizen öffnen …** die Ordnerauswahl bei `group.com.apple.notes`. Der Leser verarbeitet die lokale Datenbank mit den auf den Mac geladenen iCloud-Notizen und Anhängen. Die Vorschau zählt übersprungene gesperrte Notizen.
 
-Bei deaktiviertem Webzugriff fehlen die iCloud-Notizen in der [Datenkopie](https://support.apple.com/de-de/102630). Bei erweitertem Datenschutz kann Apple auch mit Webzugriff keine Kopie der Ende-zu-Ende-verschlüsselten Notizen bereitstellen. Als Alternative ist ein lokaler Importhelfer für den Mac vorgesehen, auch für ausschließlich dort gespeicherte Notizen. Einzelne [Markdown-Exporte](https://support.apple.com/de-de/guide/notes/not201900c07/mac) lassen sich als bearbeitbare Notizen öffnen.
+Für Geräte ohne Mac ist der Import einer Datenkopie noch geplant. Unter [Daten und Datenschutz](https://privacy.apple.com/) lässt sich eine [Kopie der iCloud-Notizen](https://support.apple.com/de-de/102208) anfordern, sofern die Kontoeinstellungen es zulassen.
+
+Bei deaktiviertem Webzugriff fehlen die iCloud-Notizen in der [Datenkopie](https://support.apple.com/de-de/102630). Bei erweitertem Datenschutz kann Apple auch mit Webzugriff keine Kopie der Ende-zu-Ende-verschlüsselten Notizen bereitstellen. Auf allen Plattformen lassen sich einzelne [Markdown-Exporte](https://support.apple.com/de-de/guide/notes/not201900c07/mac) über **Obsidian / Markdown** öffnen.
 
 Ein direkter Import aus einer angemeldeten Sitzung auf iCloud.com bleibt eine Prüfoption. [Apple bietet dafür keine öffentliche Notizen-Schnittstelle](https://developer.apple.com/forums/thread/813810). Dementia fragt weder das Apple-Passwort noch Bestätigungscodes ab und verlangt keine Abschaltung des erweiterten Datenschutzes.
 
@@ -138,7 +140,7 @@ Die Verarbeitung erfolgt auf dem Gerät. Vor der Synchronisation verschlüsselt 
 
 ### Technische Grundlage
 
-Der [Obsidian Importer](https://github.com/obsidianmd/obsidian-importer) ist als Grundlage für den Importassistenten eingeplant. Wir übernehmen geeignete Teile der Importlogik für Apple Notizen auf dem Mac und für Microsoft OneNote und passen sie an das Dokumentformat von Dementia an. Der Import soll ohne installierte Obsidian-App funktionieren.
+Die Dateikonverter des [Obsidian Importers](https://github.com/obsidianmd/obsidian-importer) laufen lokal ohne installierte Obsidian-App. Die Mac-App verwendet eine Rust-Umsetzung der Apple-Importlogik. Der OneNote-Import verbindet den eigenen Leser für lokale Dateien und Microsoft Graph mit derselben Vorschau und Zielauswahl.
 
 Der Import der Apple-Datenkopie ohne Mac bleibt ein eigener Entwicklungsweg. Für jeden Importweg prüfen wir anhand von Beispieldaten, ob Ordnerstruktur, Anhänge und Formatierungen erhalten bleiben und ob ein zweiter Import Duplikate erzeugt.
 

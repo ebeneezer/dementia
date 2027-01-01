@@ -32,7 +32,7 @@ interface Metadata {
   modified: number
 }
 export type ProtectedFile = {id:string;size:number;hashes:string[]}
-export type Protection = {root:string;salt:string;body:string;files:ProtectedFile[];devices?:string;sealedTrash?:boolean}
+export type Protection = {root:string;salt:string;body:string;files:ProtectedFile[];title?:string;devices?:string;sealedTrash?:boolean}
 type Header = Metadata & {version: 2|4; trashed: boolean;protection?:Protection}
 export type Note = Omit<Header,'version'> & { version:2|3|4; kind: 'document'; folder: string; blocks: Block[]; pinned: boolean }
 export type Folder = Header & { kind: 'directory'; name: string; parent: string | null }
@@ -74,8 +74,10 @@ export function upgrade(record: Stored): Entry {
 
 export const plain = (p: Paragraph) => p.runs.map(r => r.file?.name ?? r.text).join('')
 const blockText = (b: Block) => b.kind === 'paragraph' ? plain(b) : b.rows.flat(2).map(plain).join(' ')
-export const matches = (n: Note, query: string) => n.blocks.some(b => blockText(b).toLocaleLowerCase().includes(query))
-export const titleOf = (n: Note) => n.protection ? t('Gesperrte Notiz') : n.blocks[0].kind === 'table' ? t('Tabelle') : plain(n.blocks[0]).trim() || t('Neue Notiz')
+export const matches = (n: Note, query: string) => n.protection
+  ? !!n.protection.title?.toLocaleLowerCase().includes(query)
+  : n.blocks.some(b => blockText(b).toLocaleLowerCase().includes(query))
+export const titleOf = (n: Note) => n.protection ? n.protection.title ?? t('Gesperrte Notiz') : n.blocks[0].kind === 'table' ? t('Tabelle') : plain(n.blocks[0]).trim() || t('Neue Notiz')
 export const previewOf = (n: Note) => n.blocks.slice(n.blocks[0].kind === 'table' ? 0 : 1)
   .map(blockText).find(s => s.trim())?.trim() ?? t('Kein zusätzlicher Text')
 export const isEmpty = (n: Note) => n.blocks.length === 1 && n.blocks[0].kind === 'paragraph'

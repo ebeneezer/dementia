@@ -26,11 +26,21 @@ export async function layer(root:string,salt:string,bytes:Uint8Array,devices?:st
   return {root,salt,vault:new core.Vault(bytes),devices}
 }
 
+// Only the item's name crosses its own lock. Exclude soft line breaks,
+// subsequent text, tables and attachment names from the visible title.
+export function lockTitle(item:Item) {
+  if(item.protection) return item.protection.title
+  const first=item.kind==='document' ? item.blocks[0] : undefined
+  const text=item.kind==='directory' ? item.name : first?.kind==='paragraph'
+    ? first.runs.map(r=>r.file?'':r.text).join('').split(/[\r\n]/,1)[0].trim() : ''
+  return Array.from(text.slice(0,512)).slice(0,256).join('').trim() || undefined
+}
+
 // Each layer encloses a complete, validated record. Even a nested lock's
 // encrypted payload stays inside the enclosing folder's authentication.
 function wrap(item:Item,{root,salt,vault,devices}:Layer):Item {
   const body=base64(vault.seal(JSON.stringify({...item,revision:item.revision||1})))
-  const protection={root,salt,body,files:protectedFiles(item),...(root===item.id && devices?{devices}:{})}
+  const protection={root,salt,body,files:protectedFiles(item),...(root===item.id?{title:lockTitle(item),devices}:{})}
   const header={id:item.id,modified:item.modified,revision:item.revision,trashed:item.trashed,version:4 as const,protection}
   return item.kind==='document'
     ? {...header,kind:'document',blocks:[],pinned:false,folder:item.folder}
@@ -69,7 +79,7 @@ export class Locks {
     for(const key of this.comparisons.values()) key.vault.free()
     this.comparisons.clear()
   }
-  verify(item:Item,key:Layer) { unwrap(item,key) }
+  verify(item:Item,key:Layer) { return unwrap(item,key) }
   compare(key:Layer) {
     this.comparisons.get(key.salt)?.vault.free()
     this.comparisons.set(key.salt,key)
@@ -89,7 +99,7 @@ export class Locks {
       if(!key || key.salt!==current.protection.salt) break
       try {current=unwrap(current,key)} catch {break}
     }
-    if(current.protection && current.kind==='directory') current={...current,name:t('Gesperrter Ordner')}
+    if(current.protection && current.kind==='directory') current={...current,name:current.protection.title ?? t('Gesperrter Ordner')}
     this.decoded.set(item,current)
     return current
   }
@@ -116,11 +126,15 @@ export class Locks {
       encode:(item:Item)=>seal(item,keys(item)),
       // Only edit the authenticated outer metadata of an independently
       // locked item. Preserve its body, file manifest and enclosing locks.
-      updateLock:(item:Item,change:{trashed:boolean}|{devices:string})=>{
+      updateLock:(item:Item,change:{trashed:boolean}|{devices?:string;title?:string})=>{
         const lock=item.protection
         if(!lock || lock.root!==item.id) throw Error('lock-changed')
         const outer=keys(item,true)
-        if('devices' in change) return seal({...item,protection:{...lock,...change}},outer)
+        if(!('trashed' in change)) {
+          // A locked folder's displayed name is not part of its empty record.
+          const raw=item.kind==='directory'?{...item,name:''}:item
+          return seal({...raw,protection:{...lock,...change}},outer)
+        }
         if(item.kind!=='document' || item.trashed===change.trashed) throw Error('lock-changed')
         const protection={...lock}
         if(lock.sealedTrash===undefined) protection.sealedTrash=item.trashed

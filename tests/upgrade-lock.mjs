@@ -59,6 +59,10 @@ try {
    await expect(editor).toContainText('Karte aus Build 4000')
    assert.equal(reads,enrolled?1:0)
    assert.equal(attempt,1)
+   await p.reload()
+   await expect(row.locator('.lockIcon')).toHaveAttribute('data-state','closed')
+   await expect(row).toContainText('Karte aus Build 4000')
+   await expect(editor).toHaveCount(0)
    await p.close()
    await device.exit
    console.log(enrolled?'Update opened automatically with existing biometric key':'Update accepted the same password despite failed enrollment')

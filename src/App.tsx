@@ -3,7 +3,7 @@ import {systemUnlockEnabled,unlockLabel,unlockSetting} from './biometry'
 import {Notice} from './Dialog'
 import {forgetDevice,hasDeviceCode} from './deviceLock'
 import {v4 as uuid} from 'uuid'
-import {Locks,layer,type LockRequest} from './protection'
+import {Locks,layer,lockTitle,type LockRequest} from './protection'
 import {LockKeyhole} from 'lucide-react'
 import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
@@ -191,20 +191,20 @@ export default function App({ store }: { store: Store }) {
   // Only explicitly trashed folders have their own row. Their children
   // return with the parent when the folder is restored.
   const trashedFolders = folders.filter(f => f.trashed)
-  const visibleFolders = trash ? trashedFolders.filter(f => !query || !f.protection && f.name.toLocaleLowerCase().includes(query)) : []
+  const visibleFolders = trash ? trashedFolders.filter(f => !query || f.name.toLocaleLowerCase().includes(query)) : []
   // Count each matching note once at its root. Only opening that root reveals
   // the individual hits, even if a branch had been collapsed before searching.
   const counts = useMemo(() => {
     const result = new Map<string,number>()
     for (const note of notes) {
-      if (inTrash(note) || (folderQuery && (note.protection || !matches(note,folderQuery)))) continue
+      if (inTrash(note) || (folderQuery && !matches(note,folderQuery))) continue
       const id = folderQuery ? tree.path(note.folder)[0]?.id : note.folder
       if (id) result.set(id,(result.get(id) ?? 0)+1)
     }
     return result
   }, [notes,tree,folderQuery])
   const collect = (term: string, root?: string, deleted = trash) => notes.filter(n => inTrash(n) === deleted &&
-    (term ? !n.protection && (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || allNotes || n.folder === folder.id)).sort(pinnedFirst(sort))
+    (term ? (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || allNotes || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query,scoped ? folder.id : undefined), [notes,folder,allNotes,query,scoped,sort,tree,trash])
   const pinned = !trash && visible[0]?.pinned
   const section = (n: Note) => n.pinned && !trash ? t('Angeheftet')
@@ -321,7 +321,8 @@ export default function App({ store }: { store: Store }) {
         return
       }
       if(mode==='open' || mode==='compare') {
-        try {locks.verify(item,key)} catch {throw Error('wrong-password')}
+        let opened:Item
+        try {opened=locks.verify(item,key)} catch {throw Error('wrong-password')}
         if(mode==='compare') {
           locks.compare(key)
           keep=true
@@ -338,19 +339,21 @@ export default function App({ store }: { store: Store }) {
             reloadRecords()
           }
         }
-        // Upgrade only after validating the existing credential and the
-        // system approval. Leave password-only and shared copies alone.
-        const grant=sync.deviceLocks
-        if(method==='system' && grant && !key.devices && key.root===item.id && valid() && !sync.replica?.conflicts.size) {
+        // Backfill older titles only after verification. Combine this with
+        // device enrollment so one unlock needs at most one metadata update.
+        const title=item.protection?.title ? undefined : lockTitle(opened)
+        const grant=method==='system' && !key.devices ? sync.deviceLocks : undefined
+        if((title || grant) && key.root===item.id && valid() && !sync.replica?.conflicts.size) {
           try {
-            const devices=await grant.seal(item.id,salt,bytes)
-            if(valid() && grant===sync.deviceLocks) {
-              await sync.protect([access.updateLock(currentLock(item),{devices})])
-              key.devices=devices
+            const devices=await grant?.seal(item.id,salt,bytes)
+            if(valid() && (!grant || grant===sync.deviceLocks)) {
+              const change={...(title && {title}),...(devices && {devices})}
+              await sync.protect([access.updateLock(currentLock(item),change)])
+              if(devices) key.devices=devices
               reloadRecords()
             }
           } catch {
-            if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
+            if(valid() && grant) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
           }
         }
         if(!valid()) return
@@ -1139,7 +1142,7 @@ export default function App({ store }: { store: Store }) {
         {offlineConflict && <div className="lockScreen">
           <button onClick={()=>setShowSync(true)}>{t('Konflikt prüfen')}</button></div>}
         {!mobile && closed && <div className="lockScreen">{lockSymbol(closed)}
-          <h2>{closed.kind==='document'?t('Gesperrte Notiz'):t('Gesperrter Ordner')}</h2></div>}
+          <h2>{closed.kind==='document'?titleOf(closed):closed.name}</h2></div>}
         {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
         <div ref={host} className="paper" inert={trash}/>
       </div>

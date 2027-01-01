@@ -39,7 +39,8 @@ try {
   await expect.poll(last).toMatchObject({op:'error',problem:'Die Passwörter stimmen nicht überein.'})
   await send(first,password,password)
   await expect.poll(last).toMatchObject({op:'close',token:first})
-  await expect(row).toContainText('Gesperrte Notiz')
+  await expect(row.locator('.lockIcon')).toHaveAttribute('data-state','closed')
+  await expect(row).toContainText('Vertraulich')
   await row.click()
   await expect.poll(last).toMatchObject({op:'open',create:false})
   const second=(await last()).token

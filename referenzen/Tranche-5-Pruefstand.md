@@ -1,4 +1,48 @@
-# Tranche 5 · Microsoft OneNote importieren
+# Tranche 5 · OneNote und weitere Notizbestände importieren
+
+## 1. Januar 2027 · Importkorrektur, weitere Quellen und Drag-and-drop
+
+**[Build 5002 für Web, macOS, Android, iPhone/iPad und Windows](https://ebeneezer.github.io/dementia/)** · `node tests/downloads.mjs 5002` bestätigte die angezeigte Version, Dateinamen, Größen und SHA-256-Prüfsummen aller fünf Downloads sowie den Online- und Offline-Start der laufenden Web-App. Die Gegenprobe mit der erwarteten Version 4016 schlug bei der sichtbaren 5002 wie vorgesehen fehl.
+
+### OneNote
+
+Der Praxistest mit Build 5001 bestätigte den Import mehrerer Abschnitte. Bei einem weiteren Abschnitt brach der Leser wegen einer fehlenden Änderungszeit an einem Textbereich ab. Auch ein neutraler Dateiname führte zum selben Fehler. Die Meldung „gesperrt“ ließ fälschlich auf einen Kennwortschutz schließen.
+
+- Die [Anpassung an onenote_parser](../public/onenote-source.txt) erlaubt genau diese fehlende Eigenschaft. Das Änderungsdatum der Seite bleibt erhalten. Der native Dateizugriff verwendet direkt den gewählten Betriebssystempfad. Leerzeichen, Pluszeichen, Umlaute und `#` bleiben im Namen erhalten.
+- Die [Rust-Prüfung](../crates/onenote/tests/export.rs) und der [Test mit WebAssembly](../tests/onenote-portable.mjs) erzeugen den Sonderfall aus einer öffentlichen Beispieldatei. Dieselbe Datei scheiterte mit 5001 und gelang mit 5002. Der Test vergleicht Seiten, Anhänge und die Erkennung beim erneuten Import. Private Quelldateien sind weder Testdaten im Repository noch Teil der CI.
+- Das [Paket aus 15 Abschnitten](../tests/onenote-batch.mjs) ergab in allen sechs Oberflächen 15 Ordner mit 22 Notizen. Die Wiederholung legte keine Kopien an. Debian 13 mit Chromium und WebKit, Geräte und native Dialoge simuliert.
+- Beim direkten Web-Update mit dem abgewandelten Beispiel unter 15 Dateien blieben die 14 bereits übernommenen Ordner mit 21 Seiten erhalten. In zwei getrennten Durchgängen wurde entweder die fehlende Datei mit dem bisherigen Ziel oder die gesamte Auswahl mit dem vorgeschlagenen Ziel importiert. Nach dem Offline-Neustart lagen jeweils alle 22 Seiten in 15 Ordnern unter demselben Hauptordner. Die nächste Auswahl übersprang alle 22 Seiten.
+- Die Dateiauswahl unterstützt keine Eingabe des OneNote-Kennworts. Für einen geschützten Abschnitt ist eine Kopie ohne Abschnittskennwort erforderlich. Den Zielordner nach dem Import bei Bedarf in Dementia sperren.
+
+### Apple Notizen und Obsidian Importer
+
+Die [Mac-App](../src-tauri/src/apple_notes.rs) liest Apple Notizen über die vom Obsidian Importer abgeleitete [Rust-Implementierung](../crates/apple-notes/src/lib.rs). Der Benutzer bestätigt den lokalen Gruppenordner. Die App öffnet eine private Momentaufnahme der Datenbank samt Schreibprotokoll schreibgeschützt. Auf APFS versucht sie zuerst, die Dateien zu klonen. Anhänge werden erst bei der Übernahme gelesen. Gesperrte Notizen bleiben außen vor. Eine Apple-Datenkopie aus dem Datenschutzportal ist ein eigener, noch offener Importweg.
+
+Die übrigen [Dateikonverter](../src/importer/worker.js) nutzen den auf einen festen Quellstand gesetzten Obsidian Importer. Der Worker startet nur für diese Quellen. Er arbeitet im Speicher und endet nach der Konvertierung. Die Vorschau bleibt offline nutzbar. Für das Web stieg der Umfang aller Dateien im Offline-Speicher von 11,17 auf 13,41 MB. Bei einzeln mit gzip komprimierten Dateien stieg die Gesamtgröße von 4,02 auf 4,73 MB. Der HTML-Konverter benötigt mit seiner Bibliothek Defuddle rund 1,10 der 2,24 MB des Workers. Eine spätere Aufteilung nach Quellen könnte die beim Öffnen einer einzelnen Quelle auszuwertende JavaScript-Menge reduzieren. Die Offline-Kopie benötigt weiterhin alle Teile.
+
+Der [Importtest](../tests/obsidian.mjs) prüfte die gemeinsame Vorschau mit Obsidian-Ordnern, Bildern, Aufgaben, Tabellen, ENEX, HTML, CSV, Google Keep, Notion, Bear, TextBundle, Apple Journal, Samsung Notes, Roam, Tomboy und Logseq. In den mobilen Simulationen liefen ENEX mit Wiederholung sowie Markdown mit einem Bild. Für Apple Notizen wurden eine synthetische Datenbank, ein gesperrter Eintrag, ein PDF und der erneute Import in WebKit geprüft. Der Test verzeichnete keine externen Seitenanfragen. Offen sind die Abnahme mit einer echten Apple-Bibliothek und die Systemdialoge auf physischen Geräten.
+
+Im ersten macOS-Lauf scheiterten sechs synthetische Datenbanken beim Öffnen, während die Datenbank mit aktivem WAL lesbar war. Die Mac-App und die Tests unter Linux verwenden jetzt dieselbe SQLite-Version. Der Leser unterscheidet leere Journal-Kopfzeilen nach einem Commit von ausstehenden Wiederherstellungen. Ein zusätzlicher Test prüft beide Fälle und vergleicht den Inhalt des Originaljournals.
+
+### Ordner und Notizen mit der Maus verschieben
+
+Die [Tests](../tests/drag-drop.spec.ts) behandeln Unterbäume, die oberste Ebene, ausgeblendete Leisten, Aufklappen nach 550 ms, Suche, Sperren, Abbruch, fremde Daten und Touchbedienung. Alle sechs Fälle bestanden in Chromium und WebKit. Zusätzlich wurden mit dem nativen Rust-Speicher lokale Verschiebungen und mit simuliertem S3 der Abbruch und die Bestätigung einer Freigabe geprüft.
+
+Die Hervorhebung wechselt nur am aktuellen Ziel. In Chromium unter Debian 13 mit simulierter Windows-Oberfläche, 500 sichtbaren Notizen und 100 Ordnern sank die Browser-Arbeitszeit für das Ziehen über 16 Ordner mit anschließendem Abbruch von 1 028–1 161 auf 287–317 ms. Je zwei Durchgänge mit 1,43–1,56 s und 1,11–1,14 s Gesamtdauer. Im separaten Leerlauf waren es jeweils 1 ms in einer Sekunde. Es gab keine HTTP-Anfrage und keinen Schreibzugriff.
+
+### Plattformprüfungen mit Build 5002
+
+- **Web** · 134 Playwright-Tests bestanden. Die Testnotiz blieb beim direkten Update von 5001 auf 5002 und von 4017 auf 5002 jeweils nach dem Offline-Neustart erhalten. Der lokale Testserver liefert auch die neue Textdatei mit dem Quellhinweis aus.
+- **Android** · Lauf `53122304504` prüfte das Update im Android-15-Emulator. Die bestehende Notiz blieb erhalten. Im Flugmodus bestanden zwei Abschnitte mit Leerzeichen, Umlauten, Pluszeichen und Raute im Dateinamen sowie Tabellen, Bild, Handschrift und Word-Anhang. Die ARM64-APK verwendet dieselbe Signatur. `libdementia_app.so` enthält keine `.debug_info`-Sektion.
+- **Windows** · Lauf `53121959829` prüfte Installer, Update, Schlüsselverlust, Bedienung und Medien in der installierten App.
+- **macOS** · Im korrigierten Lauf `53122744546` bestanden alle zehn Apple-Notizen-Tests auf Apple Silicon und die 25 WebKit-Tests. Der zweite App-Start verwendete denselben Schlüsselbund und die unveränderte Ordnerdatei.
+- **iPhone und iPad** · Lauf `53121957322` prüfte die ARM64-IPA und das erneute Öffnen der verschlüsselten Notiz im Simulator. Das Gerätepaket benötigt eine Signierung.
+
+### Laufende Web-App
+
+Bei der ersten Einzelveröffentlichung enthielt das Downloadpaket die Korrektur. Der Webserver lieferte noch 4017 aus, ein bestehendes Profil zeigte 4016. Der Web-Befehl installiert jetzt dasselbe geprüfte Archiv auch auf dem Webserver. Der [Browser-Test](../tests/web-live.mjs) prüft die tatsächlich sichtbare Buildnummer, eine neue lokale Testnotiz und den Offline-Neustart. Die [Abschlussprüfung](../tests/downloads.mjs) vergleicht die laufende App erneut mit der auf der Downloadseite genannten Version. [Regressionstests](../tests/test_downloads.py) decken veraltete Freigaben, alte Module für noch geöffnete Tabs und die Rücknahme bei einer abweichenden Worker-Datei oder einem fehlgeschlagenen Browsertest ab.
+
+Der Wechsel von 4016 auf 5002 gelang lokal mit den archivierten Webdateien. Auf dem laufenden Server wechselte ein eigenes Chromium-Testprofil nach der Update-Meldung von 4017 auf 5002. Die Notiz war nach dem Schließen des Tabs, Wiederöffnen und Offline-Neustart vorhanden. Der Offline-Import der Beispieldatei mit Pluszeichen und fehlender Zeitangabe gelang im aktualisierten und in einem neuen Profil. Die HTTPS-Prüfung bestätigte die Startseite und alle 37 Dateien.
 
 ## 1. Januar 2027 · D-16 und D-17
 

@@ -10,6 +10,13 @@ import {readFileSync} from 'node:fs'
 const [sample,packageFile]=process.argv.slice(2)
 assert(sample,'Provide New Section 1.one')
 const bytes=readFileSync(sample)
+// Reproduce a missing outline timestamp using only the public sample.
+// The remaining properties and the page's actual date stay intact.
+const noTime=Buffer.from(bytes)
+const signature=Buffer.from('7a1d0014201c0024121c001c031c000c','hex')
+assert(noTime.includes(signature))
+for(let offset=noTime.indexOf(signature);offset!==-1;offset=noTime.indexOf(signature,offset+signature.length))
+  noTime.writeUInt16LE(0xfffe,offset)
 const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TEST_DIST||'dist'},
   preview:{host:'localhost',port:4192,strictPort:true}})
 const url='http://localhost:4192/'
@@ -74,7 +81,7 @@ try {
       }
       await menu()
       await load({name:'Fehler.one',mimeType:'application/octet-stream',buffer:Buffer.from('bad')})
-      await expect(dialog.getByRole('alert')).toBeVisible()
+      await expect(dialog.getByRole('alert')).toHaveText('OneNote-Datei nicht lesbar.')
       await load(packageFile||sample)
       await expect(dialog).toContainText('Test Page',{timeout:12000})
       if(packageFile) await expect(dialog).toContainText('Projekt › New Section 1')
@@ -89,12 +96,14 @@ try {
       await p.reload()
       await expect(p.locator('.folder').first()).toBeAttached()
       await menu()
+      const input=(name,buffer=Buffer.from('bad'))=>({name,mimeType:'application/octet-stream',buffer})
+      const renamed=input('Büro + März #1.one',noTime)
       if(web) {
-        const input=(name,buffer=Buffer.from('bad'))=>({name,mimeType:'application/octet-stream',buffer})
-        await load([input('Fehler.one'),input('Open Notebook.onetoc2'),input('New Section 1.one',bytes)])
+        await load([input('Fehler.one'),input('Open Notebook.onetoc2'),renamed])
         await expect(dialog.getByRole('alert')).toContainText('Fehler.one')
         await expect(dialog).not.toContainText('.onetoc2')
-      } else await load(sample)
+      } else await load(renamed)
+      await expect(dialog.locator('article h3').first()).toHaveText('Büro + März #1')
       await expect(dialog).toContainText('Bereits vorhanden')
       await expect(button('Importieren')).toHaveCount(0)
       await button('Fertig').click()

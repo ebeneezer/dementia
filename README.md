@@ -40,7 +40,25 @@ Choose one destination for all sections. To keep them separate, name a new top-l
 
 **Sign in with Microsoft** is available on Windows and macOS. It requires your own public [Entra desktop application ID](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration), a mobile and desktop redirect URI of `http://localhost` and delegated [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0). Optionally set `VITE_ONENOTE_CLIENT_ID` at build time. Local files work without sign-in.
 
-Dementia uses unmodified [onenote_parser 2.1.1 and macros (source)](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
+**Web-only OneNote access** · For a readable `.one` file, choose **Open Files …**. For a password-protected section, select the lock message in [OneNote for the web](https://support.microsoft.com/en-us/onenote/onenote-for-web-help-and-learning/unlock-password-protected-sections-in-onenote-for-the-web) and enter the password there. This unlocks the browser view temporarily. Dementia cannot import encrypted sections directly. You can copy visible content one page at a time into new notes. Download [embedded files](https://learn.microsoft.com/en-us/office365/servicedescriptions/office-online-service-description/onenote-online) and add them separately. Check the formatting and lock the copies in Dementia.
+
+**Password-protected sections** require an export without the section password. Unlocking a section in OneNote is temporary. On Mac, unlock the section, then [Control-click its tab → Password Protection → Remove Password](https://support.microsoft.com/en-us/onenote/onenote-for-mac-help-and-learning/protect-notes-with-a-password-in-onenote-for-mac). This also removes the section protection on OneDrive. Check who can access the notebook first. Wait for sync, download a fresh export and restore the password in OneNote. After importing, use **Lock** on the folder in Dementia. Delete unprotected exports, including the ZIP.
+
+To keep the original section protected, unlock it and [copy the selected pages together into a temporary section in a private notebook](https://support.microsoft.com/en-us/onenote/onenote-for-mac-help-and-learning/move-or-copy-notes-in-onenote-for-mac). Those copies sync without a section password. Remove the temporary section and export afterward.
+
+Dementia uses [onenote_parser 2.1.1 and macros (source)](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) with a [patch for missing outline timestamps](public/onenote-source.txt) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
+
+## Apple Notes, Obsidian and other sources
+
+Select the source in **List Options (…) → Import Notes … → Source**. The built-in [Obsidian Importer](https://github.com/obsidianmd/obsidian-importer) works without installing Obsidian or creating an account.
+
+- **Apple Notes** is available in the Mac app. Let iCloud download notes and attachments to your Mac first. Choose **Open Apple Notes …** and confirm the suggested `group.com.apple.notes` folder. Dementia reads the local data, skipping locked notes. No Apple data export is needed.
+- **Obsidian / Markdown** accepts a folder with notes and attachments or individual files. On devices without folder selection, use a ZIP archive.
+- **Evernote** reads ENEX files. Other sources include Google Keep, Notion, Bear, Apple Journal, Samsung Notes, Logseq, Roam Research, TextBundle, Tomboy/Gnote, CSV and HTML.
+
+Check the preview, choose a destination and select **Import**. The file converters run locally. Each selection is limited to 256 MB including decompressed data and 10,000 files. Keep the originals until you have checked your copies and attachments.
+
+Use the mouse to drag notes and folders onto a destination folder. Hover over a collapsed folder to expand it. Drag a subfolder onto **Top Level** to move it back to the root.
 
 ## Share a note or folder
 

@@ -23,6 +23,11 @@ const v=new Vault(random())
 const item={kind:'document',version:4,id:root,revision:1,modified:42,folder:randomUUID(),blocks:[],pinned:false,trashed:true,
   protection:{root,salt,devices:box,sealedTrash:false,files:[],body:randomBytes(72).toString('base64')}}
 assert.deepEqual(JSON.parse(v.open(root,v.seal(JSON.stringify(item)))),item)
+const named={...item,protection:{...item.protection,title:'Rechnung 🧾'}}
+assert.deepEqual(JSON.parse(v.open(root,v.seal(JSON.stringify(named)))),named)
+for(const change of [{title:' '},{title:'a'.repeat(257)},{title:'Kind',root:randomUUID(),devices:undefined}]) {
+  assert.throws(()=>v.seal(JSON.stringify({...item,protection:{...item.protection,...change}})))
+}
 for(const change of [{root:randomUUID()},{devices:''},{devices:'='.repeat(80)},{sealedTrash:true},{devices:'A'.repeat(81)}]) {
   assert.throws(()=>v.seal(JSON.stringify({...item,protection:{...item.protection,...change}})))
 }

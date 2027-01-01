@@ -1,4 +1,4 @@
-// Acceptance probe for the public page. No repository token or local service.
+// Check the public packages and the actual installed Web app on Dev.
 import {chromium,devices,expect} from '@playwright/test'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
@@ -64,6 +64,7 @@ with zipfile.ZipFile(sys.argv[1]) as archive:
     }
     console.log(name,size,'bytes OK')
   }
+  execFileSync(process.execPath,['tests/web-live.mjs',String(data.web.build)],{stdio:'inherit'})
   // Simulate rollout, delayed replies and disconnection without publishing.
   const newer=structuredClone(data)
   newer.android.build++
