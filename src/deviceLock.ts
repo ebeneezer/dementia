@@ -2,7 +2,6 @@ import {isTauri} from '@tauri-apps/api/core'
 import {v4 as uuid,validate} from 'uuid'
 import {unbase64} from './binary'
 import {biometric} from './biometry'
-import {t} from './language'
 import {macApp} from './platform'
 import {derivePassword} from './protection'
 
@@ -34,11 +33,11 @@ export function forgetDevice(salt:string) {
 
 // Creating a Secure Enclave key doesn't prove that Touch ID can use it.
 // Check both first-time setup and enrollment of a password-protected item.
-export async function saveDevice(id:string,secret:Uint8Array<ArrayBuffer>,reason?:string) {
-  const result=await biometric('save',id,secret,reason)
+export async function saveDevice(id:string,secret:Uint8Array<ArrayBuffer>,purpose:'lock'|'enroll'='enroll') {
+  const result=await biometric('save',id,secret,purpose)
   if(result!=='ok' || !macApp) return result
   try {
-    const check=unbase64(await biometric('read',id,undefined,reason??t('Touch ID einrichten')))
+    const check=unbase64(await biometric('read',id,undefined,purpose))
     try {
       if(check.length!==32 || !secret.every((v,i)=>check[i]===v)) throw Error('cancel')
     } finally {check.fill(0)}
@@ -68,14 +67,14 @@ export function deviceFor(salt:string,create:boolean) {
     },
     async reveal() {
       if(!shared) throw Error('missing-slot')
-      const bytes=unbase64(await biometric('read',id,undefined,t('Sperrcode anzeigen')))
+      const bytes=unbase64(await biometric('read',id,undefined,'code'))
       try {
         if(bytes.length!==32) throw Error('cancel')
         return code(bytes)
       } finally {bytes.fill(0)}
     },
-    async read(reason?:string) {
-      const bytes=unbase64(await biometric('read',id,undefined,reason))
+    async read(purpose:'lock'|'remove'|'unlock') {
+      const bytes=unbase64(await biometric('read',id,undefined,purpose))
       if(bytes.length!==32) throw Error('cancel')
       if(!shared) return bytes
       try {return await derivePassword(code(bytes),salt)}
@@ -84,8 +83,7 @@ export function deviceFor(salt:string,create:boolean) {
     async setup() {
       const secret=crypto.getRandomValues(new Uint8Array(32))
       try {
-        const reason=t('Neue Sperren in Dementia einrichten')
-        if(await saveDevice(id,secret,reason)!=='ok') throw Error('cancel')
+        if(await saveDevice(id,secret,'lock')!=='ok') throw Error('cancel')
         return code(secret)
       } finally {secret.fill(0)}
     },

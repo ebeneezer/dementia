@@ -1,5 +1,9 @@
 # Dementia – verbindliche Projektvorgaben
 
+## Bedienoberfläche
+
+- Offensichtliches nicht erklären. Was aus dem Kontext, einem Symbol oder einem Systemdialog hervorgeht, im sichtbaren Text weglassen. Zugängliche Beschriftungen für Screenreader beibehalten.
+
 ## Leistung und Ressourcenverbrauch
 
 - Bei jeder relevanten Änderung und vor der Freigabe eigenständig auf unnötige Arbeit achten. Auffälligkeiten auch ohne Nachfrage untersuchen.

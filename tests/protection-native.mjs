@@ -45,14 +45,15 @@ try {
       await field.press('Enter')
     }
     let available=false,cancel=false,cancelSave=false,reads=0,waitForRead
-    const keys=new Map(),saved=[],calls=[]
+    const keys=new Map(),saved=[],calls=[],prompts=[]
     const device=await native(p,{localOnly:true,
       observe(cmd,args) {
         if(cmd==='replace_records') saved.push(...args.entries)
         if(cmd==='save_record' && saved.length) saved.push(args.record)
       },
-      async biometric({action,salt,data}) {
+      async biometric({action,salt,data,reason,fallback}) {
         calls.push(action)
+        if(action==='read' || action==='save') prompts.push({reason,fallback})
         if(action==='status') return !available?'':keys.has(salt)?'saved':'available'
         if(action==='save' && !cancelSave) {keys.set(salt,data);return 'ok'}
         if(action==='read') {
@@ -129,6 +130,8 @@ try {
     waitForRead=new Promise(r=>finish=r)
     await row.click()
     await expect.poll(()=>reads).toBe(platform==='MacIntel'?3:2)
+    assert.equal(prompts.at(-1).reason,'Entsperren')
+    if(platform==='Android') assert.equal(prompts.at(-1).fallback,'Passwort')
     await expect(field).toHaveCount(0)
     await expect(dialog.locator('button')).toHaveCount(0)
     finish()
@@ -196,6 +199,11 @@ try {
     await p.reload()
     await row.click()
     await expect(editor).toContainText('Vertrag')
+    const reasons=['Entsperren','Sperren','Sperre entfernen','Sperrcode anzeigen',method+' einrichten']
+    assert.deepEqual(new Set(prompts.map(p=>p.reason)),new Set(reasons))
+    if(platform==='Android') for(const {reason,fallback} of prompts) {
+      assert.equal(fallback,['Sperrcode anzeigen',method+' einrichten'].includes(reason)?'Abbrechen':'Passwort')
+    }
     await p.close()
     await device.exit
     console.log(method,'automatic prompt, no form, cancel, password, setup, repeat lock, lost device and recovery OK')

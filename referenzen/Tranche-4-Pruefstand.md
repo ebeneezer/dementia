@@ -1,5 +1,15 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · App-weite Freigabe in Build 4009
+
+Die Option unter **Notizen → … (Listenoptionen)** gilt auf dem jeweiligen Gerät für alle Notizen und Ordner. Der Sperrdialog enthält keine Einstellung mehr. Die installierten Apps bevorzugen die Systemfreigabe. Der Webclient übernimmt vorhandene Passkeys. In einem neuen Browserprofil bleibt die Verwendung von Passkeys eine bewusste Auswahl.
+
+Die Einstellung wird direkt beim Klick lokal gespeichert. Beim Ausschalten bleiben die Zuordnungen für die spätere Verwendung erhalten. **Sperre entfernen …** löscht weiterhin die zugehörige lokale Freigabe und lässt den gemeinsamen Geräteschlüssel anderer Sperren bestehen. Ein bereits geöffneter Inhalt bleibt geöffnet, bis er wieder gesperrt wird.
+
+- Der [Test der nativen Schnittstelle](../tests/protection-native.mjs) prüft in simulierten Android-, Windows- und Mac-Profilen das Ausschalten, den Neustart und das Wiedereinschalten. Bei ausgeschalteter Freigabe erfolgen beim Öffnen einer Notiz, beim Aufruf von „Sperre entfernen …“ und beim Aufruf von „Ordner sperren“ keine Anfragen an den Systemdienst.
+- Der [Browsertest](../tests/protection.spec.ts) prüft die Migration eines bisherigen Passkey-Profils, Abbruch, Passwortdialog und sofortiges Neuladen. Zusätzlich wurden Notizen und Ordner in Chromium mit einem virtuellen WebAuthn-Authentifikator samt PRF nach einem Offline-Neustart geöffnet.
+- Am echten Gerät mit eingerichtetem Sensor die Option einmal ein- und ausschalten und den Ablauf mit einer gesperrten Notiz und einem gesperrten Ordner prüfen. Beim Wechsel der Einstellung dürfen weder Sperren noch gespeicherte Freigaben verloren gehen.
+
 ## 1. Januar 2027 · Touch ID und Dialoge in Build 4007
 
 Die Meldung „Die Systemfreigabe konnte nicht geändert werden“ stammt aus dem Schritt nach der Passwortprüfung. Der bisherige Mac-Client gab den Fehlercode des Schlüsselbunds nicht weiter. Fehlende Zugriffsrechte der Ad-hoc-Version sind eine mögliche Ursache. Der genaue Fehler auf dem gemeldeten Gerät ist unbekannt.
@@ -8,7 +18,7 @@ Die Meldung „Die Systemfreigabe konnte nicht geändert werden“ stammt aus de
 - Ein Klick oder Tipp außerhalb eines Dialogs wirkt wie Escape. Wer innerhalb des Dialogs beginnt und nach außen zieht, schließt ihn nicht. Während eines Speichervorgangs bleibt der bisherige Schutz vor Abbruch bestehen. In der bildschirmfüllenden Kamera und Dateivorschau bleibt die Textaktion zum Verlassen erhalten.
 - Auf Apple Silicon gelangen beide App-Starts mit unverändertem Datenbestand. Der [Swift-Test](../tests/mac-touchid.swift) prüft das Speicherformat mit einem Testschlüssel. Der [Client-Test](../tests/protection-native.mjs) simuliert die Systemabfrage und prüft auch den Abbruch beim ersten Zurücklesen. Im Android-15-Emulator gelangen Update von 4006, zwei Starts und Sperren sowie Öffnen über den nativen Dialog ohne Passwortfeld im WebView.
 
-Für die Geräteprüfung eine bereits gesperrte Testnotiz mit dem bisherigen Passwort oder Code öffnen, „Touch ID auf diesem Gerät“ aktiviert lassen und die erste Abfrage bestätigen. Nach „Jetzt sperren“ und nach einem Neustart muss Touch ID unmittelbar erscheinen. Beim Abbruch muss das Passwort weiter funktionieren. Mit einem gesperrten Ordner wiederholen.
+Für die Geräteprüfung „Touch ID auf diesem Gerät“ in den Listenoptionen einschalten, eine bereits gesperrte Testnotiz mit dem bisherigen Passwort oder Code öffnen und die erste Abfrage bestätigen. Nach „Jetzt sperren“ und nach einem Neustart muss Touch ID unmittelbar erscheinen. Beim Abbruch muss das Passwort weiter funktionieren. Mit einem gesperrten Ordner wiederholen.
 
 ## Historischer Prüfstand
 

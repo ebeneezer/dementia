@@ -66,7 +66,7 @@ export function LockDialog({request,systemUnlock,close,submit}:{
     setProblem('')
     let key:Uint8Array<ArrayBuffer>|undefined
     try {
-      key=await device.read(create?heading:mode==='remove'?t('Sperre in Dementia entfernen'):undefined)
+      key=await device.read(create?'lock':mode==='remove'?'remove':'unlock')
       if(!ref.current) return
       setBusy(true)
       if(create) device.remember(false)

@@ -502,3 +502,49 @@ test.describe('Sperrdialog auf dem Telefon',()=>{
     await expect(page.locator('.lockScreen')).toHaveCount(0)
   })
 })
+
+test('D-15 · Ein Passkey-Schalter für Ordner und separat gesperrte Notizen',async({page:p,browserName,context})=>{
+  test.skip(browserName!=='chromium','Virtueller WebAuthn-Authentifikator über CDP')
+  const cdp=await context.newCDPSession(p)
+  await cdp.send('WebAuthn.enable')
+  await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{
+    protocol:'ctap2',ctap2Version:'ctap2_1',transport:'internal',hasResidentKey:true,hasUserVerification:true,
+    isUserVerified:true,hasPrf:true,hasHmacSecret:true,automaticPresenceSimulation:true,
+  }})
+  const events:string[]=[]
+  cdp.on('WebAuthn.credentialAdded',()=>events.push('saved'))
+  cdp.on('WebAuthn.credentialAsserted',()=>events.push('used'))
+  const toggle=async (checked:boolean)=>{
+    await button(p,'Listenoptionen').click()
+    const option=p.getByRole('checkbox',{name:'Passkey auf diesem Gerät'})
+    await expect(option).toBeChecked({checked})
+    await option.click()
+  }
+  await p.goto('/')
+  await pinFolders(p)
+  await write(p)
+  await lock(p,row(p))
+  await lock(p,folder(p,'Notizen'),other)
+  const locked=folder(p,'Gesperrter Ordner')
+  await toggle(false)
+  await p.reload()
+  await unlock(p,locked,other)
+  await unlock(p,row(p))
+  await expect(paper(p)).toContainText(title)
+  expect(events.filter(e=>e==='saved')).toHaveLength(2)
+  events.length=0
+  await toggle(true)
+  await context.setOffline(true)
+  await p.reload()
+  await unlock(p,locked,other)
+  await unlock(p,row(p))
+  await expect(paper(p)).toContainText(title)
+  expect(events).toHaveLength(0)
+  await toggle(false)
+  await p.reload()
+  await locked.click()
+  await expect(row(p)).toContainText('Gesperrte Notiz')
+  await row(p).click()
+  await expect(paper(p)).toContainText(title)
+  expect(events).toEqual(['used','used'])
+})
