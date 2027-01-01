@@ -6,10 +6,10 @@
     "sha256": "3f07d4ea77f3773ef1da5a6c9774d776ccdf5b92b238705e01e98c2f35560a57"
   },
   "mac": {
-    "build": 4005,
-    "name": "Dementia-4005-Mac.zip",
-    "size": 9806583,
-    "sha256": "b242ab9d79db5431eed6bf5efca98fddfd9da675d0cd9736eb6e381c3dea8280"
+    "build": 4006,
+    "name": "Dementia-4006-Mac.zip",
+    "size": 9807001,
+    "sha256": "acd35ae1e565cf4d9db53338b44097d48ec3e3094cd118a9dc580d67bea288e3"
   },
   "windows": {
     "build": 4006,
