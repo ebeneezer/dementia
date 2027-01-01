@@ -1,9 +1,9 @@
 {
   "android": {
-    "build": 5000,
-    "name": "Dementia-5000.apk",
-    "size": 35845340,
-    "sha256": "efab8d378bdc512616ba36b437293f9e53f4a69c6c8e5038ed3cba68cc1267be"
+    "build": 5001,
+    "name": "Dementia-5001.apk",
+    "size": 35845812,
+    "sha256": "6b3481019627a585a9f935334c61d359a5003f30b3236a10600ba3faeba39e26"
   },
   "mac": {
     "build": 5000,
