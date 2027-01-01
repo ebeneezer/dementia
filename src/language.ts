@@ -108,7 +108,7 @@ const english = {
   "Biometrie": "Biometrics",
   "Passkey": "Passkey",
   "Beenden Sie zuerst alle Freigaben für diesen Inhalt.": "Stop sharing this content first.",
-  "Entfernen Sie vor dem Verschieben die betroffene Sperre.": "Remove the affected lock before moving this item.",
+  "Verschieben fehlgeschlagen.": "Move failed.",
   "Stellen Sie zuerst den geschützten Ordner wieder her.": "Restore the protected folder first.",
   "Schreiben Sie zuerst in die neue Notiz.": "Write something in the new note first.",
   "Entfernen Sie vor dem Duplizieren die Notizsperre.": "Remove the note lock before duplicating this note.",

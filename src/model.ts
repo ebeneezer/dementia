@@ -32,7 +32,7 @@ interface Metadata {
   modified: number
 }
 export type ProtectedFile = {id:string;size:number;hashes:string[]}
-export type Protection = {root:string;salt:string;body:string;files:ProtectedFile[];title?:string;devices?:string;sealedTrash?:boolean}
+export type Protection = {root:string;salt:string;body:string;files:ProtectedFile[];title?:string;devices?:string;sealedTrash?:boolean;sealedParent?:string}
 type Header = Metadata & {version: 2|4; trashed: boolean;protection?:Protection}
 export type Note = Omit<Header,'version'> & { version:2|3|4; kind: 'document'; folder: string; blocks: Block[]; pinned: boolean }
 export type Folder = Header & { kind: 'directory'; name: string; parent: string | null }

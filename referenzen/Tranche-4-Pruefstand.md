@@ -1,5 +1,11 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Verschieben ab Build 5006
+
+Einträge übernehmen beim Verschieben die Sperren des Zielpfads. Die Sperre des Quellordners bleibt für den übrigen Inhalt bestehen. Eine eigene Notiz- oder Ordnersperre zieht mit. Ein geschlossener Zielordner verlangt einmalig eine Freigabe und bleibt danach geschlossen. Für ein geschlossenes Quellobjekt bleibt der verschlüsselte Inhalt unverändert. Beim Verschieben eines Ordners über eine Sperrgrenze hinweg werden auch die umgebenden Schichten der Nachkommen in einer lokalen Transaktion aktualisiert.
+
+**Vor dem Verschieben geschlossener Einträge alle gekoppelten Clients aktualisieren.** Das optionale Feld `sealedParent` hält die ursprüngliche Ordnerkennung bis zum nächsten Speichern des geöffneten Inhalts fest. Die Null-UUID bezeichnet die oberste Ebene eines Ordners. Ältere Clients kennen dieses Feld nicht.
+
 ## 1. Januar 2027 · Namen gesperrter Einträge ab Build 5003
 
 **Alle gekoppelten Clients vor der Nutzung der Sperren aktualisieren.** Build 5002 und ältere Versionen erkennen das optionale Titelfeld im Sperrdatensatz nicht. Das Feld liegt innerhalb der Bestandsverschlüsselung. Nur der Eintrag mit eigener Sperre trägt es. Ein geschlossener Elternordner gibt keine Titel seiner Kinder preis.
@@ -48,7 +54,7 @@ Vor der ersten Änderung einer Sperre alle gekoppelten Geräte aktualisieren. Ä
 
 - Die Systemfreigabe hat Vorrang. Beim Sperren entfällt die Bestätigung des Codes. Am Ursprungsgerät lässt er sich nach erneuter Systemfreigabe über **Sperrcode anzeigen** sichern. Ohne eingerichtete Systemfreigabe bleibt die manuelle Eingabe möglich.
 - Bei einem verbundenen Bestand gilt jedes voll gekoppelte Gerät als berechtigt. Auch für eine neue Passwortsperre kann ein solches Gerät die eigene Systemfreigabe verwenden. Bei einer alten Sperre oder einer offline angelegten Sperre zunächst auf einem Gerät mit passendem Schlüssel online öffnen und die Systemfreigabe bestätigen. Ein vergessenes Passwort ohne vorhandenen Schlüssel ist nicht wiederherstellbar.
-- Ein langer Druck oder Rechtsklick auf eine geschlossene Notiz öffnet das Papierkorbmenü. Die Systemfreigabe erlaubt Verschieben und Wiederherstellen ohne Öffnen des Inhalts. Endgültiges Löschen braucht zusätzlich eine Bestätigung. Der Ordnerablauf bleibt bestehen.
+- Ein langer Druck oder Rechtsklick auf eine geschlossene Notiz bietet Verschieben und Papierkorb an. Die Systemfreigabe erlaubt Löschen und Wiederherstellen ohne Öffnen des Inhalts. Endgültiges Löschen braucht zusätzlich eine Bestätigung.
 
 ### Vertrauensgrenze und Prüfung
 

@@ -505,15 +505,16 @@ export class Sync {
     } finally { this.resume() }
   }
 
-  async protect(entries:Entry[]) {
+  async protect(entries:Entry[],valid=()=>true) {
     await this.pause()
     try {
-      if(this.writer.dirty || this.replica?.conflicts.size || this.enrolling) throw Error('not-clean')
+      if(!valid() || this.writer.dirty || this.replica?.conflicts.size || this.enrolling) throw Error('not-clean')
       await this.writer.store.alone?.()
       for(const entry of entries) {
         if(this.replica) await this.replica.forgetBase(entry.id)
         else if(await this.writer.store.readState(entry.id)) await this.writer.store.writeState(entry.id,'{}')
       }
+      if(!valid()) throw Error('not-clean')
       return await this.writer.replace(entries)
     } finally { this.resume() }
   }

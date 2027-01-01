@@ -6,8 +6,23 @@ import type {Store} from './storage'
 import type {Vault} from './wasm/dementia_core'
 
 type Item=Note|Folder
-type Layer={root:string;salt:string;vault:Vault;devices?:string}
+export type Layer={root:string;salt:string;vault:Vault;devices?:string}
 const parent=(item:Item)=>item.kind==='document'?item.folder:item.parent
+const topLevel='00000000-0000-0000-0000-000000000000'
+
+// Keep a closed item's body intact. Its original parent remains bound to
+// the ciphertext, even after several moves before the next unlock.
+function relocate(item:Item,destination:string):Item {
+  const next=item.kind==='document'?{...item,folder:destination}:{...item,parent:destination||null}
+  if(item.protection) {
+    if(item.protection.root!==item.id) throw Error('lock-changed')
+    const sealed=item.protection.sealedParent??parent(item)??topLevel
+    next.protection={...item.protection}
+    if(sealed===(destination||topLevel)) delete next.protection.sealedParent
+    else next.protection.sealedParent=sealed
+  }
+  return {...next,modified:Date.now()}
+}
 
 export async function derivePassword(password:string,salt:string) {
   const utf8=new TextEncoder()
@@ -50,9 +65,11 @@ function unwrap(item:Item,key:Layer):Item {
   const lock=item.protection
   if(!lock || key.root!==lock.root || key.salt!==lock.salt) throw Error('lock-changed')
   const inner:Item=JSON.parse(key.vault.open(item.id,unbase64(lock.body)))
-  if(inner.kind!==item.kind || parent(inner)!==parent(item) ||
+  if(inner.kind!==item.kind || (parent(inner)??topLevel)!==(lock.sealedParent??parent(item)??topLevel) ||
       inner.trashed!==(lock.sealedTrash??item.trashed)) throw Error('lock-changed')
   rememberFiles(lock.files)
+  if(inner.kind==='document' && item.kind==='document') inner.folder=item.folder
+  if(inner.kind==='directory' && item.kind==='directory') inner.parent=item.parent
   return {...inner,revision:item.revision,trashed:item.trashed,modified:item.modified}
 }
 function seal(item:Item,keys:Layer[]) {
@@ -124,6 +141,36 @@ export class Locks {
     })
     return {folders,notes,blocked,protectedIds,
       encode:(item:Item)=>seal(item,keys(item)),
+      // Only the root changes parent. Descendants need new outer layers
+      // only when the path crosses a protection boundary.
+      move:async (store:Store,records:Map<string,Entry>,target:Item,destination:string,verified?:Layer)=>{
+        const from=keys(target,true)
+        const folder=tree.byId.get(destination)
+        if(destination && !folder || !destination && target.kind==='document' ||
+          tree.hidden.has(destination) || tree.within(destination,target.id)) throw Error('not-clean')
+        const to=folder?keys(folder,!!verified):[]
+        if(verified) {
+          if(!folder?.protection || folder.id!==verified.root || folder.protection.salt!==verified.salt)
+            throw Error('lock-changed')
+          to.push(verified)
+        }
+        const root=records.get(target.id)
+        if(!root || root.kind!==target.kind || root.trashed || parent(root)!==parent(target)) throw Error('not-clean')
+        const subtree=target.kind==='directory' && (from.length!==to.length || from.some((k,i)=>k!==to[i]))
+        const next:Item[]=[]
+        for(const entry of subtree?records.values():[root]) {
+          if(entry.kind==='deleted' || entry!==root && !tree.within(parent(entry)??'',target.id)) continue
+          let current:Item=entry
+          for(const k of from) current=unwrap(current,k)
+          if(entry===root) {
+            const own=this.keys.get(target.id)
+            current=own?wrap(relocate(unwrap(current,own),destination),own):relocate(current,destination)
+          }
+          if(to.length && !from.length && !current.protection) await prepareFiles(store,current)
+          next.push(seal(current,to))
+        }
+        return next
+      },
       // Only edit the authenticated outer metadata of an independently
       // locked item. Preserve its body, file manifest and enclosing locks.
       updateLock:(item:Item,change:{trashed:boolean}|{devices?:string;title?:string})=>{
@@ -194,4 +241,4 @@ export class Locks {
   }
 }
 
-export type LockRequest={item:Item;mode:'set'|'open'|'remove'|'compare'|'code'|'delete'|'restore'|'purge';salt:string}
+export type LockRequest={item:Item;mode:'set'|'open'|'remove'|'compare'|'code'|'delete'|'restore'|'purge';salt:string;move?:Item}

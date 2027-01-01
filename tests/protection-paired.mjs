@@ -215,6 +215,24 @@ try {
     await expect(row(p)).toHaveCount(0)
   }
   console.log('Locked subfolder stays selected on Mac and '+platform+' OK')
+  await folder(a,'Belege').click()
+  await expect(row(a)).toContainText('Quittung 839')
+  await folder(b,'Notizen').click()
+  mac.calls.length=0
+  await menu(a,'Verschieben …')
+  await a.getByLabel('Zielordner').selectOption(await folder(a,'Notizen').getAttribute('data-item'))
+  await button(a,'Verschieben').click()
+  await expect(row(a)).toHaveCount(0)
+  assert.deepEqual(mac.calls,[])
+  const moved=row(b).filter({hasText:'Quittung 839'})
+  await expect(moved.locator('.lockIcon')).toHaveAttribute('data-state','closed',{timeout:10000})
+  await b.setViewportSize({width:1180,height:760})
+  await connected(b)
+  peer.calls.length=0
+  await moved.click()
+  await expect(paper(b)).toContainText('Quittung 839')
+  assert.deepEqual(peer.calls,['Entsperren'])
+  console.log('Moved out of two locked folders without opening the note, unlocked on '+platform+' OK')
 } finally {
   await browser.close()
   await app.close()
