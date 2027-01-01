@@ -1,12 +1,12 @@
 {
   "previous": {
-    "id": 981140082,
-    "sha256": "24e49f06e0004c2907fa63139e290f2f111cbebfc6c1cd3debe6444215f1b516",
-    "build": 4009
-  },
-  "candidate": {
     "id": 981288183,
     "sha256": "6df382be9f6d285eac550d386e7dfa7be4eb9661f46b0b672014812f88d5dfc3",
     "build": 4010
+  },
+  "candidate": {
+    "id": 981361783,
+    "sha256": "eddd5b9e3c8a9991b069b92b9758d405bbffce594e2207fa71fde3d53622919b",
+    "build": 4011
   }
 }
