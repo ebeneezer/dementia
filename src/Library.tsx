@@ -157,6 +157,29 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
   </>
 }
 
+export function EmptyTrashDialog({summary,protectedItems,close,confirm}:{
+  summary:string; protectedItems:boolean; close:()=>void; confirm:()=>Promise<void>
+}) {
+  const ref=useRef<HTMLDialogElement>(null)
+  const [busy,setBusy]=useState(false)
+  useLayoutEffect(()=>{ref.current!.showModal()},[])
+  return <Dialog ref={ref} aria-label={t('Papierkorb leeren?')} onCancel={e=>{
+    e.preventDefault()
+    if(!busy) close()
+  }}>
+    <h2>{t('Papierkorb leeren?')}</h2>
+    <p>{summary}</p>
+    {protectedItems && <p>{t('Gesperrte Einträge und ihre übergeordneten Ordner bleiben im Papierkorb.')}</p>}
+    <p>{t('Das lässt sich nicht rückgängig machen.')}</p>
+    <div>
+      <button disabled={busy} onClick={close}>{t('Abbrechen')}</button>
+      <button className="danger" disabled={busy} onClick={()=>{setBusy(true);void confirm()}}>
+        {busy?t('Bitte warten …'):t('Endgültig löschen')}
+      </button>
+    </div>
+  </Dialog>
+}
+
 export function LibraryDialog({prompt,tree,close,apply}:{
   prompt: Prompt; tree: Tree; close:()=>void; apply:(value:string)=>void
 }) {

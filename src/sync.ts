@@ -3,7 +3,7 @@ import {MediaQueue,prepareFiles} from './media'
 import { changeDevice, createAccount, createCodec, parse, recovery, resetOwner, unlock, type Connection, type Grant } from './access'
 import { allocate, issue, proofFor } from './cloud'
 import { Gateway, readRecords, RgwStore, type Access, type RemoteRecord } from './rgw'
-import { hierarchy, upgrade, type Entry } from './model'
+import { hierarchy, trashContents, upgrade, type Entry } from './model'
 import { Replica, type Conflict } from './replica'
 import type { Writer } from './storage'
 
@@ -490,6 +490,21 @@ export class Sync {
     this.replica?.media?.resume()
     this.wake()
   }
+  async emptyTrash(confirmed:ReturnType<typeof trashContents>) {
+    await this.pause()
+    try {
+      if(this.writer.dirty || this.replica?.conflicts.size || this.enrolling || this.insertingFiles)
+        throw Error('not-clean')
+      const {entries}=trashContents(this.writer.saved.values())
+      if(!entries.length || entries.length!==confirmed.entries.length ||
+         entries.some((item,i)=>item!==confirmed.entries[i] || this.replica?.blocked.has(item.id)))
+        throw Error('trash-changed')
+      // One local transaction, preserving the sync receipts for offline conflicts.
+      const modified=Date.now()
+      await this.writer.replace(entries.map(({id,revision})=>({id,revision,modified,kind:'deleted',version:2})))
+    } finally { this.resume() }
+  }
+
   async protect(entries:Entry[]) {
     await this.pause()
     try {

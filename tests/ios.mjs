@@ -25,7 +25,8 @@ try {
       Object.defineProperty(navigator,'userAgent',{value:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15'})
       Object.defineProperty(navigator,'maxTouchPoints',{value:5})
     })
-    const store=await native(page,{localOnly:true,biometryKind:kind,observe:cmd=>calls.push(cmd),
+    const store=await native(page,{localOnly:true,biometryKind:kind,
+      observe:(cmd,args)=>calls.push(cmd==='read_state' && args.slot==='account'?'read_account':cmd),
       exportCommand(cmd,args){
         if(cmd==='export_begin') {
           assert.deepEqual(args,{name,size:buffer.length})
@@ -47,9 +48,12 @@ try {
     await expect(page.locator('html')).toHaveClass(/ios/)
     if(!tablet) await page.locator('.folder').first().tap()
     await button('Listenoptionen').waitFor()
+    // On iPad the list is visible before the startup effect reads the account.
+    await expect.poll(()=>calls.includes('read_account')).toBe(true)
     const before=calls.length
     await page.waitForTimeout(3000)
     assert.deepEqual(calls.slice(before),[],'Unexpected native calls in local-only idle state')
+    assert.equal(calls.filter(c=>c==='read_account').length,1)
     assert.equal(calls.filter(c=>c==='biometry_kind').length,1)
     assert(!calls.includes('biometric'))
     await button('Listenoptionen').tap()

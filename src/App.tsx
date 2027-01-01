@@ -19,7 +19,7 @@ import {Attach,insertFiles,watchFileDrops,FileDialog,Thumbnail,type FileActions,
 import {attachments} from './model'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Sync } from './sync'
+import { explanation, Sync } from './sync'
 import { SyncDialog } from './SyncDialog'
 import { SharedMove, SharingDialog, shareLabel, sharingEnabled, useSharing } from './SharingDialog'
 import { Share, UsersRound } from 'lucide-react'
@@ -29,11 +29,11 @@ import {
   FolderPlus, ListMinus, ListChecks, PanelLeft, Pin, Trash2, RotateCcw, Table, Table2, Redo2, Search, SquarePen, Undo2, X,
 } from 'lucide-react'
 import { createEditor, receiveBlocks, toggleList, tools } from './editor'
-import { duplicate, hierarchy, isEmpty, matches, newFolder, newNote, paragraph, previewOf, titleOf, type Folder, type Note } from './model'
+import { duplicate, hierarchy, isEmpty, matches, newFolder, newNote, paragraph, previewOf, titleOf, trashContents, type Folder, type Note } from './model'
 import { Writer, type Store } from './storage'
 import { OfflineNotice } from './OfflineNotice'
 import { FormatPanel, insertTable, TableHandles } from './Formatting'
-import { ContextMenu, DateGrouping, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
+import { ContextMenu, DateGrouping, EmptyTrashDialog, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
 import {useLibraryDrag} from './useLibraryDrag'
 
 const ImportDialog=lazy(()=>import('./onenote/ImportDialog'))
@@ -62,7 +62,7 @@ const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: 'short' })
 function countLabel(notes: number, folders: number) {
   const label = notes === 1 ? t('1 Notiz') : notes + t(' Notizen')
   if (!folders) return label
-  return folders + t(' Ordner') + (notes ? ' · ' + label : '')
+  return (folders===1?t('1 Ordner'):folders + t(' Ordner')) + (notes ? ' · ' + label : '')
 }
 
 function dateGroup(time: number) {
@@ -174,6 +174,7 @@ export default function App({ store }: { store: Store }) {
   const [format, setFormat] = useState(false)
   const [context, setContext] = useState<Context>()
   const [prompt, setPrompt] = useState<Prompt>()
+  const [emptying,setEmptying]=useState<ReturnType<typeof trashContents>>()
   const [mobile, setMobile] = useState(narrow.matches)
   const web = browser && !mobile
   const inlineParent = !mobile && prompt?.task === 'create' ? prompt.item : undefined
@@ -224,6 +225,7 @@ export default function App({ store }: { store: Store }) {
   // Only explicitly trashed folders have their own row. Their children
   // return with the parent when the folder is restored.
   const trashedFolders = folders.filter(f => f.trashed)
+  const trashCount = trashedFolders.length + notes.filter(inTrash).length
   const visibleFolders = trash ? trashedFolders.filter(f => !query || f.name.toLocaleLowerCase().includes(query)) : []
   // Count each matching note once at its root. Only opening that root reveals
   // the individual hits, even if a branch had been collapsed before searching.
@@ -447,7 +449,7 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = incoming => !request && (
+  writer.canReceive = incoming => !request && !emptying && (
     !!(incoming && incoming.kind!=='deleted' && incoming.protection && locks.read(incoming).protection) ||
     !editor.current?.view.composing && !context && !prompt && !sharedMove && !drag.active.current && !draft.current && !file && !capture && !sync.insertingFiles)
   writer.onReceive = entry => {
@@ -844,6 +846,27 @@ export default function App({ store }: { store: Store }) {
       (!tree.children.has(item.id) && !notes.some(n => n.folder === item.id)))
   }
 
+  function confirmEmptyTrash() {
+    setMenu(false)
+    if(writer.dirty || sync.insertingFiles) {setFileError(t('Speichervorgang läuft. Bitte erneut versuchen.'));return}
+    if(sync.replica?.conflicts.size) {setShowSync(true);return}
+    const plan=trashContents(writer.saved.values())
+    if(!plan.entries.length) {setFileError(t('Gesperrte Einträge bitte einzeln löschen.'));return}
+    setEmptying(plan)
+  }
+
+  async function emptyTrash() {
+    if(!emptying) return
+    try {
+      await sync.emptyTrash(emptying)
+      setSelected(undefined)
+      reloadRecords()
+    } catch (error) {
+      setFileError(/profile-in-use|not-clean/.test(String(error)) ? explanation(error) :
+        t('Papierkorb konnte nicht geleert werden. Bitte erneut versuchen.'))
+    } finally {setEmptying(undefined)}
+  }
+
   function compose() {
     if(folder.protection) {run('unlock',folder);return}
     setMenu(false)
@@ -1026,7 +1049,7 @@ export default function App({ store }: { store: Store }) {
           <UsersRound/><span>{t('Mit mir geteilt')}</span><small>{sharing?.incoming.length||''}</small>
         </button>}
         {!folderQuery && <button className="trash" aria-current={trash} onClick={() => chooseFolder()}>
-          <Trash2/><span>{t('Papierkorb')}</span><small>{trashedFolders.length + notes.filter(inTrash).length}</small>
+          <Trash2/><span>{t('Papierkorb')}</span><small>{trashCount}</small>
         </button>}
       </div>
       {!web ? syncAction : <footer>
@@ -1056,6 +1079,8 @@ export default function App({ store }: { store: Store }) {
               <small>{summary}</small></div>
           </>}
         <span className="spacer" />
+        {trash && !query && trashCount>0 &&
+          <button className="emptyTrash danger" aria-label={t('Papierkorb leeren')} onClick={confirmEmptyTrash}>{t('Leeren')}</button>}
         <Action label={t('Listenoptionen')} onClick={() => setMenu(!menu)}><CircleEllipsis /></Action>
         {menu && <>
           <div className="scrim" onClick={() => setMenu(false)} />
@@ -1240,6 +1265,8 @@ export default function App({ store }: { store: Store }) {
       share={sharingEnabled && !access.blocked.has(context.item.id) ? shareLabel(context.item,sharing) : undefined}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}
+    {emptying && <EmptyTrashDialog summary={countLabel(emptying.notes,emptying.folders)}
+      protectedItems={emptying.protectedItems} close={()=>setEmptying(undefined)} confirm={emptyTrash}/>}
     {prompt && !inlineParent && <LibraryDialog prompt={prompt} tree={tree} close={() => setPrompt(undefined)}
       apply={value => apply(prompt.task,prompt.item,value)}/>}
     {problem ? <aside role="alert">{problem}

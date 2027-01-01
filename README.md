@@ -28,6 +28,7 @@ Use test data and keep your local data and keys when upgrading. Install the Andr
 - **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
 - **Keep the originals.** Open an attachment to view, rename or save it. Scroll through text files and multi-page PDFs directly in the viewer. On Android and iOS, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
+- **Empty Trash.** Clear any search, open **Trash** and choose **Empty**. Check the number of notes and folders, including subfolders, before selecting **Delete Permanently**. Locked items and their parent folders stay in Trash.
 
 Dementia follows your device or browser language settings and supports English and German. Text recognition runs locally. The first use downloads about 9 MB of [Tesseract language data](public/ocr-licenses.html) for English, French, German and Spanish. Subsequent scans work offline while the models are cached.
 

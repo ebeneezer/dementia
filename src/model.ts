@@ -130,6 +130,35 @@ export function hierarchy(folders: Folder[]) {
   return { byId, children, hidden, within, path, live: ordered.filter(({folder}) => !hidden.has(folder.id)) }
 }
 
+// Use the stored records, even while a lock is temporarily open. Keep the
+// containing folders of protected items so no child loses its parent.
+export function trashContents(records:Iterable<Entry>) {
+  const items=Array.from(records).filter(e=>e.kind!=='deleted')
+  const tree=hierarchy(items.filter(e=>e.kind==='directory'))
+  const keep=new Set<string>()
+  for(const item of items) {
+    if(!item.protection) continue
+    keep.add(item.id)
+    let parent=item.kind==='document'?item.folder:item.parent
+    while(parent && !keep.has(parent)) {
+      keep.add(parent)
+      parent=tree.byId.get(parent)?.parent??null
+    }
+  }
+  const entries:(Folder|Note)[]=[]
+  let folders=0, protectedItems=false
+  for(const item of items) {
+    if(!item.trashed && !tree.hidden.has(item.kind==='document'?item.folder:item.id)) continue
+    // A child created offline can still be awaiting its parent's lock.
+    const parent=item.kind==='document'?item.folder:item.parent
+    if(parent && tree.path(parent).some(f=>f.protection)) {protectedItems=true;continue}
+    if(keep.has(item.id)) {protectedItems=true;continue}
+    entries.push(item)
+    if(item.kind==='directory') folders++
+  }
+  return {entries,folders,notes:entries.length-folders,protectedItems}
+}
+
 export function paragraphs(note:Note) {
   return note.blocks.flatMap(b=>b.kind==='paragraph' ? [b] : b.rows.flat(2))
 }
