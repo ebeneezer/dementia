@@ -18,10 +18,10 @@
     "sha256": "49b057b1bd38b0f72730d04f48483387b44b4c372b7e4459054bf92f0d4d7310"
   },
   "web": {
-    "build": 5001,
-    "name": "Dementia-5001-Web.zip",
-    "size": 4021365,
-    "sha256": "c210b87a30df8ed79e263975fce735b3ce005bb3bdd233d9093066d4ccf0e48b"
+    "build": 5002,
+    "name": "Dementia-5002-Web.zip",
+    "size": 4730760,
+    "sha256": "65dc3badb51ae2336b71d364858b91ab01a9208e9ae3333062110b60b6fae695"
   },
   "ios": {
     "build": 5001,
