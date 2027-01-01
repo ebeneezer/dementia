@@ -11,7 +11,7 @@ assert(version(current)>version(previous))
 const cache=readFileSync(current+'/sw.js','utf8').match(/const cacheName = '([^']+)'/)[1]
 let root=previous
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.wasm':'application/wasm',
-  '.png':'image/png','.webmanifest':'application/manifest+json'}
+  '.txt':'text/plain','.png':'image/png','.webmanifest':'application/manifest+json'}
 const server=createServer((req,res)=>{
   const path=req.url==='/'?'/index.html':req.url
   if(/^\/(assets\/)?[\w.-]+\.[a-z]+$/.test(path) && types[extname(path)]) {

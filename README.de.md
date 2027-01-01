@@ -44,7 +44,21 @@ Bereits importierte Seiten bleiben bei einem erneuten Import unverändert, auch 
 
 Unter Windows und macOS gibt es zusätzlich **Bei Microsoft anmelden**. Dafür benötigt Dementia die öffentliche Anwendungs-ID einer eigenen [Desktop-App in Microsoft Entra](https://learn.microsoft.com/de-de/entra/identity-platform/scenario-desktop-app-configuration). Registrieren Sie `http://localhost` als Umleitungs-URI für mobile und Desktopanwendungen und aktivieren Sie die delegierte [Graph-Berechtigung Notes.Read](https://learn.microsoft.com/de-de/graph/api/page-get?view=graph-rest-1.0). Die ID kann beim Bauen über `VITE_ONENOTE_CLIENT_ID` gesetzt werden. Die Anmeldung erfolgt im Systembrowser. Für lokale Dateien entfällt dieser Schritt.
 
-Dementia nutzt [onenote_parser 2.1.1 samt Makros](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) unverändert unter [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
+**Kennwortgeschützte Abschnitte** brauchen einen Export ohne Abschnittskennwort. Das bloße Entsperren in OneNote genügt dafür nicht. Auf dem Mac wählen Sie nach dem Entsperren [Ctrl-Klick auf den Abschnitt → Kennwortschutz → Kennwort entfernen](https://support.microsoft.com/de-de/onenote/onenote-for-mac-help-and-learning/protect-notes-with-a-password-in-onenote-for-mac). Dabei entfällt auch in OneDrive der Abschnittsschutz. Prüfen Sie vorher, wer Zugriff auf das Notizbuch hat. Warten Sie die Synchronisierung ab, laden Sie den Export neu herunter und richten Sie den Schutz in OneNote wieder ein. Nach dem Import können Sie den Ordner in Dementia über **Sperren** schützen. Löschen Sie anschließend die ungeschützten Exportdateien einschließlich des ZIP-Archivs.
+
+Dementia nutzt [onenote_parser 2.1.1 samt Makros](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) mit einer [Anpassung für fehlende Zeitangaben](public/onenote-source.txt) unter [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
+
+## Apple Notizen, Obsidian und andere Quellen
+
+Unter **Listenoptionen (…) → Notizen importieren … → Quelle** wählen Sie das Ausgangsformat. Der [Obsidian Importer](https://github.com/obsidianmd/obsidian-importer) ist integriert. Sie benötigen weder Obsidian noch ein Obsidian-Konto.
+
+- **Apple Notizen** steht in der Mac-App bereit. Lassen Sie iCloud-Notizen und Anhänge zuerst auf den Mac laden. Wählen Sie **Apple Notizen öffnen …** und bestätigen Sie den vorgeschlagenen Ordner `group.com.apple.notes`. Dementia liest die lokalen Daten und überspringt gesperrte Notizen. Eine Apple-Datenkopie ist dafür nicht erforderlich.
+- **Obsidian / Markdown** öffnet einen Ordner mit Notizen und Anhängen oder einzelne Dateien. Auf Geräten ohne Ordnerauswahl können Sie das Archiv als ZIP wählen.
+- **Evernote** liest ENEX-Dateien. Weitere Quellen sind Google Keep, Notion, Bear, Apple Journal, Samsung Notes, Logseq, Roam Research, TextBundle, Tomboy/Gnote, CSV und HTML.
+
+Prüfen Sie die Vorschau, wählen Sie den Zielordner und bestätigen Sie mit **Importieren**. Die Dateikonverter arbeiten lokal. Für eine Auswahl gelten insgesamt 256 MB, auch nach dem Entpacken, und 10 000 Dateien. Bewahren Sie die Originale auf, bis Sie die Kopien samt Anhängen geprüft haben.
+
+Mit der Maus ziehen Sie Notizen und Ordner auf den Zielordner. Halten Sie den Zeiger kurz über einen eingeklappten Ordner, um ihn zu öffnen. Ein Unterordner lässt sich auf **Oberste Ebene** zurückziehen.
 
 ## Eine Notiz oder einen Ordner teilen
 
