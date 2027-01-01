@@ -35,11 +35,9 @@ API_AVAILABLE(macos(12.0))
     _card.layer.borderColor = NSColor.separatorColor.CGColor;
     [self addSubview:_card];
 
-    LAAuthenticationView *icon = [[LAAuthenticationView alloc] initWithContext:context
-                                                                  controlSize:NSControlSizeLarge];
+    LAAuthenticationView *icon = [[LAAuthenticationView alloc] initWithContext:context];
     NSTextField *label = [NSTextField labelWithString:caption];
     label.alignment = NSTextAlignmentCenter;
-    label.font = [NSFont systemFontOfSize:15 weight:NSFontWeightMedium];
     [_card addSubview:icon];
     [_card addSubview:label];
     for (NSView *view in @[_card, icon, label]) view.translatesAutoresizingMaskIntoConstraints = NO;

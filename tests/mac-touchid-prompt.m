@@ -2,6 +2,23 @@
 #import "../src-tauri/src/TouchIDPrompt.m"
 #import <assert.h>
 
+// Measure the native control in the same window and at the same backing scale.
+API_AVAILABLE(macos(12.0))
+static NSSize systemIconSize(NSView *parent, NSControlSize size) {
+    LAAuthenticationView *reference = [[LAAuthenticationView alloc] initWithContext:[LAContext new]
+                                                                       controlSize:size];
+    reference.translatesAutoresizingMaskIntoConstraints = NO;
+    [parent addSubview:reference];
+    [NSLayoutConstraint activateConstraints:@[
+        [reference.centerXAnchor constraintEqualToAnchor:parent.centerXAnchor],
+        [reference.centerYAnchor constraintEqualToAnchor:parent.centerYAnchor],
+    ]];
+    [parent layoutSubtreeIfNeeded];
+    NSSize result = reference.frame.size;
+    [reference removeFromSuperview];
+    return result;
+}
+
 static void click(NSView *view, NSPoint down, NSPoint up) {
     for (NSNumber *type in @[@(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp)]) {
         BOOL start = type.integerValue == NSEventTypeLeftMouseDown;
@@ -19,6 +36,10 @@ int main(void) {
             NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,880,580)
                 styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
             NSString *caption = @"Touch ID um zu entsperren";
+            NSSize regular = systemIconSize(window.contentView, NSControlSizeRegular);
+            NSSize large = systemIconSize(window.contentView, NSControlSizeLarge);
+            printf("Touch ID system sizes in points: large %.1f x %.1f, regular %.1f x %.1f\n",
+                   large.width, large.height, regular.width, regular.height);
             __block int completed = 0;
             for (int i = 0; i < 2; i++) {
                 DMTouchIDPrompt *view = [[DMTouchIDPrompt alloc] initWithContext:[LAContext new]
@@ -31,6 +52,9 @@ int main(void) {
                 NSTextField *label = (NSTextField *)card.subviews.lastObject;
                 assert(card.subviews.count == 2 && [icon isKindOfClass:LAAuthenticationView.class]);
                 assert(!NSIsEmptyRect(icon.frame) && !NSIsEmptyRect(label.frame));
+                assert(NSEqualSizes(icon.frame.size, regular));
+                assert(NSContainsRect(card.bounds, icon.frame));
+                assert(NSWidth(label.frame) >= label.intrinsicContentSize.width);
                 assert([label.stringValue isEqualToString:caption] && label.alignment == NSTextAlignmentCenter);
                 assert(fabs(NSMidX(card.frame) - NSMidX(view.bounds)) <= 1);
                 assert(fabs(NSMidY(card.frame) - NSMidY(view.bounds)) <= 1);
