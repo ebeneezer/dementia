@@ -1,5 +1,11 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Ordnerauswahl beim Sperren einer Notiz
+
+Im [Regressionstest](../tests/protection.spec.ts) wechselte die Markierung von „Belege“ zurück zu „Notizen“, sobald die App eine Notiz in „Archiv → Belege“ sperrte. Beide Ordner hatten eine eigene Sperre. Jetzt bleibt „Belege“ beim ersten und erneuten Sperren der Notiz ausgewählt. **Jetzt sperren** in den Listenoptionen schließt weiterhin alle Sperren.
+
+Der [Kopplungstest](../tests/protection-paired.mjs) prüft die Auswahl auf beiden Seiten mit zwei lokalen Rust-Dateispeichern, einem S3-Testdienst und simulierten Systemfreigaben. Der Empfang der Sperre schließt den Editor der betroffenen Notiz. Zum erneuten Öffnen genügt eine Freigabe.
+
 ## 1. Januar 2027 · Touch ID in der Mac-App
 
 Der [AppKit-Test](../tests/mac-touchid-prompt.m) auf macOS 26 maß für das Touch-ID-Symbol 128 × 128 Punkte in der bisher vorgegebenen Größe. Die App verwendet jetzt die [Standardgröße von Apple](https://developer.apple.com/documentation/localauthenticationembeddedui/laauthenticationview/init%28context%3Acontrolsize%3A%29). Sie betrug im selben Fenster 64 × 64 Punkte. Der Test vergleicht die Darstellung nach einer Größenänderung mit dem nativen Steuerelement. Zentrierung, Außenklick, Escape und eine verspätete Antwort nach Abbruch wurden geprüft.

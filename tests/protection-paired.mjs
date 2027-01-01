@@ -127,6 +127,63 @@ try {
   await expect(paper(b)).toContainText('Vertrag 4553')
   assert.deepEqual(android.calls,['Entsperren'])
   console.log('Password on Mac → biometric unlock on Android OK')
+
+  // Both devices have opened both folder layers. A new note lock must
+  // close the editor on the receiving device without closing either folder.
+  mac.state.hardware=true
+  await button(a,'Listenoptionen').click()
+  await a.getByRole('checkbox',{name:'Touch ID auf diesem Gerät'}).click()
+  const folder=(p,name)=>p.locator('.folders .folder').filter({hasText:name})
+  const active=p=>p.locator('.folders .folder[aria-current="true"]')
+  const closed=p=>folder(p,'Gesperrter Ordner')
+  for(const [parent,name] of [['Notizen','Archiv'],['Archiv','Belege']]) {
+    await folder(a,parent).click({button:'right'})
+    await a.getByRole('menuitem',{name:'Neuer Unterordner …',exact:true}).click()
+    await a.getByLabel('Ordnername').fill(name)
+    await a.keyboard.press('Enter')
+    await expect(active(a)).toContainText(name)
+  }
+  await button(a,'Neue Notiz').click()
+  await a.keyboard.insertText('Quittung 839')
+  await connected(a)
+  await expect(folder(b,'Belege')).toBeVisible({timeout:8500})
+  for(const name of ['Belege','Archiv']) {
+    await folder(a,name).click({button:'right'})
+    await a.getByRole('menuitem',{name:'Sperren',exact:true}).click()
+    await expect(folder(a,name)).toHaveCount(0)
+    await expect(folder(b,name)).toHaveCount(0,{timeout:8500})
+    await connected(a)
+    await connected(b)
+  }
+  for(const p of [a,b]) {
+    await closed(p).click()
+    await expect(active(p)).toContainText('Archiv')
+    await closed(p).click()
+    await expect(active(p)).toContainText('Belege')
+    await row(p).click()
+    await expect(paper(p)).toContainText('Quittung 839')
+  }
+  await button(a,'Notizoptionen').click()
+  await a.getByRole('menuitem',{name:'Notiz sperren',exact:true}).click()
+  for(const p of [a,b]) {
+    await expect(row(p)).toContainText('Gesperrte Notiz',{timeout:8500})
+    await expect(paper(p)).toHaveCount(0)
+    await expect(active(p)).toContainText('Belege')
+    await expect(closed(p)).toHaveCount(0)
+  }
+  await connected(b)
+  android.calls.length=0
+  await row(b).click()
+  await expect(paper(b)).toContainText('Quittung 839')
+  assert.deepEqual(android.calls,['Entsperren'])
+  await b.setViewportSize({width:390,height:844})
+  await button(b,'Notizoptionen').click()
+  await b.getByRole('menuitem',{name:'Jetzt sperren',exact:true}).click()
+  await expect(b.locator('.notes h1')).toContainText('Belege')
+  await expect(row(b)).toBeInViewport()
+  await expect(row(b)).toContainText('Gesperrte Notiz')
+  await expect(paper(b)).toHaveCount(0)
+  console.log('Nested folders kept open on both devices, one approval to reopen the note OK')
 } finally {
   await browser.close()
   await app.close()
