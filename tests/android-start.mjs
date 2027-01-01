@@ -93,30 +93,37 @@ async function waitForDocument(pid) {
 // Exercise the packaged WASM worker in the offline Android WebView. Like
 // the OCR fixtures, the public sample is retrieved by the CI host only.
 async function oneNote(page) {
-  const file=execFileSync('curl',['-fsSL','--retry','3','--max-time','15',
-    'https://raw.githubusercontent.com/msiemens/onenote.rs/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates/parser/tests/samples/New%20Section%201.one'])
-  assert.equal(createHash('sha256').update(file).digest('hex'),
-    'e9ec2cc5e234681a3d701145aefcf0c19aea4d2981929da227d103d2dc44aff9')
+  const sample=(path,sha)=>{
+    const buffer=execFileSync('curl',['-fsSL','--retry','3','--max-time','15',
+      'https://raw.githubusercontent.com/msiemens/onenote.rs/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates/parser/tests/samples/'+encodeURI(path)])
+    assert.equal(createHash('sha256').update(buffer).digest('hex'),sha)
+    return {name:basename(path),mimeType:'application/octet-stream',buffer}
+  }
+  const files=[sample('New Section 1.one','e9ec2cc5e234681a3d701145aefcf0c19aea4d2981929da227d103d2dc44aff9')]
+  if(build>=5001) files.push(sample('onenote-2016/OneWithFileData.one','26ec59da7bb81c48e8f41554d06d381b53f88166727eed231baa665d9833266e'))
   await page.locator('.editor header .back').click()
   await page.getByRole('button',{name:/List Options|Listenoptionen/i}).click()
   await page.getByRole('button',{name:/Import Notes|Notizen importieren/i}).click()
   const dialog=page.locator('dialog.oneNote')
-  await dialog.locator('input[type=file]').setInputFiles({
-    name:'New Section 1.one',mimeType:'application/octet-stream',buffer:file,
-  })
+  await dialog.locator('input[type=file]').setInputFiles(files)
   await expect(dialog).toContainText('Test Page',{timeout:15000})
   await dialog.locator('.importTarget input').fill('OneNote Android')
   await dialog.getByRole('button',{name:/^(Import|Importieren)$/i}).click()
-  await expect(dialog).toContainText(/(Imported|Übernommen) 1/,{timeout:15000})
-  assert(await page.evaluate(async()=>{
+  await expect(dialog).toContainText(new RegExp('(Imported|Übernommen) '+files.length),{timeout:15000})
+  assert(await page.evaluate(async multiple=>{
     const records=await window.__TAURI_INTERNALS__.invoke('load_records')
     const note=records.find(r=>r.blocks?.[0]?.runs?.[0]?.text==='Test Page')
     const section=records.find(r=>r.id===note?.folder)
+    if(multiple) {
+      const sibling=records.find(r=>r.parent===section?.parent && r.name==='OneWithFileData')
+      const doc=sibling && records.find(r=>r.folder===sibling.id)
+      if(!doc?.blocks.flatMap(b=>b.runs??[]).some(r=>r.file?.name==='testing.docx' && r.file.size===14660)) return false
+    }
     return records.some(r=>r.id===section?.parent && r.name==='OneNote Android') &&
       note.blocks.filter(b=>b.kind==='table').length===2 &&
       note.blocks.flatMap(b=>b.runs??[]).filter(r=>r.file).length===2
-  }))
-  console.log('Android offline OneNote worker, root, tables, photo and handwriting OK')
+  },files.length>1))
+  console.log('Android offline OneNote worker, root, tables, photo and handwriting OK',files.length,'files')
 }
 
 async function start(create,offline=false) {
