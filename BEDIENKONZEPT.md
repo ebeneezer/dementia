@@ -126,7 +126,7 @@ Ein direkter Import aus einer angemeldeten Sitzung auf iCloud.com bleibt eine Pr
 
 In der Vorschau ist beim ersten Import ein neuer Hauptordner **OneNote** vorgesehen. Sein Name ist frei wählbar. Als **Zielordner** lässt sich auch ein vorhandener privater Ordner oder ausdrücklich die **Oberste Ebene** auswählen. Geteilte, gesperrte und gelöschte Ordner sind als Ziel ausgeschlossen.
 
-Unter dem gewählten Ziel legt Dementia die Notizbücher, Abschnittsgruppen und Abschnitte als Ordner an. Die Seiten werden zu bearbeitbaren Notizen mit [Bildern und eingebetteten Dateien](https://learn.microsoft.com/en-us/graph/onenote-get-content). **Datei öffnen …** liest lokale Abschnitte (`.one`) und Notizbücher (`.onepkg`) ohne Microsoft-Anmeldung.
+Unter dem gewählten Ziel legt Dementia die Notizbücher, Abschnittsgruppen und Abschnitte als Ordner an. Die Seiten werden zu bearbeitbaren Notizen mit [Bildern und eingebetteten Dateien](https://learn.microsoft.com/en-us/graph/onenote-get-content). **Dateien öffnen …** liest lokale Abschnitte (`.one`) und Notizbücher (`.onepkg`) ohne Microsoft-Anmeldung. Mehrere Dateien erscheinen zusammen in einer Vorschau mit einem gemeinsamen Zielordner. Über **Zurück** lassen sich einzelne Abschnitte abwählen. Die Inhaltsverzeichnisse (`.onetoc2`) werden übersprungen. Eine unlesbare Datei wird mit Namen angezeigt und blockiert die übrigen Abschnitte nicht.
 
 Beim erneuten Import schlägt Dementia ein bereits verwendetes Ziel vor, sofern die Ordnerstruktur noch erkennbar ist. Ein anderes Ziel gilt nur für neue Seiten. Bereits importierte Kopien bleiben an ihrem aktuellen Ort und behalten ihre Änderungen. Gelöschte Kopien werden übersprungen.
 

@@ -34,7 +34,11 @@ Bereits vorhandene Kopien bleiben lesbar. Ein Export als Markdown oder PDF aus e
 
 ## Microsoft OneNote importieren
 
-Öffnen Sie unter Windows, macOS, Android, iOS oder im Web eine Notizliste. Wählen Sie **Listenoptionen (…) → Notizen importieren … → Datei öffnen …** und anschließend einen Abschnitt (`.one`) oder ein Notizbuch (`.onepkg`). Wählen Sie bei mehreren Abschnitten die gewünschten aus. In der Vorschau können Sie den neuen Hauptordner **OneNote** benennen, einen vorhandenen privaten **Zielordner** oder **Oberste Ebene** wählen. Prüfen Sie die Hinweise zu Handschrift, freier Anordnung und fehlenden Inhalten. Erst **Importieren** legt Kopien an.
+Öffnen Sie auf dem Mac, iPhone, iPad, unter Android, Windows oder im Web eine Notizliste. Wählen Sie **Listenoptionen (…) → Notizen importieren … → Dateien öffnen …**.
+
+Wenn der OneDrive-Export als ZIP vorliegt, entpacken Sie ihn zuerst. Markieren Sie die gewünschten Abschnittsdateien (`.one`) gemeinsam. Mit **⌘A** auf dem Mac oder **Strg+A** unter Windows wählen Sie alle Dateien im aktuellen Ordner. Das Inhaltsverzeichnis (`.onetoc2`) überspringt Dementia. In der gemeinsamen Vorschau gelangen Sie mit **Zurück** zur Abschnittsauswahl. Ein Notizbuchpaket (`.onepkg`) können Sie direkt öffnen.
+
+Wählen Sie für alle Abschnitte einen **Zielordner**. Mit **Neuer Hauptordner** bleibt der Import getrennt. Ersetzen Sie bei Bedarf den vorgeschlagenen Namen **OneNote** durch den Namen des Notizbuchs. Alternativ wählen Sie einen vorhandenen privaten Ordner oder **Oberste Ebene**. Prüfen Sie die Hinweise zu Handschrift, freier Anordnung und fehlenden Inhalten. Erst **Importieren** legt Kopien an.
 
 Bereits importierte Seiten bleiben bei einem erneuten Import unverändert, auch nach einem Zielwechsel. **Erneut versuchen** holt fehlende Anhänge nach. Nach einem Neustart öffnen Sie dieselbe Quelle erneut. Die Vorschau verarbeitet Pakete bis 256 MB (auch entpackt) und einzelne Anhänge bis 128 MB. Für einzelne Abschnitte gilt unter Android, iOS und im Web ebenfalls die Grenze von 256 MB.
 
