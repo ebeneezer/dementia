@@ -41,3 +41,40 @@ fn section_and_package() {
     assert_eq!(package.resource(0).unwrap(), loose.resource(0).unwrap());
     assert!(loose.resource(1).is_err());
 }
+
+// Emulate an export without the outline-level modification time. Change
+// only its property ID to an unknown four-byte property. Leave the actual
+// page timestamps, property lengths and section structure intact.
+#[test]
+#[ignore = "set ONENOTE_SAMPLES to the parser sample directory"]
+fn outline_without_time_and_literal_filename() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = std::env::var("ONENOTE_SAMPLES").unwrap();
+    let path = Path::new(&source).join("New Section 1.one");
+    let original = Book::read(&path).unwrap();
+    let mut bytes = fs::read(&path).unwrap();
+    let pattern = [0x14001d7a_u32, 0x24001c20, 0x1c001c12, 0x0c001c03]
+        .into_iter()
+        .flat_map(u32::to_le_bytes)
+        .collect::<Vec<_>>();
+    let offsets: Vec<_> = bytes
+        .windows(pattern.len())
+        .enumerate()
+        .filter_map(|(i, w)| (w == pattern).then_some(i))
+        .collect();
+    assert!(!offsets.is_empty());
+    for i in offsets {
+        bytes[i..i + 4].copy_from_slice(&0x1400fffe_u32.to_le_bytes());
+    }
+    let file = dir.path().join("Büro + März #1.one");
+    fs::write(&file, bytes).unwrap();
+    let read = Book::read(&file).unwrap();
+    let actual = serde_json::to_value(&read).unwrap();
+    let expected = serde_json::to_value(&original).unwrap();
+    assert_eq!(actual["sections"][0]["path"][0]["name"], "Büro + März #1");
+    assert_eq!(
+        actual["sections"][0]["pages"],
+        expected["sections"][0]["pages"]
+    );
+    assert_eq!(read.resource(0).unwrap(), original.resource(0).unwrap());
+}

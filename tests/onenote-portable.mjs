@@ -14,10 +14,11 @@ const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TES
   preview:{host:'localhost',port:4192,strictPort:true}})
 const url='http://localhost:4192/'
 try {
-  for(const kind of ['Web','Android','iPhone','iPad',...(process.env.ONENOTE_BATCH?['Batch','Batch iOS']:[])]) {
-    const web=kind==='Web',android=kind==='Android'||kind==='Batch'
+  for(const kind of ['Web','Android','iPhone','iPad',...(process.env.ONENOTE_BATCH?['Batch Web','Batch Android','Batch iOS','Batch iPad']:[])]) {
+    const platform=kind.replace(/^Batch /,'')
+    const web=platform==='Web',android=platform==='Android'
     const browser=web||android?await chromium.launch():await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE||undefined})
-    const device=web?'Desktop Chrome':android?'Pixel 7':kind==='iPad'?'iPad Pro 11':'iPhone 13'
+    const device=web?'Desktop Chrome':android?'Pixel 7':platform==='iPad'?'iPad Pro 11':'iPhone 13'
     const p=await browser.newPage({...devices[device],locale:'de-DE'})
     const button=name=>p.getByRole('button',{name,exact:true})
     const dialog=p.locator('dialog')
@@ -33,7 +34,7 @@ try {
       }}
     })
     async function menu() {
-      if(!web && kind!=='iPad' && !await button('Listenoptionen').isVisible()) await p.locator('.folder').first().click()
+      if(!web && platform!=='iPad' && !await button('Listenoptionen').isVisible()) await p.locator('.folder').first().click()
       await button('Listenoptionen').click()
       await button('Notizen importieren …').click()
       await expect(button('Bei Microsoft anmelden')).toHaveCount(0)
@@ -48,20 +49,28 @@ try {
     try {
       await p.goto(url)
       await expect(p.locator('.folder').first()).toBeAttached()
+      if(web) {
+        await p.evaluate(async()=>{await navigator.serviceWorker.ready})
+        await p.reload()
+        await p.context().setOffline(true)
+      }
       if(kind.startsWith('Batch')) {
         await checkBatch(p,async()=>{
           if(await p.locator('.editor header .back').isVisible()) await p.locator('.editor header .back').click()
           await menu()
           await load(batch(process.env.ONENOTE_BATCH))
-        },()=>p.evaluate(()=>window.nativeInvoke('load_records')))
+        },()=>p.evaluate(async web=>{
+          if(!web) return window.nativeInvoke('load_records')
+          const scripts=performance.getEntriesByType('resource').filter(r=>r.name.includes('/assets/browser-'))
+          for(const script of scripts) {
+            const {openBrowserStore}=await import(script.name)
+            if(openBrowserStore) return (await openBrowserStore()).entries
+          }
+          throw Error('Browser store missing')
+        },web))
         assert.deepEqual(errors,[])
         assert.deepEqual(outside,[])
         continue
-      }
-      if(web) {
-        await p.evaluate(async()=>{await navigator.serviceWorker.ready})
-        await p.reload()
-        await p.context().setOffline(true)
       }
       await menu()
       await load({name:'Fehler.one',mimeType:'application/octet-stream',buffer:Buffer.from('bad')})

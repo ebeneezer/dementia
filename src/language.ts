@@ -41,6 +41,16 @@ export function t(source:keyof typeof english):string {
 }
 
 const english = {
+  "Apple Notizen": "Apple Notes",
+  "Quelle": "Source",
+  "Ordner öffnen …": "Open Folder …",
+  "Apple Notizen öffnen …": "Open Apple Notes …",
+  "Gesperrte Notizen übersprungen": "Locked notes skipped",
+  "Bitte den Ordner „group.com.apple.notes“ auswählen.": "Select the “group.com.apple.notes” folder.",
+  "Kein Lesezugriff auf Apple Notizen.": "Cannot access Apple Notes.",
+  "Datenbank von Apple Notizen nicht lesbar.": "Cannot read the Apple Notes database.",
+  "Notiz nicht lesbar.": "Cannot read note.",
+  "Keine lesbaren Notizen gefunden.": "No readable notes found.",
   "Neuer Hauptordner": "New Top-Level Folder",
   "Oberste Ebene": "Top Level",
   "Ordnername bereits vergeben.": "Folder name already in use.",
@@ -74,7 +84,7 @@ const english = {
   "Kein lesbarer Seiteninhalt": "No readable page content",
   "Paket über 256 MB. Bitte einzelne Abschnitte öffnen.": "Package over 256 MB. Open individual sections.",
   "Datei zu groß.": "File too large.",
-  "OneNote-Datei gesperrt oder nicht lesbar.": "OneNote file locked or unreadable.",
+  "OneNote-Datei nicht lesbar.": "Cannot read this OneNote file.",
   "Bitte erneut bei Microsoft anmelden.": "Sign in with Microsoft again.",
   "Microsoft hat den Lesezugriff nicht erteilt.": "Microsoft did not grant read access.",
   "Microsoft begrenzt die Anfragen. Bitte später erneut versuchen.": "Microsoft is limiting requests. Try again later.",

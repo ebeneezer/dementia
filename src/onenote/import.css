@@ -4,7 +4,7 @@ dialog.oneNote { width:min(490px,94vw); max-height:94dvh; overflow:auto }
 .importSource { display:grid; gap:12px }
 .importSource button { padding:9px 14px; gap:10px }
 .importSource label { margin-top:8px; color:var(--secondary) }
-.importSource input { margin-top:5px }
+.importSource input,.importSource select { margin-top:5px }
 .importRows { max-height:50dvh; overflow:auto; overflow-wrap:anywhere; border-block:1px solid var(--line) }
 .importRows label { display:flex; gap:8px; padding:9px 4px; align-items:center }
 .importRows label:hover { background:var(--hover) }

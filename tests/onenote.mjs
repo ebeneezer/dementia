@@ -2,7 +2,7 @@
 // Microsoft Graph. No account, external requests or installed Office required.
 import {batch,checkBatch} from './onenote-batch.mjs'
 import {native} from './native.mjs'
-import {chromium,expect} from '@playwright/test'
+import {chromium,webkit,expect} from '@playwright/test'
 import {preview,runnerImport} from 'vite'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
@@ -32,8 +32,8 @@ let localFile=process.argv[2]
 const inspect=(...args)=>execFileSync((process.env.CARGO_TARGET_DIR||'target')+'/debug/examples/inspect',args)
 const original=localFile && readFileSync(localFile)
 
-async function client(platform,files=[localFile]) {
-  const page=await browser.newPage({locale:'de-DE'})
+async function client(platform,files=[localFile],engine=browser) {
+  const page=await engine.newPage({locale:'de-DE'})
   page.setDefaultTimeout(7500)
   page.on('pageerror',err=>errors.push(err.message))
   await page.addInitScript(platform=>Object.defineProperty(navigator,'platform',{value:platform}),platform)
@@ -316,6 +316,13 @@ try {
   if(process.env.ONENOTE_BATCH) {
     const e=await client('Win32',batch(process.env.ONENOTE_BATCH))
     await checkBatch(e,()=>start(e,false),()=>records(e))
+    if(process.env.WEBKIT_EXECUTABLE) {
+      const mac=await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE})
+      try {
+        const f=await client('MacIntel',batch(process.env.ONENOTE_BATCH),mac)
+        await checkBatch(f,()=>start(f,false),()=>records(f))
+      } finally {await mac.close()}
+    }
   }
   assert.deepEqual(outside,[])
   assert.deepEqual(errors,[])

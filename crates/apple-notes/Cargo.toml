@@ -1,0 +1,21 @@
+[package]
+name = "dementia-apple-notes"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[target.'cfg(unix)'.dependencies]
+flate2 = "1"
+mime_guess = "2"
+prost = "0.14"
+rusqlite = { version = "0.44", default-features = false, features = ["cache", "limits"] }
+rustix = { version = "1", features = ["fs"] }
+serde = { version = "1", features = ["derive"] }
+tempfile = "3"
+
+# Native builds use Apple's SQLite. Linux runs the synthetic fixtures.
+[target.'cfg(target_os = "linux")'.dependencies]
+rusqlite = { version = "0.44", default-features = false, features = ["bundled"] }
+
+[dev-dependencies]
+serde_json = "1"

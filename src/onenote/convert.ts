@@ -103,7 +103,11 @@ export function convert(title:string,input:string):Preview {
         else if(tag.startsWith('H')) p.style='subheading'
         else if(tag==='PRE') p.style='mono'
         else if(tag==='BLOCKQUOTE') p.style='quote'
-        if(tag==='LI') p.list=node.parentElement?.tagName==='OL'?'number':'bullet'
+        if(tag==='LI') {
+          const check=node.querySelector(':scope > input[type=checkbox]')
+          p.list=check?'task':node.parentElement?.tagName==='OL'?'number':'bullet'
+          if(check) p.checked=check.hasAttribute('checked')
+        }
         if(node.dataset.list==='bullet'||node.dataset.list==='number') p.list=node.dataset.list
         p.indent=Math.max(0,Math.min(8,parseInt(node.dataset.indent??'',10)||level-1))
       }
@@ -125,7 +129,7 @@ export function convert(title:string,input:string):Preview {
       if(tag==='A') {
         const url=node.getAttribute('href')?.trim()
         if(url && url!==node.textContent) {
-          if(/^(https?:|onenote:|mailto:)/i.test(url)) text(' ('+url+')',next)
+          if(/^(https?:|onenote:|applenotes:|mailto:)/i.test(url)) text(' ('+url+')',next)
           else unknown()
         }
       }

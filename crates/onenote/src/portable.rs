@@ -1,48 +1,6 @@
-// The file picker hands us one file. No other path can be read or written.
-// Hand the allocation to the parser once, without another full copy.
-use super::{check_package, Book, Parser, PACKAGE_LIMIT};
-use onenote_parser::FileSystem;
-use std::{
-    io::{self, Cursor, Read},
-    path::Path,
-    sync::Mutex,
-};
-use typed_path::{TypedPath, TypedPathBuf};
+use super::{check_package, selection::Selection, Book, Parser, PACKAGE_LIMIT};
+use std::{io::Cursor, path::Path, sync::Mutex};
 use wasm_bindgen::prelude::*;
-
-#[derive(Clone, Copy)]
-struct Selection<'a>(&'a Mutex<Option<Vec<u8>>>);
-
-impl FileSystem for Selection<'_> {
-    fn read_file(&self, _: TypedPath) -> io::Result<Vec<u8>> {
-        self.0
-            .lock()
-            .ok()
-            .and_then(|mut slot| slot.take())
-            .ok_or_else(|| io::ErrorKind::NotFound.into())
-    }
-    fn read_dir(&self, _: TypedPath) -> io::Result<Vec<TypedPathBuf>> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-    fn canonicalize(&self, _: TypedPath) -> io::Result<TypedPathBuf> {
-        Err(io::ErrorKind::Unsupported.into())
-    }
-    fn is_directory(&self, _: TypedPath) -> io::Result<bool> {
-        Ok(false)
-    }
-    fn exists(&self, _: TypedPath) -> io::Result<bool> {
-        Ok(false)
-    }
-    fn write_file(&self, _: TypedPath, _: &[u8]) -> io::Result<()> {
-        Err(io::ErrorKind::PermissionDenied.into())
-    }
-    fn stream_to_file(&self, _: TypedPath, _: &mut dyn Read) -> io::Result<()> {
-        Err(io::ErrorKind::PermissionDenied.into())
-    }
-    fn make_dir(&self, _: TypedPath) -> io::Result<()> {
-        Err(io::ErrorKind::PermissionDenied.into())
-    }
-}
 
 #[wasm_bindgen]
 pub struct Notebook(Book);

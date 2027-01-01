@@ -3,6 +3,7 @@
 pub mod auth;
 #[cfg(target_arch = "wasm32")]
 mod portable;
+mod selection;
 
 use onenote_parser::{
     contents::{
@@ -86,7 +87,8 @@ fn check_package(file: impl Read + Seek) -> Result<usize> {
 impl Book {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn read(path: &Path) -> Result<Self> {
-        Self::load(path, Parser::new(), || {
+        let parser = Parser::new_with_fs(selection::Selection(path));
+        Self::load(path, parser, || {
             let file = std::fs::File::open(path).map_err(|_| "invalid-file")?;
             if file.metadata().map_err(|_| "invalid-file")?.len() > PACKAGE_LIMIT {
                 return Err("large-package");
@@ -101,8 +103,7 @@ impl Book {
         check_package: impl FnOnce() -> Result<usize>,
     ) -> Result<Self> {
         let mut book = Self::default();
-        let name = path.to_str().ok_or("invalid-file")?;
-        let source = TypedPath::derive(name.as_bytes());
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         match path
             .extension()
             .and_then(|s| s.to_str())
@@ -111,12 +112,22 @@ impl Book {
             .as_str()
         {
             "one" => {
-                let section = parser.parse_section(source).map_err(|_| "invalid-file")?;
+                // Use the literal basename for sections without embedded names.
+                // The selected OS path is kept separately for all actual I/O.
+                let name = format!("{stem}.one");
+                let section = parser
+                    .parse_section(TypedPath::unix(name.as_bytes()))
+                    .map_err(|_| "invalid-file")?;
                 book.section(&[], &section);
+                if section.display_name().trim().is_empty() {
+                    book.sections[0].path[0].name = stem.into_owned();
+                }
             }
             "onepkg" => {
                 let count = check_package()?;
-                let notebook = parser.parse_package(source).map_err(|_| "invalid-file")?;
+                let notebook = parser
+                    .parse_package(TypedPath::unix(b"Notebook.onepkg"))
+                    .map_err(|_| "invalid-file")?;
                 book.warnings = notebook.report().warnings().len();
                 let root = Folder {
                     id: notebook.file_identity().to_string(),

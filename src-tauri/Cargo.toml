@@ -1,6 +1,6 @@
 [package]
 name = "dementia"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 publish = false
 
@@ -26,6 +26,9 @@ tauri-plugin-secure-storage = "1.5"
 tempfile = "3"
 rfd = { version = "0.15", default-features = false }
 dementia-onenote = { path = "../crates/onenote" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+dementia-apple-notes = { path = "../crates/apple-notes" }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 tempfile = "3"

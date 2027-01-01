@@ -1,8 +1,11 @@
 [workspace]
-members = ["crates/core", "crates/onenote", "src-tauri"]
+members = ["crates/core", "crates/onenote", "crates/apple-notes", "src-tauri"]
 default-members = ["crates/core"]
 resolver = "2"
 
 [profile.release]
 opt-level = "s"
 lto = "thin"
+
+[patch.crates-io]
+onenote_parser = { path = "vendor/onenote_parser" }

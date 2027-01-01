@@ -3,9 +3,9 @@ import {v5 as stable} from 'uuid'
 import {german,t} from '../language'
 
 export type FolderRef={id:string;name:string}
-export type PageRef={id:string;guid?:string;title:string;modified:number;html?:string}
+export type PageRef={id:string;guid?:string;title:string;modified:number;created?:number;pinned?:boolean;html?:string}
 export type Section={path:FolderRef[];file?:number;pages?:PageRef[];warnings?:number}
-export type Book={sections:Section[];warnings:number}
+export type Book={sections:Section[];warnings:number;locked?:number}
 export type Source=Book & {
   close?:()=>void
   fileErrors?:string[]
@@ -179,9 +179,13 @@ export async function microsoft(clientId:string,signal:AbortSignal):Promise<Sour
 
 export function failure(e:unknown) {
   const message=String(e)
+  if(message.includes('apple-folder')) return t('Bitte den Ordner „group.com.apple.notes“ auswählen.')
+  if(message.includes('apple-access')) return t('Kein Lesezugriff auf Apple Notizen.')
+  if(message.includes('apple-database')) return t('Datenbank von Apple Notizen nicht lesbar.')
+  if(message.includes('apple-note')) return t('Notiz nicht lesbar.')
   if(message.includes('large-package')) return t('Paket über 256 MB. Bitte einzelne Abschnitte öffnen.')
   if(message.includes('large-file')) return t('Datei zu groß.')
-  if(message.includes('invalid-file')) return t('OneNote-Datei gesperrt oder nicht lesbar.')
+  if(message.includes('invalid-file')) return t('OneNote-Datei nicht lesbar.')
   if(message.includes('expired')) return t('Bitte erneut bei Microsoft anmelden.')
   if(message.includes('denied')) return t('Microsoft hat den Lesezugriff nicht erteilt.')
   if(message.includes('throttled')) return t('Microsoft begrenzt die Anfragen. Bitte später erneut versuchen.')
