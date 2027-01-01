@@ -56,13 +56,24 @@ export class Locks {
   generation=0
   get active() { return this.keys.size>0 }
   salt(id:string) { return this.keys.get(id)?.salt }
-  close() {
+  close(note?:Note) {
     this.generation++
-    for(const key of this.keys.values()) key.vault.free()
+    // A note's own layer is independent of every enclosing folder.
+    // A newly sealed note has no open key and the store replaces its record.
+    if(note) {
+      const key=this.keys.get(note.id)
+      if(key) {
+        key.vault.free()
+        this.keys.delete(note.id)
+        this.decoded=new WeakMap()
+      }
+    } else {
+      for(const key of this.keys.values()) key.vault.free()
+      this.keys.clear()
+      this.decoded=new WeakMap()
+    }
     for(const key of this.comparisons.values()) key.vault.free()
     this.comparisons.clear()
-    this.keys.clear()
-    this.decoded=new WeakMap()
   }
   verify(item:Item,key:Layer) { unwrap(item,key) }
   compare(key:Layer) {

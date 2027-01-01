@@ -127,6 +127,49 @@ test('Web · Ordnersperre in der wechselnden Seitenleiste und in Alle Notizen',a
   await hidden(p)
 })
 
+test('D-14 · Notiz sperren behält den Fokus im doppelt geschützten Unterordner',async({page:p})=>{
+  await p.goto('/')
+  await pinFolders(p)
+  for(const [parent,name] of [['Notizen','Archiv'],['Archiv','Belege']]) {
+    await menu(p,folder(p,parent),'Neuer Unterordner …')
+    await p.getByLabel('Ordnername').fill(name)
+    await p.keyboard.press('Enter')
+  }
+  await write(p)
+  const active=p.locator('.folders .folder[aria-current="true"]')
+  const locked=folder(p,'Gesperrter Ordner')
+  await lock(p,folder(p,'Belege'))
+  await lock(p,folder(p,'Archiv'),other)
+  await unlock(p,locked,other)
+  await unlock(p,locked)
+  await expect(active).toContainText('Belege')
+  await expect(row(p)).toContainText(title)
+  await lock(p,row(p))
+  for(const again of [false,true]) {
+    if(again) {
+      await unlock(p,row(p))
+      await expect(paper(p)).toContainText(title)
+      await menu(p,row(p),'Jetzt sperren')
+    }
+    await expect(active).toContainText('Belege')
+    await expect(active.locator('.lockIcon')).toHaveAttribute('data-state','open')
+    await expect(folder(p,'Archiv').locator('.lockIcon')).toHaveAttribute('data-state','open')
+    await expect(row(p)).toContainText('Gesperrte Notiz')
+    await hidden(p)
+  }
+  // The list-wide command still closes both enclosing folders.
+  await button(p,'Listenoptionen').click()
+  await button(p,'Jetzt sperren').click()
+  await expect(locked).toBeVisible()
+  await expect(folder(p,'Belege')).toHaveCount(0)
+  await expect(row(p)).toHaveCount(0)
+  await unlock(p,locked,other)
+  await unlock(p,locked)
+  await expect(row(p)).toContainText('Gesperrte Notiz')
+  await unlock(p,row(p))
+  await expect(paper(p)).toContainText(title)
+})
+
 test('D-14 · verschachtelter Ordner, eigene Notizsperre, neue Notiz und Dateivorschau',async({page:p})=>{
   await p.goto('/')
   await pinFolders(p)
