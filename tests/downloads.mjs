@@ -13,15 +13,23 @@ try {
   const response=page.waitForResponse(r=>r.url().startsWith(base+'builds.json?'))
   await page.goto(base)
   const data=await (await response).json()
-  await expect(page.locator('main a')).toHaveCount(4)
+  await expect(page.locator('main a')).toHaveCount(5)
   await expect(page.locator('a.here')).toContainText('Android')
-  assert.deepEqual(Object.keys(data).sort(),['android','mac','web','windows'])
+  assert.deepEqual(Object.keys(data).sort(),['android','ios','mac','web','windows'])
+  const ios=await browser.newPage({...devices['iPhone 13'],acceptDownloads:true})
+  await ios.goto(base)
+  await expect(ios.locator('a.here')).toHaveAttribute('title',data.ios.name)
+  await expect(ios.locator('a.here')).toContainText('Signierung erforderlich')
+  const tablet=await browser.newPage({...devices['Desktop Safari'],hasTouch:true})
+  await tablet.addInitScript(()=>Object.defineProperty(navigator,'maxTouchPoints',{value:5}))
+  await tablet.goto(base)
+  await expect(tablet.locator('a.here')).toHaveAttribute('title',data.ios.name)
   const mac=await browser.newPage({...devices['Desktop Safari'],acceptDownloads:true})
   await mac.goto(base)
   await expect(mac.locator('a.here')).toHaveAttribute('title',data.mac.name)
   for(const [key,{name,sha256,build,size}] of Object.entries(data)) {
     if(expected) assert.equal(build,expected,key)
-    const client=key==='mac'?mac:page
+    const client=key==='mac'?mac:key==='ios'?ios:page
     const link=client.locator('a[title="'+name+'"]')
     await expect(link).toContainText('Build '+build)
     assert(name.startsWith('Dementia-'+build))
@@ -31,6 +39,16 @@ try {
     const bytes=readFileSync(path)
     assert.equal(bytes.length,size)
     assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256)
+    await expect(client.locator('details div')).toContainText(sha256)
+    if(key==='ios') {
+      const actual=execFileSync('python3',['-B','-c',`
+import sys
+sys.path.insert(0,'scripts')
+from publish_downloads import check_ipa
+print(check_ipa(sys.argv[1]))
+`,path],{encoding:'utf8'}).trim()
+      assert.equal(Number(actual),build)
+    }
     if(key==='mac') {
       // Check the installed version even if an older ZIP was renamed.
       const version=execFileSync('python3',['-c',`

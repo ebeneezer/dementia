@@ -8,6 +8,7 @@ const {module:{startBucket,configure,connected}}=await runnerImport('./tests/s3.
 const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TEST_DIST||'dist'},
   preview:{host:'localhost',port:4198,strictPort:true}})
 const browser=await chromium.launch()
+const platform=process.env.DEMENTIA_IOS_TEST?'iPad':'Android'
 const bucket=await startBucket()
 const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const row=p=>p.locator('.row')
@@ -38,6 +39,8 @@ async function client(platform) {
   await native(page,{localOnly:true,biometric({action,salt,data,reason}) {
     if(action==='status') return !state.hardware?'':slots.has(salt)?'saved':'available'
     if(action==='delete') {slots.delete(salt);return 'ok'}
+    // On Apple devices, saving creates the slot. The subsequent read is the prompt.
+    if(action==='save' && platform!=='Android') {slots.set(salt,data);return 'ok'}
     calls.push(reason)
     if(state.cancel) return ''
     if(action==='save') {slots.set(salt,data);return 'ok'}
@@ -47,10 +50,10 @@ async function client(platform) {
   return {page,calls,state,slots}
 }
 try {
-  const mac=await client('MacIntel'),android=await client('Android')
-  const a=mac.page,b=android.page
+  const mac=await client('MacIntel'),peer=await client(platform)
+  const a=mac.page,b=peer.page
   await configure(a,bucket.endpoint)
-  await a.getByLabel('Gerätename',{exact:true}).fill('Android')
+  await a.getByLabel('Gerätename',{exact:true}).fill(platform)
   await button(a,'Gerät freigeben').click()
   const code=await a.getByLabel('Gerätecode',{exact:true}).inputValue()
   await button(a,'Fertig').click()
@@ -65,20 +68,20 @@ try {
   await expect(row(a)).toContainText('Gesperrte Notiz')
   await expect(row(b)).toContainText('Gesperrte Notiz',{timeout:8500})
   await connected(b)
-  android.state.cancel=true
+  peer.state.cancel=true
   await row(b).click()
-  await expect.poll(()=>android.calls.length).toBe(1)
+  await expect.poll(()=>peer.calls.length).toBe(1)
   await expect(b.locator('dialog.lockDialog')).toHaveCount(0)
   await expect(b.getByLabel('Passwort',{exact:true})).toHaveCount(0)
   await expect(paper(b)).toHaveCount(0)
-  assert.equal(android.slots.size,0)
-  android.state.cancel=false
-  android.calls.length=0
+  assert.equal(peer.slots.size,0)
+  peer.state.cancel=false
+  peer.calls.length=0
   await row(b).click()
   await expect(paper(b)).toContainText('Vertrag 4553')
-  assert.deepEqual(android.calls,['Entsperren'])
+  assert.deepEqual(peer.calls,['Entsperren'])
   const local=await b.evaluate(()=>JSON.stringify(localStorage))
-  for(const key of [...mac.slots.values(),...android.slots.values()]) assert(!local.includes(key))
+  for(const key of [...mac.slots.values(),...peer.slots.values()]) assert(!local.includes(key))
   const writes=bucket.state.conditional
   // Tauri loads the installed bundle from loopback even without a network.
   await b.route(bucket.endpoint+'/**',route=>route.abort('internetdisconnected'))
@@ -109,8 +112,8 @@ try {
   await a.reload()
   await connected(a)
   await expect(row(a)).toContainText('Vertrag 4553',{timeout:8500})
-  console.log('Mac → Android, first unlock with one prompt, cancel, offline restart, protected trash, restore and remove lock OK')
-  // The Mac has no usable sensor this time. The Android owner does not
+  console.log('Mac → '+platform+', first unlock with one prompt, cancel, offline restart, protected trash, restore and remove lock OK')
+  // The Mac has no usable sensor this time. The second device does not
   // need to know the Mac password to open the newly protected note.
   await button(a,'Listenoptionen').click()
   await a.getByRole('checkbox',{name:'Touch ID auf diesem Gerät'}).click()
@@ -122,11 +125,11 @@ try {
   await button(a,'Sperren').click()
   await expect(row(b)).toContainText('Gesperrte Notiz',{timeout:8500})
   await connected(b)
-  android.calls.length=0
+  peer.calls.length=0
   await row(b).click()
   await expect(paper(b)).toContainText('Vertrag 4553')
-  assert.deepEqual(android.calls,['Entsperren'])
-  console.log('Password on Mac → biometric unlock on Android OK')
+  assert.deepEqual(peer.calls,['Entsperren'])
+  console.log('Password on Mac → biometric unlock on '+platform+' OK')
 
   // Both devices have opened both folder layers. A new note lock must
   // close the editor on the receiving device without closing either folder.
@@ -172,10 +175,10 @@ try {
     await expect(closed(p)).toHaveCount(0)
   }
   await connected(b)
-  android.calls.length=0
+  peer.calls.length=0
   await row(b).click()
   await expect(paper(b)).toContainText('Quittung 839')
-  assert.deepEqual(android.calls,['Entsperren'])
+  assert.deepEqual(peer.calls,['Entsperren'])
   await b.setViewportSize({width:390,height:844})
   await button(b,'Notizoptionen').click()
   await b.getByRole('menuitem',{name:'Jetzt sperren',exact:true}).click()

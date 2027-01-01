@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess as sp
 import tempfile
 import time
@@ -19,7 +20,7 @@ PAGE = 'https://ebeneezer.github.io/dementia/'
 DATA = PAGE+'builds.json'
 URL = f'https://github.com/{REPO}/releases/download/builds/'
 MANIFEST = '/contents/builds.json'
-SUFFIX = {'android': '.apk', 'mac': '-Mac.zip', 'windows': '-Windows-x64.exe', 'web': '-Web.zip'}
+SUFFIX = {'android': '.apk', 'ios': '-iOS.ipa', 'mac': '-Mac.zip', 'windows': '-Windows-x64.exe', 'web': '-Web.zip'}
 
 
 def require(ok, message):
@@ -38,9 +39,14 @@ def candidate(key, build, path):
 
 
 def merge(current, updates):
-    require(set(current) == set(SUFFIX), 'Incomplete build list')
+    # Only the initial four-platform manifest may lack iOS.
+    require(set(SUFFIX)-{'ios'} <= set(current) <= set(SUFFIX) and set(updates) <= set(SUFFIX),
+            'Incomplete build list')
     result = current.copy()
     for key, entry in updates.items():
+        if key not in current:
+            result[key] = entry
+            continue
         previous = current[key]
         if entry['build'] < previous['build']:
             continue  # Another platform may finish an older release later.
@@ -53,6 +59,20 @@ def merge(current, updates):
 def read_manifest():
     data = api(MANIFEST + '?ref=gh-pages')
     return data['sha'], json.loads(base64.b64decode(data['content']))
+
+
+def enable_ios_page():
+    # Migrate only the known four-platform template. Newer edits on Pages
+    # must survive a release from an older checkout.
+    page = api('/contents/index.html?ref=gh-pages')
+    if b"'-iOS.ipa'" in base64.b64decode(page['content']):
+        return
+    require(page['sha'] == '900b4cae3b90ebcf6bd802861af387c1e22d62bc', 'Download template has changed')
+    template = (Path(__file__).resolve().parents[1]/'downloads/index.html').read_bytes()
+    require(b"'-iOS.ipa'" in template, 'Missing iOS template')
+    api('/contents/index.html', '--method', 'PUT', '-f', 'branch=gh-pages', '-f', 'sha='+page['sha'],
+        '-f', 'content='+base64.b64encode(template).decode(),
+        '-f', 'message=Show verified iPhone and iPad packages on the download page')
 
 
 def promote(updates):
@@ -73,7 +93,8 @@ def promote(updates):
             time.sleep(1)
     for _ in range(60):
         visible = json.loads(fetch(DATA+'?v='+str(time.time_ns())))
-        if merge(visible, updates) == visible:
+        if merge(visible, updates) == visible and (
+                'ios' not in updates or b"'-iOS.ipa'" in fetch(PAGE+'?v='+str(time.time_ns()))):
             print(PAGE, {k: v['build'] for k, v in visible.items()})
             return
         time.sleep(2)
@@ -110,6 +131,8 @@ def publish(build, paths):
                 and asset['size'] == entry['size'], 'Unexpected GitHub file '+name)
         require(fetch(URL+name) == paths[key].read_bytes(), 'Download mismatch '+name)
         print(name, 'verified')
+    if 'ios' in updates and merged['ios'] == updates['ios']:
+        enable_ios_page()
     promote(updates)
 
 
@@ -163,6 +186,57 @@ def mac(run_id):
         publish(number(info['CFBundleShortVersionString']), {'mac': path})
 
 
+def check_ipa(path):
+    prefix = 'Payload/Dementia.app/'
+    with zipfile.ZipFile(path) as z:
+        info = plistlib.loads(z.read(prefix+'Info.plist'))
+        build = number(info['CFBundleShortVersionString'])
+        require(info['CFBundleIdentifier'] == 'io.github.ebeneezer.dementia' and
+                info['CFBundleVersion'] == str(build) and info['CFBundleExecutable'] == 'Dementia'
+                and info['CFBundleSupportedPlatforms'] == ['iPhoneOS']
+                and sorted(info['UIDeviceFamily']) == [1, 2], 'Wrong iOS bundle')
+        require(all(info.get(k) for k in ('NSFaceIDUsageDescription','NSCameraUsageDescription',
+                                          'NSMicrophoneUsageDescription','NSPhotoLibraryUsageDescription'))
+                and z.getinfo(prefix+'Assets.car').file_size > 0, 'Missing iOS resources')
+        require(prefix+'embedded.mobileprovision' not in z.namelist(), 'Do not publish personal profiles')
+        # Both Apple Silicon simulators and phones use arm64. Check LC_BUILD_VERSION
+        # on the actual executable before accepting an IPA as a device build.
+        exe = z.read(prefix+'Dementia')
+        magic, cpu, _, kind, count, size = struct.unpack_from('<6I', exe)
+        require((magic,cpu,kind) == (0xfeedfacf,0x100000c,2) and len(exe) >= 32+size, 'Not arm64')
+        offset = 32
+        platforms = []
+        for _ in range(count):
+            cmd, length = struct.unpack_from('<II',exe,offset)
+            require(length >= 8 and offset+length <= 32+size, 'Invalid load command')
+            if cmd == 0x32:
+                require(length >= 24, 'Invalid LC_BUILD_VERSION')
+                platforms.append(struct.unpack_from('<I',exe,offset+8)[0])
+            offset += length
+        require(offset == 32+size and platforms == [2], 'Not an iOS device executable')
+        return build
+
+
+def ios(run_id):
+    run = api(f'/actions/runs/{run_id}')
+    require(run['path'] == '.github/workflows/ios.yml' and run['conclusion'] == 'success'
+            and run['head_branch'] == 'ci/ios' and run['event'] in ('push','workflow_dispatch')
+            and run['head_repository']['id'] == REPO_ID, 'Missing trusted iOS run')
+    jobs = {j['name']: j for j in api(f'/actions/runs/{run_id}/jobs')['jobs']
+            if j['conclusion'] == 'success' and j['head_sha'] == run['head_sha']}
+    def log(name):
+        return sp.check_output(['gh','api',f"repos/{REPO}/actions/jobs/{jobs[name]['id']}/logs"], text=True)
+    with tempfile.TemporaryDirectory() as directory:
+        sp.run(['gh','run','download',str(run_id),'-R',REPO,'-n','Dementia-iOS',
+                '-D',directory], check=True)
+        path = Path(directory)/'Dementia-iOS.ipa'
+        build = check_ipa(path)
+        require(hashlib.sha256(path.read_bytes()).hexdigest()+'  artifacts/Dementia-iOS.ipa' in log('ios-device')
+                and f'iOS {build} simulator: encrypted note reopened, two records unchanged' in log('ios-simulator'),
+                'iOS proof mismatch')
+        publish(build, {'ios': path})
+
+
 def windows():
     preview = api('/releases/tags/windows-preview')
     version = re.fullmatch(r'Dementia ([0-9]+\.[0-9]+\.[0-9]+) · Windows x64 preview',preview['name'])[1]
@@ -210,6 +284,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--android-run', type=int)
+    source.add_argument('--ios-run', type=int)
     source.add_argument('--mac-run', type=int)
     source.add_argument('--windows', action='store_true')
     source.add_argument('--web', type=Path, metavar='BUILD_DIRECTORY')
@@ -219,6 +294,8 @@ if __name__ == '__main__':
         parser.error('Only --android-run takes an APK path')
     if args.android_run:
         android(args.apk, args.android_run)
+    elif args.ios_run:
+        ios(args.ios_run)
     elif args.mac_run:
         mac(args.mac_run)
     elif args.windows:
