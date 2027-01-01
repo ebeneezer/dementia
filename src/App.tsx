@@ -41,6 +41,21 @@ const ImportDialog=lazy(()=>import('./onenote/ImportDialog'))
 // Keep the editor in one column when a phone is turned sideways.
 const narrow = matchMedia('(max-width:720px), (pointer:coarse) and (max-width:1100px) and (max-height:540px)')
 const browser = !isTauri() && !android
+const folderViewKey = 'dementia.folderView'
+
+// Keep only the selected ID and the open pane in this tab, never names,
+// search text or unlock state. A bare ID represents the note list.
+function readFolderView() {
+  if (!browser) return
+  try {
+    const value = sessionStorage.getItem(folderViewKey)
+    if (value) {
+      const [id,pane] = value.split('/')
+      return {id,pane,value}
+    }
+  } catch { /* Storage may be disabled. */ }
+}
+
 const dateTime = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeStyle: 'short' })
 const clock = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
 const shortDate = new Intl.DateTimeFormat(locale, { dateStyle: 'short' })
@@ -122,13 +137,16 @@ export default function App({ store }: { store: Store }) {
   const access=useMemo(()=>locks.view(rawFolders,rawNotes),[rawFolders,rawNotes,epoch])
   const {folders,notes}=access
   const tree = useMemo(() => hierarchy(folders), [folders])
-  const [folderId, setFolderId] = useState(tree.live[0].folder.id)
-  const folder = tree.live.find(f => f.folder.id === folderId)?.folder ?? tree.live[0].folder
-  const [trash, setTrash] = useState(false)
+  const [savedView] = useState(readFolderView)
+  const [folderId, setFolderId] = useState(() => {
+    const id = savedView?.id
+    return id === 'all' || (id && tree.byId.has(id) && !tree.hidden.has(id)) ? id : tree.live[0].folder.id
+  })
+  const folder = (!tree.hidden.has(folderId) && tree.byId.get(folderId)) || tree.live[0].folder
+  const [trash, setTrash] = useState(savedView?.id === 'trash')
   // The aggregate is a view only. New notes still need a real destination.
   const allNotes = !trash && folderId === 'all'
   const [collapsed, setCollapsed] = useState(new Set<string>())
-  const [selected, setSelected] = useState(() => narrow.matches ? undefined : notes.find(n => n.folder === folder.id && !n.trashed)?.id)
   const [search, setSearch] = useState('')
   const [searchScope, setSearchScope] = useState<'notes' | 'folders' | 'subtree'>('notes')
   const [sort, setSort] = useState<Sort>(() => localStorage.getItem('sortNotes') === 'title' ? 'title' : 'modified')
@@ -160,8 +178,23 @@ export default function App({ store }: { store: Store }) {
   const web = browser && !mobile
   const inlineParent = !mobile && prompt?.task === 'create' ? prompt.item : undefined
   const [sidebar, setSidebar] = useState(() => !browser || localStorage.getItem('pinFolders') === '1')
-  const [pane, setPane] = useState<Pane>(web ? 'list' : 'folders')
+  const [pane, setPane] = useState<Pane>(!web || (!sidebar && savedView?.pane === 'folders') ? 'folders' : 'list')
   const browsingFolders = web && !sidebar && pane === 'folders'
+  const viewId = trash ? 'trash' : allNotes ? 'all' : folder.id
+  const folderView = browsingFolders ? viewId+'/folders' : viewId
+  const lastView = useRef(savedView?.value)
+  useLayoutEffect(() => {
+    if (!browser || lastView.current === folderView) return
+    try {
+      sessionStorage.setItem(folderViewKey,folderView)
+      lastView.current = folderView
+    } catch { /* Navigation still works when browser storage is unavailable. */ }
+  }, [folderView])
+  const folderRows = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (web && (sidebar || browsingFolders))
+      folderRows.current?.querySelector('[aria-current="true"]')?.scrollIntoView({block:'nearest'})
+  }, [web,sidebar,browsingFolders])
   const [folderSearch,setFolderSearch] = useState(false)
   const [toolbar, setToolbar] = useState<ReturnType<typeof tools>>()
   const editor = useRef<Editor | null>(null)
@@ -206,6 +239,8 @@ export default function App({ store }: { store: Store }) {
   const collect = (term: string, root?: string, deleted = trash) => notes.filter(n => inTrash(n) === deleted &&
     (term ? (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || allNotes || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query,scoped ? folder.id : undefined), [notes,folder,allNotes,query,scoped,sort,tree,trash])
+  const [selected, setSelected] = useState(() => mobile ? undefined :
+    web ? visible[0]?.id : notes.find(n => n.folder === folder.id && !n.trashed)?.id)
   const pinned = !trash && visible[0]?.pinned
   const section = (n: Note) => n.pinned && !trash ? t('Angeheftet')
     : grouped ? dateGroup(n.modified) : pinned ? t('Notizen') : ''
@@ -950,7 +985,7 @@ export default function App({ store }: { store: Store }) {
           value={searchScope === 'notes' ? '' : search} onChange={e => filter(e.target.value,true)} />
         {searchScope !== 'notes' && search && <button aria-label={t('Ordnersuche löschen')} onClick={() => filter('')}><X /></button>}
       </label>}
-      <div className="folderRows">
+      <div className="folderRows" ref={folderRows}>
         {web ? !folderQuery && <button className="allNotes" data-drop-root={rootTarget} aria-current={allNotes && !query} onClick={() => chooseFolder('all')}>
           <FolderSymbol/><span>{rootTarget ? t('Oberste Ebene') : t('Alle Notizen')}</span>
         </button> : <h3 data-drop-root={rootTarget}>{rootTarget ? t('Oberste Ebene') : sync.connection ? 'Dementia Cloud' : t('Auf diesem Gerät')}</h3>}
