@@ -78,6 +78,14 @@ pub struct Protection {
         rename = "sealedTrash"
     )]
     sealed_trash: Option<bool>,
+    // Original parent inside an independently sealed item after a move.
+    // The nil UUID represents the top level for directories only.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        rename = "sealedParent"
+    )]
+    sealed_parent: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -106,6 +114,16 @@ impl Record {
                 if lock.root != self.id
                     || !matches!(self.content, Content::Document { trashed, .. } if trashed != old)
                 {
+                    return Err("invalid-protection");
+                }
+            }
+            if let Some(old) = lock.sealed_parent {
+                let changed = match self.content {
+                    Content::Directory { parent, .. } => old != parent.unwrap_or_default(),
+                    Content::Document { folder, .. } => !old.is_nil() && old != folder,
+                    _ => false,
+                };
+                if lock.root != self.id || old == self.id || !changed {
                     return Err("invalid-protection");
                 }
             }

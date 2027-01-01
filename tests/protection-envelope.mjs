@@ -25,6 +25,12 @@ const item={kind:'document',version:4,id:root,revision:1,modified:42,folder:rand
 assert.deepEqual(JSON.parse(v.open(root,v.seal(JSON.stringify(item)))),item)
 const named={...item,protection:{...item.protection,title:'Rechnung 🧾'}}
 assert.deepEqual(JSON.parse(v.open(root,v.seal(JSON.stringify(named)))),named)
+const moved={...named,folder:randomUUID(),protection:{...named.protection,sealedParent:item.folder}}
+assert.deepEqual(JSON.parse(v.open(root,v.seal(JSON.stringify(moved)))),moved)
+for(const sealedParent of [root,moved.folder,'00000000-0000-0000-0000-000000000000','invalid']) {
+  assert.throws(()=>v.seal(JSON.stringify({...moved,protection:{...moved.protection,sealedParent}})))
+}
+assert.throws(()=>v.seal(JSON.stringify({...moved,protection:{root:randomUUID(),salt,body:item.protection.body,files:[],sealedParent:item.folder}})))
 for(const change of [{title:' '},{title:'a'.repeat(257)},{title:'Kind',root:randomUUID(),devices:undefined}]) {
   assert.throws(()=>v.seal(JSON.stringify({...item,protection:{...item.protection,...change}})))
 }

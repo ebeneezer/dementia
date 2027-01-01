@@ -28,7 +28,7 @@ export function LibraryItem({item, show, children}: {item: Item; show:(value: Co
       cancel()
       // On a hybrid device choose per gesture, even if it reports no touch points.
       const row=(e.target as Element).closest<HTMLButtonElement>('button[data-item]')
-      if(row) row.draggable=e.pointerType==='mouse' && e.button===0 && !item.trashed && !item.protection
+      if(row) row.draggable=e.pointerType==='mouse' && e.button===0 && !item.trashed
       if (e.pointerType === 'mouse') return
       const {clientX:x,clientY:y} = e
       origin.current = {x,y}
@@ -129,7 +129,10 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
       {item.protection ? (inTrash ? <>
         {item.trashed && option('restore',t('Wiederherstellen'),<RotateCcw/>)}
         {purge && option('purge',t('Endgültig löschen …'),<Trash2/>)}
-      </> : option('delete',t('In den Papierkorb'),<Trash2/>)) : <>
+      </> : <>
+        {option('move',t('Verschieben …'),<FolderInput/>)}
+        {item.kind==='document' && option('delete',t('In den Papierkorb'),<Trash2/>)}
+      </>) : <>
       {!inTrash && item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
       {!inTrash && !opened && option('lock',context.editor?t('Notiz sperren'):t('Sperren'),<LockKeyhole/>)}
       {opened && option('close',t('Jetzt sperren'),<LockKeyhole/>)}
@@ -207,7 +210,7 @@ export function LibraryDialog({prompt,tree,close,apply}:{
         (german?'„':'“')+name+t('“ wird mit allen Unterordnern und Notizen in den Papierkorb verschoben.')}</p>
         : move ? <select aria-label={t('Zielordner')} value={name} onChange={e => setName(e.target.value)}>
           {folder && <option value="">{t('Auf diesem Gerät')}</option>}
-          {tree.live.filter(({folder:f}) => !f.protection && (!folder || !tree.within(f.id,item!.id))).map(({folder:f,depth}) =>
+          {tree.live.filter(({folder:f}) => !folder || !tree.within(f.id,item!.id)).map(({folder:f,depth}) =>
             <option key={f.id} value={f.id}>{'　'.repeat(depth)+f.name}</option>)}
         </select> : <input aria-label={folder ? t('Ordnername') : t('Notiztitel')}
           value={name} onChange={e => setName(e.target.value)}/>}

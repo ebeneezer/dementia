@@ -3,7 +3,7 @@ import {systemUnlockEnabled,unlockLabel,unlockSetting} from './biometry'
 import {Notice} from './Dialog'
 import {forgetDevice,hasDeviceCode} from './deviceLock'
 import {v4 as uuid} from 'uuid'
-import {Locks,layer,lockTitle,type LockRequest} from './protection'
+import {Locks,layer,lockTitle,type Layer,type LockRequest} from './protection'
 import {LockKeyhole} from 'lucide-react'
 import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
@@ -111,6 +111,7 @@ export default function App({ store }: { store: Store }) {
   const [problem, setProblem] = useState('')
   const [locks]=useState(()=>new Locks())
   const [request,setRequest]=useState<LockRequest>()
+  const [moving,setMoving]=useState(false)
   const [systemUnlock,setSystemUnlock]=useState(systemUnlockEnabled)
   useEffect(()=>{
     function changed(e:StorageEvent) {
@@ -252,17 +253,18 @@ export default function App({ store }: { store: Store }) {
   const current = chosen?.protection || offlineConflict ? undefined : chosen
   const closed = chosen?.protection ? chosen : !current && activeFolder && folder.protection ? folder : undefined
   const lookup=(id:string)=>notes.find(n=>n.id===id) ?? tree.byId.get(id)
+  function canMove(item:Item) {
+    return !item.trashed && item.id!==draft.current &&
+      !tree.hidden.has(item.kind==='document'?item.folder:item.id) && !sync.replica?.conflicts.get(item.id)?.installed
+  }
+  function canDrop(item:Item,id:string) {
+    if(!id) return item.kind==='directory' && !!item.parent
+    return tree.byId.has(id) && !tree.hidden.has(id) && !sync.replica?.conflicts.get(id)?.installed &&
+      (item.kind==='document' ? item.folder!==id : item.parent!==id && !tree.within(id,item.id))
+  }
   const drag=useLibraryDrag({
     lookup,mobile,collapsed,expand:id=>setCollapsed(prev=>{const next=new Set(prev);next.delete(id);return next}),
-    canDrag:item=>!item.trashed && !item.protection && item.id!==draft.current &&
-      !tree.hidden.has(item.kind==='document'?item.folder:item.id) && !sync.replica?.conflicts.get(item.id)?.installed &&
-      !access.blocked.has(item.id) && !access.inside(item),
-    canDrop:(item,id)=>{
-      if(!id) return item.kind==='directory' && !!item.parent
-      return tree.byId.has(id) && !tree.hidden.has(id) && !access.protectedIds.has(id) &&
-        !sync.replica?.conflicts.get(id)?.installed &&
-        (item.kind==='document' ? item.folder!==id : item.parent!==id && !tree.within(id,item.id))
-    },
+    canDrag:canMove,canDrop,
     move:(item,id)=>apply('move',item,id),
   })
   const latest = useRef(current)
@@ -343,6 +345,11 @@ export default function App({ store }: { store: Store }) {
     if(!item.protection?.devices || item.protection.root!==item.id) throw Error('no-grant')
     return grant.open(item.id,request.salt,item.protection.devices)
   }
+  function isShared(item:Item) {
+    return sharing?.outgoing.some(g=>access.contains(item,g.root) ||
+      g.scope?.records.some(id=>access.contains(item,id)) ||
+      g.kind==='folder' && tree.within(item.kind==='document'?item.folder:item.id,g.root))
+  }
   async function submitLock(bytes:Uint8Array<ArrayBuffer>,method:'system'|'password') {
     if(!request || request.mode==='code') return
     const {mode,item,salt}=request
@@ -360,6 +367,12 @@ export default function App({ store }: { store: Store }) {
       if(mode==='open' || mode==='compare') {
         let opened:Item
         try {opened=locks.verify(item,key)} catch {throw Error('wrong-password')}
+        if(request.move) {
+          currentLock(item)
+          await moveProtected(request.move,item.id,key)
+          setRequest(undefined)
+          return
+        }
         if(mode==='compare') {
           locks.compare(key)
           keep=true
@@ -407,9 +420,7 @@ export default function App({ store }: { store: Store }) {
           } else if(!trash) navigate('list')
         } else {setSelected(item.id);navigate('editor')}
       } else {
-        if(mode==='set' && sharing?.outgoing.some(g=>access.contains(item,g.root) ||
-            g.scope?.records.some(id=>access.contains(item,id)) ||
-            g.kind==='folder' && tree.within(item.kind==='document'?item.folder:item.id,g.root))) throw Error('shared')
+        if(mode==='set' && isShared(item)) throw Error('shared')
         const raw=[...writer.saved.values()]
         if(writer.dirty || sync.insertingFiles) throw Error('not-clean')
         // The local switch controls prompts on this installation only.
@@ -449,7 +460,7 @@ export default function App({ store }: { store: Store }) {
     }
   },[sync,current?.id,mobile,pane,sync.connection?.account])
 
-  writer.canReceive = incoming => !request && !emptying && (
+  writer.canReceive = incoming => !request && !emptying && !moving && (
     !!(incoming && incoming.kind!=='deleted' && incoming.protection && locks.read(incoming).protection) ||
     !editor.current?.view.composing && !context && !prompt && !sharedMove && !drag.active.current && !draft.current && !file && !capture && !sync.insertingFiles)
   writer.onReceive = entry => {
@@ -628,7 +639,7 @@ export default function App({ store }: { store: Store }) {
   },[mobile,web,sidebar,pane,closed,folder.protection,request,activeFolder])
 
   function showItem(context:Context) {
-    if(context.item.protection && (context.item.kind==='directory' || tree.hidden.has(context.item.folder))) run('unlock',context.item)
+    if(context.item.protection && tree.hidden.has(context.item.kind==='document'?context.item.folder:context.item.id)) run('unlock',context.item)
     else setContext(context)
   }
   function lockSymbol(item:Item) {
@@ -680,6 +691,37 @@ export default function App({ store }: { store: Store }) {
     if (mobile && pane === 'editor') navigate('list')
   }
 
+  function sharedFolder(id:string) {
+    return sharing?.outgoing.some(g=>g.kind==='folder' && tree.within(id,g.root))
+  }
+
+  async function moveProtected(item:Item,destination:string,verified?:Layer) {
+    const generation=locks.generation
+    const valid=()=>generation===locks.generation && currentAccess.current===access && !document.hidden && !sync.insertingFiles
+    setMoving(true)
+    try {
+      if(!valid() || writer.dirty || lookup(item.id)!==item || !canMove(item) || !canDrop(item,destination))
+        throw Error('not-clean')
+      const changes=await access.move(store,writer.saved,item,destination,verified)
+      if(sharedFolder(destination) && changes.some(e=>e.protection) ||
+          access.protectedIds.has(destination) && isShared(item)) throw Error('shared')
+      await sync.protect(changes,valid)
+      reloadRecords()
+      if(!valid()) return
+      if(verified) closeLocks(item)
+      if(item.kind==='document') {
+        if(verified || (scoped ? !tree.within(destination,folder.id) : !query && !allNotes && destination!==folder.id))
+          removeSelection(item.id)
+      } else if(verified) {
+        if(activeFolder && tree.within(activeFolder,item.id)) setFolderId(destination)
+      } else if(destination) setCollapsed(prev=>{const set=new Set(prev);set.delete(destination);return set})
+    } catch(error) {
+      if(sync.replica?.conflicts.size) setShowSync(true)
+      else setFileError(String(error).includes('shared')?t('Beenden Sie zuerst alle Freigaben für diesen Inhalt.'):
+        /profile-in-use|not-clean/.test(String(error))?explanation(error):t('Verschieben fehlgeschlagen.'))
+    } finally {setMoving(false)}
+  }
+
   function apply(task:Task, item?:Item, value = '', confirmed=false) {
     setPrompt(undefined)
     setContext(undefined)
@@ -688,7 +730,7 @@ export default function App({ store }: { store: Store }) {
       setRequest({item,mode:task,salt:item.protection.salt})
       return
     }
-    if(item?.protection || item && sync.replica?.conflicts.get(item.id)?.installed) return
+    if(item?.protection && task!=='move' || item && sync.replica?.conflicts.get(item.id)?.installed) return
     if (task === 'create') {
       const next = newFolder(value, item?.id)
       write(next)
@@ -697,19 +739,25 @@ export default function App({ store }: { store: Store }) {
       return
     }
     if (!item) return
-    if(task==='move' && (access.blocked.has(item.id) || access.inside(item) ||
-       value && (access.protectedIds.has(value) || !tree.byId.has(value)))) {
-      setFileError(t('Entfernen Sie vor dem Verschieben die betroffene Sperre.'));return
-    }
+    if(task==='move' && (!canMove(item) || !canDrop(item,value))) return
     if(task==='restore' && access.inside(item) && tree.hidden.has(item.kind==='document'?item.folder:item.parent??'')) {
       setFileError(t('Stellen Sie zuerst den geschützten Ordner wieder her.'));return
     }
     // The local tree reflects a just-completed move before the next cloud
     // poll. A previous shared snapshot can still include the moved item.
     const source=item.kind==='document' ? item.folder : item.id
+    if(task==='move' && sharedFolder(value) && access.blocked.has(item.id) && !access.inside(item)) {
+      setFileError(t('Beenden Sie zuerst alle Freigaben für diesen Inhalt.'));return
+    }
     if(!confirmed && task==='move' && value && sharing?.outgoing.some(g=>g.kind==='folder' &&
         tree.within(value,g.root) && !tree.within(source,g.root))) {
       setSharedMove({id:item.id,folder:value})
+      return
+    }
+    if(task==='move' && (item.protection || access.inside(item) || access.protectedIds.has(value))) {
+      const target=tree.byId.get(value)
+      if(target?.protection) setRequest({item:target,mode:'open',salt:target.protection.salt,move:item})
+      else void moveProtected(item,value)
       return
     }
     const modified = Date.now()
@@ -804,7 +852,7 @@ export default function App({ store }: { store: Store }) {
       else apply(task,item)
       return
     }
-    if(item?.protection) return
+    if(item?.protection && task!=='move') return
     if(item && sync.replica?.conflicts.get(item.id)?.installed) {setShowSync(true);return}
     if(item && task==='code') {
       const salt=locks.salt(item.id)
@@ -993,7 +1041,7 @@ export default function App({ store }: { store: Store }) {
   const rootTarget=drag.preview==='root' || undefined
   const hideFolders=mobile && pane!=='folders' && drag.preview!=='folders'
   return <main className={'workspace' + (web ? ' web' : '') + (sidebar ? '' : ' collapsed')} data-pane={pane} data-previews={previewSize}
-    {...drag.handlers}>
+    inert={moving} {...drag.handlers}>
     <section className="folders" aria-label={t('Ordner')} inert={hideFolders} aria-hidden={hideFolders}>
       {!web && <header>
         {!mobile && <Action label={t('Seitenleiste ausblenden')} onClick={() => setSidebar(false)}><PanelLeft /></Action>}
@@ -1024,7 +1072,7 @@ export default function App({ store }: { store: Store }) {
                 if (next.has(f.id)) next.delete(f.id); else next.add(f.id)
                 setCollapsed(next)
               }}><ChevronRight/></button>}
-            <button className="folder" data-item={f.id} draggable={!navigator.maxTouchPoints && !f.protection}
+            <button className="folder" data-item={f.id} draggable={!navigator.maxTouchPoints}
               style={{paddingLeft: web ? 24 + depth*10 : (parent ? 23 : 10) + depth*14}}
               aria-current={!trash && !allNotes && f.id === folder.id && (!term || scoped)} onClick={() => f.protection?run('unlock',f):chooseFolder(f,'list',!!folderQuery)}>
               {lockSymbol(f)??<FolderSymbol/>}
@@ -1152,7 +1200,7 @@ export default function App({ store }: { store: Store }) {
             {label && (!i || section(visible[i-1]) !== label) && <h2>{label}</h2>}
             <LibraryItem item={note} show={showItem}>
               <button className="row" data-item={note.id} aria-current={note.id === selected}
-                draggable={!navigator.maxTouchPoints && !trash && !note.protection} onClick={() => {
+                draggable={!navigator.maxTouchPoints && !trash} onClick={() => {
                 if(note.protection) run('unlock',note)
                 else {setSelected(note.id); navigate('editor')}
               }}>
