@@ -249,7 +249,7 @@ Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerec
 
 ### Einzelne geprüfte Builds bereitstellen
 
-Für alle Plattformen gilt die [feste Downloadadresse](AGENTS.md). Bei jeder Buildmeldung ausschließlich die feste Downloadseite verlinken und die dort geprüfte Buildnummer je Plattform angeben.
+Ein Buildauftrag umfasst Android, iOS, macOS, Windows und Web mit derselben Buildnummer, sofern der Auftrag nicht ausdrücklich einzelne Plattformen vorgibt. Geprüfte Pakete können nacheinander erscheinen. Zum Abschluss alle fünf Downloads und die laufende Web-App mit `node tests/downloads.mjs <Buildnummer>` prüfen. Bei jeder Buildmeldung ausschließlich die [feste Downloadseite](AGENTS.md) verlinken und die dort geprüfte Buildnummer je Plattform angeben.
 
 Für freigegebene Testpakete die [feste Downloadseite](https://ebeneezer.github.io/dementia/) verwenden. Das Werkzeug [publish_downloads.py](scripts/publish_downloads.py) übernimmt Android nach dem Update-Test im Emulator, iOS nach der Prüfung von ARM64-IPA und Simulator, Mac nach dem erfolgreichen App-Test und Windows aus der geprüften Windows-Vorschau. Beim Webpaket prüft es die Offline-Dateiliste und den Wechsel vom letzten gemeinsamen Build mit einer lokalen Testnotiz. Die Browserprüfungen des neuen Builds vorab ausführen. Die folgenden Aufrufe sind unabhängig voneinander möglich.
 

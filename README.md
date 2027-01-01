@@ -10,7 +10,7 @@ Dementia is a free, offline-first notes app for **macOS, Windows, Android, iOS a
 
 **[Download Dementia for Android, iOS, Mac, Windows and the web](https://ebeneezer.github.io/dementia/)**
 
-Bookmark this page in your regular browser. It always lists the latest verified build for each platform. The build number appears on the page and in the filename. Downloads come directly from GitHub without signing in. The page refreshes when you return to it. Each platform can receive updates independently.
+Bookmark this page in your regular browser. It always lists the latest verified build for each platform. The build number appears on the page and in the filename. Downloads come directly from GitHub without signing in. The page refreshes when you return to it. Each build covers Android, iOS, macOS, Windows and Web. Versions may differ briefly while platform tests finish.
 
 Use test data and keep your local data and keys when upgrading. Install the Android ARM64 preview over the previous version. The unsigned iPhone and iPad IPA requires iOS or iPadOS 18 or later and a matching Apple signing identity and provisioning profile. The Apple Silicon app is ad hoc signed and has not been notarized. The unsigned Windows x64 installer requires WebView2. Serve the extracted web archive at the root of an HTTPS site or on localhost and keep the same browser profile and origin after upgrades.
 
