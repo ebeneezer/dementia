@@ -11,6 +11,7 @@ import type {Store} from './storage'
 import type {Attachment} from './model'
 import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
 import {dialogType,drawPreview,mediaPlayer,previewType,readTextPreview} from './preview'
+import {recordingTimeline} from './recording'
 import {previewPdf} from './previewPdf'
 import {saveFile,shareFile} from './files'
 import {android,iosApp,windowsApp} from './platform'
@@ -288,11 +289,13 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
       const mic=new MediaRecorder(stream)
       const chunks:Blob[]=[]
       mic.ondataavailable=event=>chunks.push(event.data)
-      mic.onstop=()=>{
+      mic.onstop=async()=>{
         mic.stream.getTracks().forEach(t=>t.stop())
+        const type=mic.mimeType || chunks[0]?.type || 'audio/webm'
+        const file=await recordingTimeline(new File(chunks,type.includes('mp4')?'Audio.m4a':'Audio.webm',{type}))
+        if(!mic.onstop) return
         setRecorder(undefined)
-        if(!ed.isDestroyed && chunks.some(chunk=>chunk.size)) void insertFiles(ed,actions,[new File(chunks,
-          'Audio.'+(mic.mimeType.includes('mp4')?'m4a':'webm'),{type:mic.mimeType})])
+        if(!ed.isDestroyed && file.size) void insertFiles(ed,actions,[file])
         else actions.error(t('Aufnahme nicht möglich. Bitte Mikrofonzugriff prüfen.'))
       }
       mic.start()
@@ -457,7 +460,10 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
         const media=mediaPlayer(kind,blob.type)
         media.controls=true
         if(media instanceof HTMLVideoElement) media.playsInline=true
-        const url=URL.createObjectURL(blob)
+        // Existing notes keep the original bytes for export and sync.
+        const playback=kind==='audio' ? await recordingTimeline(blob,signal) : blob
+        if(signal.aborted) return
+        const url=URL.createObjectURL(playback)
         signal.addEventListener('abort',()=>{
           media.pause()
           media.removeAttribute('src')
