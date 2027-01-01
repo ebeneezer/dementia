@@ -3,7 +3,10 @@ import {base64,unbase64} from './binary'
 import {android,macApp,windowsApp} from './platform'
 import {german,t} from './language'
 
-const method=windowsApp?'Windows Hello':macApp?'Touch ID':android?t('Biometrie'):t('Passkey')
+// iPadOS can advertise a desktop Mac user agent in Safari.
+const macBrowser=!isTauri() && navigator.maxTouchPoints<=1 &&
+  (/^Mac/.test(navigator.platform) || /Macintosh/.test(navigator.userAgent))
+const method=windowsApp?'Windows Hello':macApp || macBrowser?'Touch ID':android?t('Biometrie'):t('Passkey')
 export const unlockLabel=german?method+' auf diesem Gerät':'Use '+method+' on this device'
 export const unlockSetting='dementia.locks.systemUnlock'
 const passkeyPrefix='dementia.passkey.'
@@ -13,17 +16,16 @@ const passkeyPrefix='dementia.passkey.'
 export function systemUnlockEnabled() {
   const saved=localStorage.getItem(unlockSetting)
   if(saved!==null) return saved==='on'
-  if(isTauri()) return true
+  if(isTauri() || macBrowser && hasWebAuthn()) return true
   for(let i=0;i<localStorage.length;i++) {
     if(localStorage.key(i)?.startsWith(passkeyPrefix)) return true
   }
   return false
 }
 
-async function supportsPasskeys() {
-  return !!window.PublicKeyCredential &&
-    !!(await PublicKeyCredential.getClientCapabilities?.())?.['extension:prf'] &&
-    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+function hasWebAuthn() {
+  return window.isSecureContext && !!window.PublicKeyCredential &&
+    typeof navigator.credentials?.create==='function' && typeof navigator.credentials?.get==='function'
 }
 
 type Operation='status'|'save'|'read'|'delete'
@@ -50,7 +52,9 @@ async function web(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>) {
   if(action==='delete') { localStorage.removeItem(name); return 'ok' }
   const saved=localStorage.getItem(name)
   if(action==='status') {
-    if(!await supportsPasskeys()) return ''
+    // A capabilities report can omit PRF even on a working platform.
+    // Keep the click's user activation and require actual PRF output below.
+    if(!hasWebAuthn()) return ''
     return saved?'saved':'available'
   }
   const input=new TextEncoder().encode(name)
@@ -61,7 +65,8 @@ async function web(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>) {
     const credential=await navigator.credentials.create({publicKey:{
       challenge:random(),rp:{name:'Dementia'},user:{id:random(),name:'Dementia',displayName:'Dementia'},
       pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
-      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},extensions,
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',
+        residentKey:'required'},extensions,
     }}) as PublicKeyCredential
     id=base64(new Uint8Array(credential.rawId))
     result=credential.getClientExtensionResults().prf
@@ -74,7 +79,7 @@ async function web(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>) {
     }}) as PublicKeyCredential
     result=credential.getClientExtensionResults().prf
   }
-  if(!result?.results) throw Error('prf')
+  if(result?.results?.first?.byteLength!==32) throw Error('prf')
   const wrapping=await crypto.subtle.importKey('raw',result.results.first,'AES-GCM',false,['encrypt','decrypt'])
   if(action==='save') {
     const iv=crypto.getRandomValues(new Uint8Array(12))

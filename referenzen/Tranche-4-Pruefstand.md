@@ -1,5 +1,11 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Touch ID im Mac-Browser ab Web-Build 4014
+
+Unter macOS startet der Browser beim Sperren und beim Öffnen einer gekoppelten Sperre direkt die Passkey-Abfrage. Eine frühere ausdrückliche Auswahl gilt weiter. Der Browser entscheidet über Dialog und Benutzerprüfung. Beim ersten Zugriff benötigt eine gekoppelte Sperre die Verbindung zum Bestand. Danach reicht der lokal gebundene Passkey auch offline.
+
+Die App fordert einen Plattformauthentifikator mit Benutzerprüfung an. Sie prüft das Ergebnis der [WebAuthn-PRF-Erweiterung](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API/WebAuthn_extensions) auch dann, wenn der Browser vorab keine Fähigkeiten meldet. Ohne dieses Ergebnis entsteht keine neue Sperre. Chromium mit virtuellem Plattformauthentifikator prüft die Kopplung, den Offline-Neustart und den Wechsel zur manuellen Eingabe. In WebKit und Chromium wird ein fehlendes PRF-Ergebnis simuliert. Die physische Sensorprüfung in Safari bleibt offen.
+
 ## 1. Januar 2027 · Systemfreigabe ohne Passwortdialog ab Build 4013
 
 - Der Schalter in den Listenoptionen wählt die Eingabe für alle Notizen und Ordner auf diesem Gerät. Ist er eingeschaltet, öffnet die App auch bei einem Abbruch, einer fehlgeschlagenen Prüfung oder einem fehlenden Geräteschlüssel kein Passwortfeld. Ohne Geräteschlüssel bei einer älteren Sperre die Systemfreigabe zur manuellen Eingabe ausschalten. Das bisherige Passwort und vorhandene Sperrcodes bleiben erhalten.

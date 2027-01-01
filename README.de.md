@@ -18,7 +18,7 @@ Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die 
 
 **Build 3010 und ältere Versionen können geschützte Einträge nicht lesen.** Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
 
-Unter **Notizen → … (Listenoptionen)** stellen Sie die Freigabe für alle Notizen und Ordner auf diesem Gerät ein. Auf dem Mac heißt die Option **Touch ID auf diesem Gerät**, unter Windows **Windows Hello auf diesem Gerät**, unter Android **Biometrie auf diesem Gerät**. In der App ist sie standardmäßig aktiv. Im Browser können Sie **Passkey auf diesem Gerät** einschalten. Die Einstellung bleibt lokal.
+Unter **Notizen → … (Listenoptionen)** stellen Sie die Freigabe für alle Notizen und Ordner auf diesem Gerät ein. Auf dem Mac heißt die Option **Touch ID auf diesem Gerät**, unter Windows **Windows Hello auf diesem Gerät**, unter Android **Biometrie auf diesem Gerät**. In der App ist sie standardmäßig aktiv. Im Mac-Browser ist **Touch ID auf diesem Gerät** ab Web-Build 4014 bei vorhandener WebAuthn-Schnittstelle voreingestellt. Ein ausdrücklich gesetztes Aus bleibt erhalten. Der Browser verwaltet den Passkey und bestimmt den Systemdialog. In anderen Browsern können Sie **Passkey auf diesem Gerät** einschalten. Die Einstellung bleibt lokal.
 
 Ist die Systemfreigabe eingeschaltet, bleibt die Passworteingabe ausgeschaltet. Auf dem Mac schließen Sie die Touch-ID-Abfrage ab macOS 12 per Außenklick oder Escape. Bei Abbruch oder fehlgeschlagener Prüfung bleibt der Eintrag gesperrt. Zum Öffnen mit einem alten Passwort oder Sperrcode schalten Sie die Systemfreigabe in den Listenoptionen aus. Ihre gespeicherten Geräteschlüssel bleiben erhalten.
 

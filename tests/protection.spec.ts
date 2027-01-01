@@ -547,3 +547,74 @@ test('D-15 · Ein Passkey-Schalter für Ordner und separat gesperrte Notizen',as
   await expect(paper(p)).toContainText(title)
   expect(events).toEqual(['used','used'])
 })
+
+test('D-15 · Mac-Browser startet den Plattform-Passkey direkt für eine gekoppelte Sperre',async({page:a,browser,browserName})=>{
+  test.skip(browserName!=='chromium','Virtueller WebAuthn-Authentifikator über CDP')
+  const s3=await startBucket()
+  const b=await browser.newPage({locale:'de-DE'})
+  try {
+    await b.addInitScript(()=>{
+      Object.defineProperty(navigator,'platform',{value:'MacIntel'})
+      Object.defineProperty(PublicKeyCredential,'getClientCapabilities',{value:undefined})
+    })
+    const cdp=await b.context().newCDPSession(b)
+    await cdp.send('WebAuthn.enable')
+    await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{
+      protocol:'ctap2',ctap2Version:'ctap2_1',transport:'internal',hasResidentKey:true,hasUserVerification:true,
+      isUserVerified:true,hasPrf:true,hasHmacSecret:true,automaticPresenceSimulation:true,
+    }})
+    let created=0,used=0
+    cdp.on('WebAuthn.credentialAdded',()=>created++)
+    cdp.on('WebAuthn.credentialAsserted',()=>used++)
+    await configure(a,s3.endpoint)
+    await a.getByLabel('Gerätename',{exact:true}).fill('Mac')
+    await button(a,'Gerät freigeben').click()
+    const pairing=await a.getByLabel('Gerätecode',{exact:true}).inputValue()
+    await button(a,'Fertig').click()
+    await write(a)
+    await connected(a)
+    await configure(b,s3.endpoint,pairing)
+    await connected(b)
+    await button(b,'Fertig').click()
+    await expect(paper(b)).toContainText(title)
+    await lock(a,row(a))
+    await expect(row(b)).toContainText('Gesperrte Notiz')
+    await connected(b)
+    await row(b).click()
+    await expect(paper(b)).toContainText(title)
+    expect(created).toBe(1)
+    used=0
+    await b.context().setOffline(true)
+    await b.reload()
+    await row(b).click()
+    await expect(paper(b)).toContainText(title)
+    expect(used).toBe(1)
+    await menu(b,row(b),'Jetzt sperren')
+    await button(b,'Listenoptionen').click()
+    const toggle=b.getByRole('checkbox',{name:'Touch ID auf diesem Gerät'})
+    await expect(toggle).toBeChecked()
+    await toggle.click()
+    await b.reload()
+    await unlock(b,row(b))
+    await expect(paper(b)).toContainText(title)
+    expect(used).toBe(1)
+  } finally {await b.close();s3.server.close();s3.server.closeAllConnections()}
+})
+
+test('D-15 · Mac-Browser ohne PRF-Ergebnis legt keine Sperre an',async({page:p})=>{
+  await p.addInitScript(()=>{
+    Object.defineProperty(navigator,'platform',{value:'MacIntel'})
+    Object.defineProperty(window,'PublicKeyCredential',{value:{}})
+    Object.defineProperty(navigator,'credentials',{value:{
+      create:async()=>({rawId:new Uint8Array([5,4,3]).buffer,getClientExtensionResults:()=>({})}),
+      get:async()=>null,
+    }})
+  })
+  await p.goto('/')
+  await write(p)
+  await menu(p,row(p),'Sperren')
+  await expect(p.getByRole('alert')).toContainText('Passkey mit PRF nicht verfügbar.')
+  await expect(paper(p)).toContainText(title)
+  await expect(p.getByLabel('Passwort',{exact:true})).toHaveCount(0)
+  expect(await p.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('dementia.passkey.')))).toBe(false)
+})
