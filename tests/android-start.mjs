@@ -16,6 +16,12 @@ const seed = mode === '--seed'
 // new note on the first successful launch, then read it back on the second.
 const recovery = mode === '--recover'
 assert(apk && (!mode || seed || recovery), 'node tests/android-start.mjs <APK> [--seed|--recover]')
+// The previous APK is an immutable upgrade fixture and may contain DWARF.
+// Reject new previews with embedded Rust debug information before installing.
+if(process.env.CI && !seed && basename(apk)==='candidate.apk') {
+  const library=execFileSync('unzip',['-p',apk,'lib/arm64-v8a/libdementia_app.so'],{maxBuffer:256*1024*1024})
+  assert(!library.includes(Buffer.from('.debug_info\0')), 'Rebuild with CARGO_PROFILE_DEV_DEBUG=0')
+}
 const serial = process.env.ANDROID_SERIAL
 assert.match(serial ?? '', /^emulator-\d+$/, 'ANDROID_SERIAL des Testemulators angeben')
 const pkg = 'io.github.ebeneezer.dementia'
