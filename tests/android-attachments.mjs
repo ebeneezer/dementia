@@ -108,3 +108,22 @@ export async function attachments(page,adb,afterRestart) {
   assert.equal(await page.locator('aside[role=alert]').count(),0)
   console.log('Dateiauswahl, JPEG, zwei verschlüsselte Blöcke OK',afterRestart?'nach Neustart':'nach Einfügen')
 }
+
+// Test the installed WebView even on the emulator without a microphone.
+// The native gallery has already run. Supply a synthetic, mis-timed WebM
+// to the attachment input without launching a second system picker.
+export async function checkAudio(page) {
+  const {webm}=await import('./recording-fixture.mjs')
+  const input=page.locator('.attachTool input')
+  await input.evaluate(el=>el.addEventListener('click',e=>e.preventDefault(),{once:true}))
+  await page.locator('.attachTool button.action').click()
+  await page.getByRole('menuitem',{name:/Attach File|Datei anhängen/i}).click()
+  await input.setInputFiles({name:'Audio.webm',mimeType:'audio/webm',buffer:webm(11_727_844)})
+  await page.locator('.attachment .audioPlay').click()
+  const audio=page.locator('.fileDisplay audio')
+  await audio.evaluate(el=>{el.preload='auto';el.load()})
+  await expect.poll(()=>audio.evaluate(el=>el.duration),{timeout:10000}).toBeCloseTo(3.48,2)
+  await page.locator('.attachmentViewer .fullscreenExit').click()
+  await expect(page.locator('.attachmentViewer')).toHaveCount(0)
+  console.log('Android installed WebView: WebM start offset removed, 3.48 s')
+}

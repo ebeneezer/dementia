@@ -1,5 +1,5 @@
 import {androidLock} from './android-lock.mjs'
-import {attachments} from './android-attachments.mjs'
+import {attachments,checkAudio} from './android-attachments.mjs'
 // Exercise the packaged ARM64 app, including Activity, WebView and Keystore.
 // Only use an offline, disposable phone emulator. No pm clear or uninstall.
 import {scan} from './android-scan.mjs'
@@ -161,6 +161,7 @@ async function start(create,offline=false) {
       await scan(page,offline,checkMedia)
       await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
       if(checkMedia) await attachments(page,adb,offline)
+      if(offline && build>=5007) await checkAudio(page)
       if(offline && build>=4002) await androidLock(page,adb)
       if(offline && build>=5000) await oneNote(page)
     }

@@ -47,6 +47,45 @@ test.beforeEach(async({page})=>{
   await page.evaluate(async()=>{ await navigator.serviceWorker.ready })
 })
 
+test('Web · Ordnerzähler bleiben in beiden Seitenleisten und neben den Optionen lesbar',async({page,context})=>{
+  const checkCounts=async()=>{
+    const counts=page.locator('.folders .folder[data-item] small')
+    await expect(counts).toHaveText(['2','0','2','1','0'])
+    // A clipped 1px element still passes Playwright's visibility check.
+    for(const count of await counts.all()) {
+      await expect(count).toBeVisible()
+      await expect(count).toHaveCSS('clip-path','none')
+      expect((await count.boundingBox())!.width).toBeGreaterThan(4)
+    }
+    await expect(page.locator('.allNotes small')).toHaveText('5')
+    const row=folder(page,'Notizen')
+    await row.hover()
+    const count=row.locator('small')
+    await expect(count).toBeVisible()
+    const options=action(page,'Optionen für Notizen')
+    const box=(await count.boundingBox())!
+    expect(box.x+box.width).toBeLessThanOrEqual((await options.boundingBox())!.x)
+  }
+  await page.setViewportSize({width:900,height:650})
+  await page.mouse.move(890,12)
+  await checkCounts()
+  await action(page,'Ordnerleiste fixieren').click()
+  await action(page,'Ordner').click()
+  await context.setOffline(true)
+  await page.reload()
+  await checkCounts()
+  await folder(page,'Kuchen').click()
+  const summary=page.locator('.listTitle small')
+  await expect(summary).toHaveText('2 Notizen')
+  await expect(summary).toHaveCSS('clip-path','none')
+  await action(page,'Notiz löschen').click()
+  await expect(summary).toHaveText('1 Notiz')
+  await action(page,'Ordner').click()
+  await expect(folder(page,'Kuchen').locator('small')).toHaveText('1')
+  await expect(page.locator('.allNotes small')).toHaveText('4')
+  await expect(page.locator('.trash small')).toHaveText('2')
+})
+
 test('Web · Neuladen behält leere Ordner, Unterordner und Sonderansichten auch offline',async({page,context})=>{
   const title=page.locator('.listTitle strong')
   const editor=page.locator('.editor .tiptap')

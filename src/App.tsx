@@ -226,19 +226,22 @@ export default function App({ store }: { store: Store }) {
   // Only explicitly trashed folders have their own row. Their children
   // return with the parent when the folder is restored.
   const trashedFolders = folders.filter(f => f.trashed)
-  const trashCount = trashedFolders.length + notes.filter(inTrash).length
   const visibleFolders = trash ? trashedFolders.filter(f => !query || f.name.toLocaleLowerCase().includes(query)) : []
   // Count each matching note once at its root. Only opening that root reveals
   // the individual hits, even if a branch had been collapsed before searching.
-  const counts = useMemo(() => {
-    const result = new Map<string,number>()
+  const {counts,activeNotes} = useMemo(() => {
+    const counts = new Map<string,number>()
+    let activeNotes = 0
     for (const note of notes) {
-      if (inTrash(note) || (folderQuery && !matches(note,folderQuery))) continue
+      if (inTrash(note)) continue
+      activeNotes++
+      if (folderQuery && !matches(note,folderQuery)) continue
       const id = folderQuery ? tree.path(note.folder)[0]?.id : note.folder
-      if (id) result.set(id,(result.get(id) ?? 0)+1)
+      if (id) counts.set(id,(counts.get(id) ?? 0)+1)
     }
-    return result
+    return {counts,activeNotes}
   }, [notes,tree,folderQuery])
+  const trashCount = trashedFolders.length + (notes.length - activeNotes)
   const collect = (term: string, root?: string, deleted = trash) => notes.filter(n => inTrash(n) === deleted &&
     (term ? (!root || tree.within(n.folder,root)) && matches(n,term) : deleted || allNotes || n.folder === folder.id)).sort(pinnedFirst(sort))
   const visible = useMemo(() => collect(query,scoped ? folder.id : undefined), [notes,folder,allNotes,query,scoped,sort,tree,trash])
@@ -1057,8 +1060,10 @@ export default function App({ store }: { store: Store }) {
         {searchScope !== 'notes' && search && <button aria-label={t('Ordnersuche löschen')} onClick={() => filter('')}><X /></button>}
       </label>}
       <div className="folderRows" ref={folderRows}>
-        {web ? !folderQuery && <button className="allNotes" data-drop-root={rootTarget} aria-current={allNotes && !query} onClick={() => chooseFolder('all')}>
-          <FolderSymbol/><span>{rootTarget ? t('Oberste Ebene') : t('Alle Notizen')}</span>
+        {web ? !folderQuery && <button className="allNotes" data-drop-root={rootTarget} aria-current={allNotes && !query}
+          aria-labelledby="allNotesLabel" aria-describedby={rootTarget ? undefined : 'allNotesCount'} onClick={() => chooseFolder('all')}>
+          <FolderSymbol/><span id="allNotesLabel">{rootTarget ? t('Oberste Ebene') : t('Alle Notizen')}</span>
+          {!rootTarget && <small id="allNotesCount">{activeNotes}</small>}
         </button> : <h3 data-drop-root={rootTarget}>{rootTarget ? t('Oberste Ebene') : sync.connection ? 'Dementia Cloud' : t('Auf diesem Gerät')}</h3>}
         {folderQuery && !counts.size && <div className="empty">{t('Keine Treffer')}</div>}
         {tree.live.map(({folder:f,depth}) => {
@@ -1076,7 +1081,7 @@ export default function App({ store }: { store: Store }) {
               style={{paddingLeft: web ? 24 + depth*10 : (parent ? 23 : 10) + depth*14}}
               aria-current={!trash && !allNotes && f.id === folder.id && (!term || scoped)} onClick={() => f.protection?run('unlock',f):chooseFolder(f,'list',!!folderQuery)}>
               {lockSymbol(f)??<FolderSymbol/>}
-              <span>{f.name}</span><small className={browsingFolders && !folderQuery ? 'visuallyHidden' : undefined}>{f.protection?'':counts.get(f.id) ?? 0}</small>
+              <span>{f.name}</span><small>{f.protection?'':counts.get(f.id) ?? 0}</small>
               {mobile && <ChevronRight/>}
             </button>
             {creating && <div className="folderDraft" style={{paddingLeft:web ? 34 + depth*10 : 24 + depth*14}}>
@@ -1124,7 +1129,7 @@ export default function App({ store }: { store: Store }) {
             {!sidebar && (web ? <Action label={t('Ordner')} onClick={() => navigate('folders')}><ChevronLeft/></Action>
               : <Action label={t('Seitenleiste einblenden')} onClick={() => setSidebar(true)}><PanelLeft /></Action>)}
             <div className="listTitle"><strong>{web && !sidebar && activeFolder && lockSymbol(folder)}{listTitle}</strong>
-              <small>{summary}</small></div>
+              {!(web && activeFolder && folder.protection) && <small>{summary}</small>}</div>
           </>}
         <span className="spacer" />
         {trash && !query && trashCount>0 &&
