@@ -80,7 +80,7 @@ try {
     curl.exe -fsSL --retry 3 'https://raw.githubusercontent.com/msiemens/onenote.rs/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates/parser/tests/samples/onenote-2016/OneWithFileData.one' -o $document
     $docHash = '26ec59da7bb81c48e8f41554d06d381b53f88166727eed231baa665d9833266e'
     if ((Get-FileHash $document).Hash -ne $docHash) { throw 'Unexpected OneNote document' }
-    foreach ($phase in 'project\','pairing','media','capture','onenote','ocr') {
+    foreach ($phase in 'project','pairing','media','capture','onenote','ocr') {
         if (Test-Path $records) { Move-Item $records "$env:RUNNER_TEMP\before-$phase" }
         try {
             node tests/windows.mjs $exe $phase
