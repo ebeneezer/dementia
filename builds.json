@@ -18,9 +18,9 @@
     "sha256": "2c95d7b1c319041c90b03925c15f9a286c0242bb8d6b5d3b7625e3299c1e7a0a"
   },
   "web": {
-    "build": 4007,
-    "name": "Dementia-4007-Web.zip",
-    "size": 3586313,
-    "sha256": "e6bf31f966175064b40df032cbc67fc783a50b60f0e035b225add71d44cc5274"
+    "build": 4009,
+    "name": "Dementia-4009-Web.zip",
+    "size": 3586011,
+    "sha256": "17d0ef618b68bf796d8b8e534f90ba2ee140209edb1bb1d5bc45abd438a7ce96"
   }
 }
