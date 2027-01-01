@@ -4,7 +4,7 @@ import type {Editor} from '@tiptap/core'
 import {CellSelection, moveTableColumn, moveTableRow, selectedRect, TableMap} from '@tiptap/pm/tables'
 import {TextSelection} from '@tiptap/pm/state'
 import {Bold, Check, ChevronDown, ChevronUp, Ellipsis, EllipsisVertical, Highlighter, IndentDecrease,
-  IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, RotateCcw, Strikethrough, Type, Underline, X} from 'lucide-react'
+  IndentIncrease, Italic, List, ListChecks, ListMinus, ListOrdered, RotateCcw, Strikethrough, Type, Underline} from 'lucide-react'
 import {appleKeys, changeIndent, listKeys, setStyle, toggleList} from './editor'
 import {colors, fonts, sizes, textColors, type Color, type List as ListType, type Style, type TextColor} from './model'
 
@@ -55,8 +55,7 @@ export function FormatPanel({editor, mobile, close}: {editor: Editor; mobile: bo
     <button type="button" key={label} title={label} aria-label={label} aria-pressed={pressed} disabled={disabled}
       onClick={run}>{icon}</button>
   return <div ref={panel} className="formatPanel" role="group" aria-label="Format" onMouseDown={e => e.preventDefault()}>
-    {mobile && <div className="panelHeading"><strong>Format</strong><span className="spacer"/>
-      {tool(t('Format schließen'), <X/>, () => close(true))}</div>}
+    {mobile && <div className="panelHeading"><strong>Format</strong></div>}
     <div className="styleOptions" role="group" aria-label={t('Absatzstile')}>
       {styles.map(([id,label]) => {
         const list = id === 'bullet' || id === 'dash' || id === 'number'

@@ -1,3 +1,4 @@
+import {Dialog} from './Dialog'
 import {t,locale} from './language'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {createPortal} from 'react-dom'
@@ -5,7 +6,7 @@ import {Node,type Editor} from '@tiptap/core'
 import {Plugin,PluginKey,NodeSelection,TextSelection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import {closeHistory} from '@tiptap/pm/history'
-import {Camera,Video,ScanLine,ScanText,Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,X,Check,FileText,Scan,ZoomIn,ZoomOut} from 'lucide-react'
+import {Camera,Video,ScanLine,ScanText,Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,Check,FileText,Scan,ZoomIn,ZoomOut} from 'lucide-react'
 import type {Store} from './storage'
 import type {Attachment} from './model'
 import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
@@ -310,14 +311,14 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
         if(picker.files?.[0]===files[0]) picker.value=''
       }
     }}/>
-    {recorder ? <dialog ref={recording} className="fileDialog" aria-label={t('Audio aufnehmen')}
+    {recorder ? <Dialog ref={recording} className="fileDialog" aria-label={t('Audio aufnehmen')}
       onCancel={cancelRecording}>
       <h2><Mic/> {t('Audio aufnehmen')}</h2>
       <div className="viewerActions">
         <button onClick={()=>{if(recorder.state!=='inactive') recorder.stop()}}><Square/>{t('Aufnahme beenden')}</button>
-        <button onClick={cancelRecording}><X/>{t('Abbrechen')}</button>
+        <button onClick={cancelRecording}>{t('Abbrechen')}</button>
       </div>
-    </dialog> :
+    </Dialog> :
       <button className="action" disabled={disabled} aria-label={t('Anhängen')} title={t('Anhängen')} aria-expanded={menu}
         onMouseDown={e=>e.preventDefault()} onClick={()=>setMenu(!menu)}><Paperclip/></button>}
     {menu && <><div className="scrim" onClick={()=>setMenu(false)}/>
@@ -510,11 +511,10 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
   const editing=!readonly && mode==='rename'
   const overlay=!readonly && (mode==='share' || mode==='remove')
   const nameBreak=Math.min(split,Math.max(1,file.name.length-12))
-  const viewer=<dialog ref={ref} className="fileDialog attachmentViewer" data-readonly={readonly} aria-label={t('Anhang')}
+  const viewer=<Dialog ref={ref} className="fileDialog attachmentViewer" data-readonly={readonly} aria-label={t('Anhang')}
     onCancel={e=>{e.preventDefault();e.stopPropagation();cancel()}}>
     <form className="viewerTitle" inert={overlay} onSubmit={e=>{e.preventDefault();if(editing && name.trim()) change()}}>
-      <button type="button" aria-label={editing?t('Abbrechen'):t('Fertig')} title={editing?t('Abbrechen'):t('Schließen')}
-        onClick={cancel}><X/></button>
+      <button type="button" className="fullscreenExit" onClick={cancel}>{editing?t('Abbrechen'):t('Fertig')}</button>
       {editing ? <>
         <input ref={rename} aria-label={t('Anhang umbenennen')} value={name} onChange={e=>setName(e.target.value)}
           autoCapitalize="off" spellCheck={false} enterKeyHint="done"/>
@@ -578,9 +578,9 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
           <p>{t('Anhang entfernen?')}</p>
           <button className="danger" onClick={()=>change(true)}><Trash2/>{t('Entfernen')}</button>
         </>}
-        <button autoFocus={mode==='remove'} onClick={cancel}><X/>{t('Abbrechen')}</button>
+        <button autoFocus={mode==='remove'} onClick={cancel}>{t('Abbrechen')}</button>
       </div>
     </div>}
-  </dialog>
+  </Dialog>
   return readonly ? createPortal(viewer,document.body) : viewer
 }

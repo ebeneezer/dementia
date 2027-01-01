@@ -1,7 +1,7 @@
 import {t} from './language'
 import { useEffect, useState } from 'react'
 import { isTauri } from '@tauri-apps/api/core'
-import { X } from 'lucide-react'
+import {Notice} from './Dialog'
 
 async function prepareOffline(watch: (registration: ServiceWorkerRegistration) => void) {
   if (isTauri()) return
@@ -71,13 +71,11 @@ export function OfflineNotice() {
     return ()=>{active=false;cleanup()}
   }, [])
 
-  if (update) return <aside role="status">
+  if (update) return <Notice role="status" dismiss={()=>setUpdate(false)}>
     <div><strong>{t('Update bereit.')}</strong> {t('Schließen Sie alle Dementia-Tabs und öffnen Sie die Web-App erneut.')}</div>
-    <button aria-label={t('Hinweis schließen')} onClick={()=>setUpdate(false)}><X/></button>
-  </aside>
+  </Notice>
   if (!message) return null
-  return <aside id="offline-error" role="alert">
+  return <Notice dismiss={()=>setMessage(undefined)} id="offline-error" role="alert">
     <div><strong>{t('Offline-Start nicht verfügbar.')}</strong> {message}</div>
-    <button aria-label={t('Hinweis schließen')} onClick={() => setMessage(undefined)}><X /></button>
-  </aside>
+  </Notice>
 }

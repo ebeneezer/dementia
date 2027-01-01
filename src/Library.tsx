@@ -1,3 +1,4 @@
+import {Dialog} from './Dialog'
 import {german,t} from './language'
 import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react'
 import {LockKeyhole,LockKeyholeOpen,FileText,FileDown,Check, ChevronRight, Copy, Ellipsis, FolderInput, FolderPlus, Pencil, Pin, PinOff, RotateCcw, Share, Trash2} from 'lucide-react'
@@ -167,7 +168,7 @@ export function LibraryDialog({prompt,tree,close,apply}:{
     ref.current!.showModal()
     ref.current!.querySelector('input')?.select()
   }, [])
-  return <dialog ref={ref} aria-label={heading} onCancel={close}>
+  return <Dialog ref={ref} aria-label={heading} onCancel={close}>
     <form onSubmit={e => {
       e.preventDefault()
       if (move || remove || name.trim()) apply(name.trim())
@@ -187,5 +188,5 @@ export function LibraryDialog({prompt,tree,close,apply}:{
         </button>
       </div>
     </form>
-  </dialog>
+  </Dialog>
 }

@@ -1,3 +1,4 @@
+import {Dialog} from './Dialog'
 import {t,locale,german} from './language'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Cloud, KeyRound, Plus, ScanLine, Smartphone, Trash2 } from 'lucide-react'
@@ -131,7 +132,7 @@ export function SyncDialog({sync,close,inspect,encode,compare}:{
       placeholder={t('z. B. Android')} autoComplete="off"/></label>
     <button disabled={sync.enrolling} className="wide">{mode==='manual'?t('Code erstellen'):t('Gerät freigeben')}</button>
   </form>
-  return <dialog className="syncDialog" aria-label={t('Abgleich')} ref={ref}
+  return <Dialog className="syncDialog" aria-label={t('Abgleich')} ref={ref}
     onCancel={e => { if (busy) e.preventDefault(); else close() }}>
     <h2><Cloud/> {mode==='request'?t('Gerät hinzufügen'):mode==='scan'?t('Code scannen'):
       mode==='manual'||mode==='pair'?t('Ohne Kamera'):mode==='wait'||mode==='connecting'?t('Gerät verbinden'):t('Abgleich')}</h2>
@@ -315,5 +316,5 @@ export function SyncDialog({sync,close,inspect,encode,compare}:{
       </>}
     </fieldset>
     {problem && <p role="alert">{problem}</p>}
-  </dialog>
+  </Dialog>
 }

@@ -1,3 +1,4 @@
+import {Dialog} from './Dialog'
 import {t} from './language'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {archive,inspectArchive} from './archive'
@@ -47,7 +48,7 @@ export function Backup({restore,sync,close}:{restore:boolean;sync:Sync;close:()=
         t('Sicherung fehlgeschlagen. Prüfen Sie, ob alle Originale lokal verfügbar sind und genügend Speicherplatz frei ist.'))
     } finally {setBusy(false)}
   }
-  return <dialog ref={dialog} className="backup" aria-label={heading} onCancel={e=>busy?e.preventDefault():close()}>
+  return <Dialog ref={dialog} className="backup" aria-label={heading} onCancel={e=>busy?e.preventDefault():close()}>
     <h2>{heading}</h2>
     <form onSubmit={e=>{e.preventDefault();void submit(e.currentTarget)}}>
       {blocked?<p>{t('Zum Wiederherstellen benötigen Sie einen leeren, unverbundenen Bestand. Vorhandene Notizen bleiben erhalten.')}</p>
@@ -66,5 +67,5 @@ export function Backup({restore,sync,close}:{restore:boolean;sync:Sync;close:()=
         {!blocked && <button className="primary" disabled={busy || waiting}>{busy?t('Bitte warten …'):verified?t('Wiederherstellen'):restore?t('Prüfen'):t('Sichern')}</button>}
       </div>
     </form>
-  </dialog>
+  </Dialog>
 }

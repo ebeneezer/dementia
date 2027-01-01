@@ -145,6 +145,7 @@ internal class LockEntry(private val activity: Activity) {
         (repeat ?: first).setOnEditorActionListener { _, action, _ ->
             if (action == EditorInfo.IME_ACTION_DONE) done.performClick() else false
         }
+        sheet.setCanceledOnTouchOutside(true)
         sheet.setContentView(ScrollView(c).apply { addView(body) })
         sheet.window?.apply {
             addFlags(WindowManager.LayoutParams.FLAG_SECURE)

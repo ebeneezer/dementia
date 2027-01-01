@@ -50,7 +50,7 @@ test('D-04 · Zertifikatsfehler beim Offline-Start lässt lokale Notizen nutzbar
   await page.goto('/')
   const alert = page.getByRole('alert')
   await expect(alert).toContainText('HTTPS-Zertifikat')
-  await action(page, 'Hinweis schließen').click()
+  await page.mouse.click(2,2)
   await expect(alert).toHaveCount(0)
   await startNote(page, 'Lokal gespeichert')
   await page.reload()
@@ -86,7 +86,7 @@ test('D-04 · fertiges Web-Update ankündigen und offene Eingabe behalten',async
   await page.evaluate(()=>window.dispatchEvent(new Event('simulate-update')))
   await expect(page.getByText('Update bereit.')).toBeVisible()
   await expect(page.locator('.ProseMirror')).toContainText('Entwurf vor dem Update')
-  await page.getByRole('button',{name:'Hinweis schließen'}).click()
+  await page.keyboard.press('Escape')
   await expect(page.getByText('Update bereit.')).toHaveCount(0)
 })
 
