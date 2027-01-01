@@ -22,5 +22,11 @@
     "name": "Dementia-4016-Web.zip",
     "size": 3588773,
     "sha256": "2324be3c60fd66a36f53a31a72278f3fdcebae4171c9ae43205d3b66b76ed0a0"
+  },
+  "ios": {
+    "build": 4016,
+    "name": "Dementia-4016-iOS.ipa",
+    "size": 11235862,
+    "sha256": "716cee23c6634391ad45a99a84ed4618fcf3a47cea4589d398810682ba0bddd0"
   }
 }
