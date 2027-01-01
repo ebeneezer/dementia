@@ -489,6 +489,24 @@ test('D-07 · im Leerlauf seltener abfragen und eine Tippfolge nur einmal übert
   await expect(editor(page)).toHaveText('Testnotiz 12345')
 })
 
+test('D-07 · bei fortlaufender Eingabe einen Zwischenstand und den letzten Stand senden',async({page,s3})=>{
+  await configure(page,s3.endpoint)
+  await close(page)
+  let writes=0
+  s3.server.on('request',req=>{
+    if(req.method==='PUT' && req.url?.includes('/records/')) writes++
+  })
+  await button(page,'Neue Notiz').click()
+  const text='abcdefghijklmnopqrstuvwx'.repeat(2)
+  await page.keyboard.type(text,{delay:125})
+  // No 500 ms pause yet. The five-second checkpoint must already have fired.
+  expect(writes).toBe(1)
+  await connected(page)
+  expect(writes).toBe(2)
+  await page.reload()
+  await expect(editor(page)).toHaveText(text)
+})
+
 test('D-12 · parallele Blöcke einer Datei, nur den fehlerhaften Block erneut senden',async({page,s3})=>{
   await configure(page,s3.endpoint)
   await close(page)
