@@ -18,8 +18,12 @@ Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die 
 
 **Build 3010 und ältere Versionen können geschützte Einträge nicht lesen.** Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
 
+Unter **Notizen → … (Listenoptionen)** stellen Sie die Freigabe für alle Notizen und Ordner auf diesem Gerät ein. Auf dem Mac heißt die Option **Touch ID auf diesem Gerät**, unter Windows **Windows Hello auf diesem Gerät**, unter Android **Biometrie auf diesem Gerät**. In der App ist sie standardmäßig aktiv. Im Browser können Sie **Passkey auf diesem Gerät** einschalten. Die Einstellung bleibt lokal.
+
+Wenn Sie die Option ausschalten, fragt Dementia direkt nach Passwort oder Sperrcode. Vorhandene Freigaben bleiben für das spätere Wiedereinschalten erhalten. Beim ersten Öffnen einer bisher nur mit Passwort geschützten Notiz oder eines solchen Ordners ist das bisherige Passwort zur Einrichtung erforderlich.
+
 1. Wählen Sie **Notiz sperren** im Menü der Notiz oder **Ordner sperren** in den Listenoptionen. Im Kontextmenü heißt der Befehl **Sperren**. Beenden Sie bestehende Freigaben vorher.
-2. Bei eingerichteter Biometrie startet die Systemfreigabe in der App direkt. Bewahren Sie den beim ersten Mal angezeigten Sperrcode getrennt vom Gerät auf. Er gilt für alle auf diesem Gerät mit Biometrie eingerichteten Sperren. Alternativ wählen Sie **Eigenes Passwort verwenden** und vergeben mindestens zwölf Zeichen. Im Browser benötigen Sie für neue Sperren ein Passwort.
+2. Bei eingeschalteter und eingerichteter Biometrie startet die Systemfreigabe in der App direkt. Bewahren Sie den beim ersten Mal angezeigten Sperrcode getrennt vom Gerät auf. Er gilt für alle auf diesem Gerät mit Biometrie eingerichteten Sperren. Alternativ wählen Sie **Eigenes Passwort verwenden** und vergeben mindestens zwölf Zeichen. Im Browser benötigen Sie für neue Sperren ein Passwort.
 3. Tippen Sie zum Öffnen auf den gesperrten Eintrag. Auf einem neuen Gerät oder nach Abbruch der Systemfreigabe geben Sie den Sperrcode oder das Passwort ein. **Beides lässt sich nicht zurücksetzen.** Der Wiederherstellungscode für den Abgleich öffnet keine Sperren. Eine separat gesperrte Notiz im Ordner braucht weiterhin ihre eigene Freigabe.
 4. **Jetzt sperren** schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
 
