@@ -24,9 +24,9 @@
     "sha256": "c210b87a30df8ed79e263975fce735b3ce005bb3bdd233d9093066d4ccf0e48b"
   },
   "ios": {
-    "build": 5000,
-    "name": "Dementia-5000-iOS.ipa",
-    "size": 11581508,
-    "sha256": "da7e1a27a1e3f625baf5a1f96ee86b8eb6bf0a5f6d133de5a43864b90476e70c"
+    "build": 5001,
+    "name": "Dementia-5001-iOS.ipa",
+    "size": 11581852,
+    "sha256": "bf8896c72a99c1073669fe733512fd6c68e8334846a1624f19d13c447a2431f2"
   }
 }
