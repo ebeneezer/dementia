@@ -90,7 +90,7 @@ test('D-12 · Textformate, falscher MIME-Typ, UTF-16 und alte Berichte',async({p
     const text=page.locator('.fileDisplay pre')
     await expect(text).toHaveText(index===1?'Grüße':index===2?'Größe,7':entry.buffer.toString() || 'Leere Datei.')
     await expect(text.locator('*')).toHaveCount(0)
-    await button(page,'Fertig').click()
+    await page.mouse.click(2,2)
   }
 })
 
@@ -135,10 +135,10 @@ test('D-12 · PDF offline durchscrollen, blättern und zoomen, Seiten außerhalb
   await expect(button(page,'Nächste Seite')).toBeDisabled()
   await button(page,'Vorherige Seite').click()
   await expect(pages).toContainText('5 / 6')
-  await button(page,'Fertig').click()
+  await page.mouse.click(2,2)
   await page.locator('.attachment').click()
   await expect(pages).toContainText('1 / 6')
-  await button(page,'Fertig').click()
+  await page.mouse.click(2,2)
   expect(errors).toEqual([])
 })
 
@@ -188,7 +188,7 @@ test('D-12 · Binärdateien, defektes PDF und Medien ohne Decoder lassen sich un
     const download=page.waitForEvent('download')
     await button(page,'Auf Gerät sichern').click()
     expect(readFileSync(await (await download).path()).equals(source.buffer)).toBe(true)
-    await button(page,'Fertig').click()
+    await page.mouse.click(2,2)
   }
 })
 
@@ -209,7 +209,7 @@ test('D-12 · Abbruch während des Ladens lässt die nächste Datei unverändert
   await page.locator('.attachment').first().click()
   await expect(page.locator('body')).toHaveAttribute('data-pending','yes')
   await expect(page.locator('.attachmentViewer [role=status]')).toBeVisible()
-  await button(page,'Fertig').click()
+  await page.mouse.click(2,2)
   await page.locator('.attachment').last().click()
   const text=page.locator('.fileDisplay pre')
   await expect(text).toHaveText('Zweiter Bericht')

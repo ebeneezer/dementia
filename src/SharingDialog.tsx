@@ -1,5 +1,6 @@
+import {Dialog} from './Dialog'
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react'
-import {Check,ChevronLeft,Clipboard,Copy,FileText,Folder,UserRoundPlus,UsersRound,X} from 'lucide-react'
+import {Check,ChevronLeft,Clipboard,Copy,FileText,Folder,UserRoundPlus,UsersRound} from 'lucide-react'
 import type {Editor} from '@tiptap/core'
 import {t} from './language'
 import {createEditor,receiveBlocks} from './editor'
@@ -40,11 +41,11 @@ const person=(id:string)=>id.slice(0,8)
 export function SharedMove({cancel,move}:{cancel:()=>void;move:()=>void}) {
   const ref=useRef<HTMLDialogElement>(null)
   useLayoutEffect(()=>{ref.current!.showModal()},[])
-  return <dialog ref={ref} onCancel={cancel} aria-label={t('Verschieben')}>
+  return <Dialog ref={ref} onCancel={cancel} aria-label={t('Verschieben')}>
     <p>{t('Nach dem Verschieben können weitere Personen auf diesen Inhalt zugreifen. Fortfahren?')}</p>
     <div><button onClick={cancel}>{t('Abbrechen')}</button>
       <button className="primary" onClick={move}>{t('Verschieben')}</button></div>
-  </dialog>
+  </Dialog>
 }
 function failure(e:unknown) {
   if(/invalid-contact|share-missing/.test(String(e))) return t('Bitte prüfen Sie den Kontaktcode.')
@@ -147,12 +148,11 @@ export function SharingDialog({manager,store,item,lookup,close,choose}:{
     if(android || navigator.canShare?.({files:[file]})) await shareFile(file)
     else await saveFile(file,file.name)
   }
-  return <dialog className={'shareDialog'+(grant?' reading':'')} aria-label={title} ref={dialog} onCancel={close}>
+  return <Dialog className={'shareDialog'+(grant?' reading':'')} aria-label={title} ref={dialog} onCancel={e=>busy?e.preventDefault():close()}>
     <header>
       {grant && <button aria-label={t('Zurück')} onClick={()=>setOpened(undefined)}><ChevronLeft/></button>}
       <strong>{grant?permission(grant.role):title}</strong>
       {grant && manager?.pending(grant.id) && <small>{t('Änderungen ausstehend')}</small>}
-      <button aria-label={t('Schließen')} onClick={close}><X/></button>
     </header>
     {(error || manager?.error) && <p role="alert">{error || failure(manager?.error)}</p>}
     {confirm?<section>
@@ -217,5 +217,5 @@ export function SharingDialog({manager,store,item,lookup,close,choose}:{
         })}
       </>)}
     </>}
-  </dialog>
+  </Dialog>
 }

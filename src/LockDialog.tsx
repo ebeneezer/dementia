@@ -1,6 +1,7 @@
+import {Dialog} from './Dialog'
 import {useLayoutEffect,useRef,useState} from 'react'
 import {isTauri} from '@tauri-apps/api/core'
-import {ArrowRight,Check,Copy,Eye,EyeOff,Fingerprint,X} from 'lucide-react'
+import {ArrowRight,Check,Copy,Eye,EyeOff,Fingerprint} from 'lucide-react'
 import {german,t} from './language'
 import {biometric,method} from './biometry'
 import {deviceFor} from './deviceLock'
@@ -182,7 +183,7 @@ export function LockDialog({request,close,submit}:{
   const showNative=view==='password' && nativeEntry
   const attrs={type:visible?'text':'password',autoComplete:'off',spellCheck:false,autoCorrect:'off',
     autoCapitalize:'none',disabled:busy,'data-1p-ignore':'true','data-lpignore':'true'}
-  return <dialog className="lockDialog" data-view={showNative?'system':view} ref={ref} aria-label={heading}
+  return <Dialog className="lockDialog" data-view={showNative?'system':view} ref={ref} aria-label={heading}
     onCancel={e=>{e.preventDefault();if(!busy) close()}}
     onKeyDown={e=>{
       if(e.key!=='Enter' || e.nativeEvent.isComposing || !(e.target instanceof HTMLInputElement)) return
@@ -192,7 +193,6 @@ export function LockDialog({request,close,submit}:{
     }}>
     {view!=='system' && !showNative && <>
       {mode!=='open' && <header>
-        <button type="button" disabled={busy} aria-label={t('Abbrechen')} onClick={close}><X/></button>
         <h2>{code?t('Code sichern'):heading}</h2>
         {mode==='code'?<span/>:<button type="button" className="primary" disabled={busy} aria-label={action} onClick={()=>void attempt()}><Check/></button>}
       </header>}
@@ -209,7 +209,6 @@ export function LockDialog({request,close,submit}:{
       </> : <>
         {mode==='remove' && <p>{t('Die Sperre wird auf allen Geräten entfernt.')}</p>}
         <section className="lockEntry">
-          {mode==='open' && <button className="lockCancel" aria-label={t('Abbrechen')} disabled={busy} onClick={close}><X/></button>}
           <section className="lockFields">
           <label>
             <input ref={input} {...attrs} aria-label={t('Passwort')} placeholder={hint} enterKeyHint={create?'next':'done'}/>
@@ -231,5 +230,5 @@ export function LockDialog({request,close,submit}:{
       </>}
       {problem && <p role="alert">{problem}</p>}
     </>}
-  </dialog>
+  </Dialog>
 }

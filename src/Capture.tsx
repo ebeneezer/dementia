@@ -1,5 +1,6 @@
+import {Dialog} from './Dialog'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {Camera,Check,Circle,FilePlus2,ImagePlus,RotateCw,Scan,ScanText,Square,SwitchCamera,Undo2,X} from 'lucide-react'
+import {Camera,Check,Circle,FilePlus2,ImagePlus,RotateCw,Scan,ScanText,Square,SwitchCamera,Undo2} from 'lucide-react'
 import type {Editor} from '@tiptap/core'
 import {t} from './language'
 import {macCamera,openBuiltInCamera} from './macCamera'
@@ -318,16 +319,11 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
       setMessage('')
     }
   }
-  return <dialog ref={dialog} className={macCamera?'capture macCapture':'capture'} aria-label={t(titles[mode])}
-    onCancel={e=>{e.preventDefault();close()}} onClick={e=>{
-      if(!macCamera || e.target!==e.currentTarget) return
-      const r=e.currentTarget.getBoundingClientRect()
-      if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom) close()
-    }}>
+  return <Dialog ref={dialog} className={macCamera?'capture macCapture':'capture'} aria-label={t(titles[mode])}
+    onCancel={e=>{e.preventDefault();close()}}>
     <header>
-      <button aria-label={t('Abbrechen')} title={t('Abbrechen')} onClick={()=>close()}><X/></button>
+      <button className="fullscreenExit" onClick={()=>close()}>{t('Abbrechen')}</button>
       <h2>{t(titles[mode])}{doc && pages.length>0 && ' · '+(pages.length+(shot?1:0))}</h2>
-      <span/>
     </header>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
@@ -364,5 +360,5 @@ export function Capture({mode,editor,pos,close}:{mode:CaptureMode;editor:Editor;
         </footer>
       </>}
     </>}
-  </dialog>
+  </Dialog>
 }

@@ -2,6 +2,8 @@
 # Test only on a fresh GitHub-hosted runner, never against a user's library.
 set -euo pipefail
 [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == macOS ]]
+xcrun swiftc -parse-as-library src-tauri/src/TouchID.swift tests/mac-touchid.swift -o "$RUNNER_TEMP/slots"
+"$RUNNER_TEMP/slots"
 app=target/release/bundle/macos/Dementia.app
 plist="$app/Contents/Info.plist"
 bundle=$(plutil -extract CFBundleIdentifier raw "$plist")

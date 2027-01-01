@@ -207,7 +207,7 @@ async function triple(a,b,c) {
   const saved=c.waitForEvent('download')
   await button(c,'Original sichern').click()
   assert(readFileSync(await (await saved).path()).equals(data))
-  await button(c,'Fertig').click()
+  await c.keyboard.press('Escape')
   console.log('Oldfire, zwei verschlüsselte Teile, Textvorrang, Fortsetzen nach Neustart und bytegleiches Original OK')
   // A phone can insert a scan directly into the note already open on Mac and Web.
   await edit(a).focus()

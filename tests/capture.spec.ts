@@ -51,7 +51,7 @@ test('Aufnahme verweigert und abgebrochen, keine Änderung',async({page})=>{
   await open(page)
   await capture(page,'Foto aufnehmen')
   await expect(page.locator('.capture [role=alert]')).toBeVisible()
-  await button(page,'Abbrechen').click()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.ProseMirror')).toHaveText('LinksRechts')
   await expect(page.locator('.attachment')).toHaveCount(0)
 })
@@ -99,7 +99,7 @@ test('Foto und Video erst nach Freigabe am Cursor einfügen, Kamera schließen',
   await button(page,'Auslösen').click()
   await expect(page.getByRole('img',{name:'Bild prüfen'})).toBeVisible()
   await expect.poll(()=>page.evaluate(()=>(window as any).stream.active)).toBe(false)
-  await button(page,'Abbrechen').click()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.attachment')).toHaveCount(0)
   await capture(page,'Foto aufnehmen')
   await button(page,'Auslösen').click()
@@ -192,7 +192,7 @@ test('Standbild und Freigabe am Auslöser, auch wenn das JPEG noch aussteht',asy
   await expect(page.locator('.capture [role=alert]')).toContainText('nicht verarbeitet')
   await expect(still).toBeVisible()
   await button(page,'Einfügen').click()
-  await button(page,'Abbrechen').click()
+  await page.keyboard.press('Escape')
   await release(3)
   await expect(page.locator('.capture')).toHaveCount(0)
   await expect(page.locator('.attachment')).toHaveCount(1)
@@ -204,7 +204,7 @@ test('Standbild und Freigabe am Auslöser, auch wenn das JPEG noch aussteht',asy
   await expect(still).toHaveJSProperty('width',640)
   await button(page,'Drehen').click()
   await expect(page.locator('.scanSheet img')).toHaveJSProperty('naturalWidth',480)
-  await button(page,'Abbrechen').click()
+  await page.keyboard.press('Escape')
 })
 
 test('Dokument mit zwei Seiten, Ränder, Perspektive und Drehung im Telefonformat',async({page})=>{
@@ -249,7 +249,7 @@ test('Kein Netz beim ersten Scan, Bild bleibt verfügbar und Abbruch ändert nic
   await button(page,'Text erkennen').click()
   await expect(page.locator('.capture [role=alert]')).toContainText('Sprachdaten fehlen')
   await expect(page.locator('.scanSheet img')).toBeVisible()
-  await button(page,'Abbrechen').click()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.ProseMirror')).toHaveText('LinksRechts')
 })
 
@@ -281,7 +281,7 @@ test('OCR erkennt echten Drucktext, korrigiert am Cursor einfügen und offline w
     const result=page.getByLabel('Erkannter Text')
     await expect(result).toHaveValue(/Berlin Hamburg[\s\S]*London Paris/,{timeout:15000})
     expect(requests).toHaveLength(4)
-    if(i===1) {await button(page,'Abbrechen').click();break}
+    if(i===1) {await page.keyboard.press('Escape');break}
     await result.fill('Prüfung\n<Berlin>')
     await button(page,'Einfügen').click()
     await expect(page.locator('.ProseMirror p')).toHaveText(['LinksPrüfung','<Berlin>Rechts'])
@@ -314,6 +314,6 @@ test('Hängenden Kamerastart wiederholen und verspätete Freigabe zurückgeben',
   await expect(page.locator('.capture [role=alert]')).toContainText('Zugriff')
   await page.evaluate(()=>(window as any).grantLate())
   await expect(page.locator('body')).toHaveAttribute('data-late','closed')
-  await button(page,'Abbrechen').click()
+  await page.keyboard.press('Escape')
   await expect(page.locator('.ProseMirror')).toHaveText('LinksRechts')
 })

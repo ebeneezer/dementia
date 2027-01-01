@@ -35,7 +35,7 @@ async function original(page:Page) {
   const result=await download(page,()=>button(page,'Original sichern').click())
   expect(result.name).toBe(name)
   expect(result.buffer.equals(png)).toBe(true)
-  await button(page,'Fertig').last().click()
+  await page.keyboard.press('Escape')
 }
 async function options(page:Page,item:string) {
   await button(page,'Listenoptionen').click()
@@ -231,7 +231,7 @@ test('D-12 · Nach dem Ablegen zwei große Bilder nacheinander öffnen',async({p
     await image.evaluate(el=>el.scrollIntoView({block:'center'}))
     await image.click()
     await expect(page.locator('.viewerName')).toHaveText((await image.getAttribute('title'))!)
-    await button(page,'Fertig').click()
+    await page.keyboard.press('Escape')
     await expect(page.locator('.attachmentViewer')).toHaveCount(0)
   }
 })

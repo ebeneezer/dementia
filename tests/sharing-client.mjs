@@ -24,7 +24,11 @@ const button=(p,name)=>p.getByRole('button',{name,exact:true})
 const dialog=p=>p.locator('.shareDialog')
 const editor=p=>dialog(p).locator('.ProseMirror')
 const main=p=>p.locator('.editor .ProseMirror')
-const close=p=>button(dialog(p),'Schließen').click()
+const close=async p=>{
+  await expect(dialog(p)).toBeVisible()
+  await p.mouse.click(2,2)
+  await expect(dialog(p)).toHaveCount(0)
+}
 const ready=p=>expect(button(p,'Abgleich')).toHaveText('Abgeglichen',{timeout:14000})
 const inbox=p=>p.locator('.folders .folder').filter({hasText:'Mit mir geteilt'}).click()
 const show=async(p)=>{
@@ -150,7 +154,8 @@ try {
   await expect(viewer.locator('canvas')).toBeVisible()
   await expect(button(viewer,'Entfernen')).toHaveCount(0)
   await expect(button(viewer,'Anhang umbenennen')).toHaveCount(0)
-  await button(viewer,'Fertig').click()
+  await b.mouse.click(2,2)
+  await expect(viewer).toHaveCount(0)
   await expect(dialog(b)).not.toContainText('Privater Titel')
   await accept(c)
   await expect(editor(c)).toHaveAttribute('contenteditable','true')

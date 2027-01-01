@@ -32,6 +32,23 @@ export function forgetDevice(salt:string) {
   return biometric('delete',salt)
 }
 
+// Creating a Secure Enclave key doesn't prove that Touch ID can use it.
+// Check both first-time setup and enrollment of a password-protected item.
+export async function saveDevice(id:string,secret:Uint8Array<ArrayBuffer>,reason?:string) {
+  const result=await biometric('save',id,secret,reason)
+  if(result!=='ok' || !macApp) return result
+  try {
+    const check=unbase64(await biometric('read',id,undefined,reason??t('Touch ID einrichten')))
+    try {
+      if(check.length!==32 || !secret.every((v,i)=>check[i]===v)) throw Error('cancel')
+    } finally {check.fill(0)}
+    return result
+  } catch(e) {
+    await biometric('delete',id).catch(()=>{})
+    throw e
+  }
+}
+
 export function deviceFor(salt:string,create:boolean) {
   const name=create?defaultSlot:binding(salt)
   let shared=slot(name)
@@ -68,17 +85,7 @@ export function deviceFor(salt:string,create:boolean) {
       const secret=crypto.getRandomValues(new Uint8Array(32))
       try {
         const reason=t('Neue Sperren in Dementia einrichten')
-        if(await biometric('save',id,secret,reason)!=='ok') throw Error('cancel')
-        // SecItemAdd installs the ACL without asking for Touch ID. Verify
-        // access before ever relying on this key for a lock.
-        if(macApp) {
-          try {
-            const check=unbase64(await biometric('read',id,undefined,reason))
-            try {
-              if(check.length!==32 || !secret.every((v,i)=>check[i]===v)) throw Error('cancel')
-            } finally {check.fill(0)}
-          } catch(e) {void biometric('delete',id).catch(()=>{});throw e}
-        }
+        if(await saveDevice(id,secret,reason)!=='ok') throw Error('cancel')
         return code(secret)
       } finally {secret.fill(0)}
     },

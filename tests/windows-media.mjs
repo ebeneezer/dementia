@@ -101,7 +101,7 @@ export async function restore(page,save) {
   await page.locator('.editor .shareIcon').click()
   const share=page.locator('.shareDialog')
   await expect(share).toBeVisible()
-  await share.getByRole('button',{name:'Schließen',exact:true}).click()
+  await page.mouse.click(2,2)
   await page.locator('.attachment').click()
   // WebView2 can only choose between Share and Save once the file has loaded.
   const tools=page.locator('.viewerTools')
@@ -113,7 +113,7 @@ export async function restore(page,save) {
     await action(page,'Auf Gerät sichern').click()
   } else await saveFile.click()
   assert(image.equals(await save('original.png')))
-  await action(page,'Fertig').click()
+  await page.mouse.click(2,2)
   await page.locator('.trash').click()
   await expect(rows(page)).toContainText('Papierkorb-Test')
   await page.locator('.folders .folder').first().click()
@@ -149,7 +149,7 @@ export async function capture(page) {
   })
   await attach(page,'Foto aufnehmen')
   await expect(page.locator('.capture [role=alert]')).toBeVisible()
-  await action(page,'Abbrechen').click()
+  await page.mouse.click(2,2)
   await expect(note(page)).toBeFocused()
   await expect(cell).toHaveText('LinksRechts')
   await page.evaluate(()=>{
@@ -245,7 +245,7 @@ export async function ocr(page,offline) {
   await action(page,'Text erkennen').click()
   await expect(wait).toHaveValue(/Berlin Hamburg/,{timeout:50000})
   assert.equal(requests,offline?0:4)
-  if(offline) await action(page,'Abbrechen').click()
+  if(offline) await page.mouse.click(2,2)
   else {
     await wait.fill('Berlin 42')
     await action(page,'Einfügen').click()

@@ -1,5 +1,6 @@
+import {Dialog} from './Dialog'
 import {useEffect,useLayoutEffect,useRef,useState} from 'react'
-import {Paperclip,SquarePen,X} from 'lucide-react'
+import {Paperclip,SquarePen} from 'lucide-react'
 import {t} from './language'
 import {android} from './platform'
 import {unbase64} from './binary'
@@ -65,14 +66,14 @@ export function AndroidShare({attach,current}:{attach:(files:File[],newNote:bool
     setOffer(0)
   }
   if(!offer) return null
-  return <dialog ref={ref} className="fileDialog" onCancel={e=>busy?e.preventDefault():skip()}>
+  return <Dialog ref={ref} className="fileDialog" onCancel={e=>busy?e.preventDefault():skip()}>
     <h2>{t('Geteilte Dateien')} ({offer})</h2>
     {failed && <p role="alert">{t('Die geteilten Dateien konnten nicht gelesen werden.')}</p>}
     {busy && <p>{t('Bitte warten …')}</p>}
     <div className="viewerActions">
       {current && !failed && <button disabled={busy} onClick={()=>choose(false)}><Paperclip/>{t('In geöffnete Notiz')}</button>}
       {!failed && <button disabled={busy} onClick={()=>choose(true)}><SquarePen/>{t('Neue Notiz')}</button>}
-      <button disabled={busy} onClick={skip}><X/>{t('Abbrechen')}</button>
+      <button disabled={busy} onClick={skip}>{t('Abbrechen')}</button>
     </div>
-  </dialog>
+  </Dialog>
 }

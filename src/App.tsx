@@ -1,6 +1,6 @@
 import {LockDialog} from './LockDialog'
-import {biometric} from './biometry'
-import {forgetDevice,hasDeviceCode} from './deviceLock'
+import {Notice} from './Dialog'
+import {forgetDevice,hasDeviceCode,saveDevice} from './deviceLock'
 import {v4 as uuid} from 'uuid'
 import {Locks,layer,type LockRequest} from './protection'
 import {LockKeyhole} from 'lucide-react'
@@ -269,7 +269,7 @@ export default function App({ store }: { store: Store }) {
           // A verified password must work even when enrollment is cancelled
           // or the credential store becomes unavailable.
           try {
-            const result=device==='save'?await biometric('save',salt,bytes):await forgetDevice(salt)
+            const result=device==='save'?await saveDevice(salt,bytes):await forgetDevice(salt)
             if(result!=='ok') throw Error('enroll')
           } catch {
             if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
@@ -1089,7 +1089,7 @@ export default function App({ store }: { store: Store }) {
       if(history.state?.attachment) history.back()
       if(!mobile && !android) editor.current?.view.focus()
     }}/>}
-    {fileError && <aside role="alert">{fileError}<button onClick={()=>setFileError('')}>OK</button></aside>}
+    {fileError && <Notice role="alert" dismiss={()=>setFileError('')}>{fileError}<button onClick={()=>setFileError('')}>OK</button></Notice>}
     {showSync && <SyncDialog sync={sync} inspect={access.inspect}
       compare={item=>setRequest({item,mode:'compare',salt:item.protection!.salt})}
       encode={entry=>entry.kind==='deleted'?entry:access.encode(entry)} close={() => setShowSync(false)}/>}
