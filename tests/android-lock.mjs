@@ -35,6 +35,11 @@ export async function androidLock(page,adb) {
     await expect(dialog).toHaveCount(0,{timeout:15000})
   }
   await page.locator('.editor header .back').click()
+  // The emulator has no enrolled biometric. Choose manual entry explicitly.
+  await page.getByRole('button',{name:/List Options|Listenoptionen/i}).click()
+  const biometric=page.getByRole('checkbox',{name:/Biometr/i})
+  await expect(biometric).toBeChecked()
+  await biometric.click()
   await page.locator('.notes footer button').last().click()
   await page.locator('.ProseMirror').fill(marker)
   await expect.poll(()=>page.evaluate(async text=>

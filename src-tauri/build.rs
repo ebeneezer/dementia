@@ -50,14 +50,19 @@ fn main() {
         println!("cargo:rerun-if-changed=src/camera.m");
         println!("cargo:rerun-if-changed=src/biometry.m");
         println!("cargo:rerun-if-changed=src/TouchID.swift");
+        println!("cargo:rerun-if-changed=src/TouchIDPrompt.m");
+        println!("cargo:rustc-link-arg=-Wl,-weak_framework,LocalAuthenticationEmbeddedUI");
         cc::Build::new()
             .object(compile_touch_id())
             .file("src/biometry.m")
+            .file("src/TouchIDPrompt.m")
             .file("src/camera.m")
             .flag("-fobjc-arc")
             .flag("-fblocks")
             .compile("dementia_camera");
         for name in [
+            "AppKit",
+            "QuartzCore",
             "AVFoundation",
             "Foundation",
             "CryptoKit",

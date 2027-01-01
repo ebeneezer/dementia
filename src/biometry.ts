@@ -36,7 +36,6 @@ const prompts={
   restore:t('Wiederherstellen'),
   purge:t('Endgültig löschen'),
   code:t('Sperrcode anzeigen'),
-  enroll:german?method+' einrichten':'Set up '+method,
 }
 export type Purpose=keyof typeof prompts
 type Port={postMessage:(s:string)=>void;onmessage:(e:MessageEvent<string>)=>void}
@@ -110,9 +109,11 @@ export async function biometric(action:Operation,salt:string,key?:Uint8Array<Arr
       resolve(result)
     })
     try {port.postMessage(JSON.stringify({...args,token,
-      fallback:purpose==='code' || purpose==='enroll'?t('Abbrechen'):t('Passwort')}))}
+      fallback:t('Abbrechen')}))}
     catch(e) {clearTimeout(timer);waiting.delete(token);reject(e)}
   })
-  if(macApp || windowsApp) return invoke('biometric',args)
+  if(macApp) return invoke('biometric',{...args,
+    caption:purpose==='unlock'?t('Touch ID um zu entsperren'):args.reason})
+  if(windowsApp) return invoke('biometric',args)
   return ''
 }

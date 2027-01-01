@@ -1,7 +1,7 @@
 import {LockDialog} from './LockDialog'
 import {systemUnlockEnabled,unlockLabel,unlockSetting} from './biometry'
 import {Notice} from './Dialog'
-import {forgetDevice,hasDeviceCode,saveDevice} from './deviceLock'
+import {forgetDevice,hasDeviceCode} from './deviceLock'
 import {v4 as uuid} from 'uuid'
 import {Locks,layer,type LockRequest} from './protection'
 import {LockKeyhole} from 'lucide-react'
@@ -96,6 +96,7 @@ export default function App({ store }: { store: Store }) {
   useEffect(()=>{
     function changed(e:StorageEvent) {
       if(e.key!==unlockSetting && e.key!==null) return
+      setRequest(undefined)
       setSystemUnlock(systemUnlockEnabled())
     }
     window.addEventListener('storage',changed)
@@ -286,7 +287,7 @@ export default function App({ store }: { store: Store }) {
     if(!item.protection?.devices || item.protection.root!==item.id) throw Error('no-grant')
     return grant.open(item.id,request.salt,item.protection.devices)
   }
-  async function submitLock(bytes:Uint8Array<ArrayBuffer>,method:'system'|'password'|'enroll') {
+  async function submitLock(bytes:Uint8Array<ArrayBuffer>,method:'system'|'password') {
     if(!request || request.mode==='code') return
     const {mode,item,salt}=request
     const generation=locks.generation
@@ -318,22 +319,10 @@ export default function App({ store }: { store: Store }) {
             reloadRecords()
           }
         }
-        let approved=method==='system'
-        if(method==='enroll' && systemUnlock && valid()) {
-          // A verified password must work even when enrollment is cancelled
-          // or the credential store becomes unavailable.
-          try {
-            const result=await saveDevice(salt,bytes)
-            if(result!=='ok') throw Error('enroll')
-            approved=true
-          } catch {
-            if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
-          }
-        }
         // Upgrade only after validating the existing credential and the
         // system approval. Leave password-only and shared copies alone.
         const grant=sync.deviceLocks
-        if(approved && grant && !key.devices && key.root===item.id && valid() && !sync.replica?.conflicts.size) {
+        if(method==='system' && grant && !key.devices && key.root===item.id && valid() && !sync.replica?.conflicts.size) {
           try {
             const devices=await grant.seal(item.id,salt,bytes)
             if(valid() && grant===sync.deviceLocks) {
@@ -1157,7 +1146,7 @@ export default function App({ store }: { store: Store }) {
     }}/>
     {request && <LockDialog key={request.mode+request.salt} request={request} systemUnlock={systemUnlock}
       receive={request.item.protection?.devices && sync.deviceLocks?receiveLock:undefined} manage={manageLock}
-      close={()=>setRequest(undefined)} submit={submitLock}/>}
+      error={setFileError} close={()=>setRequest(undefined)} submit={submitLock}/>}
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
     {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)
