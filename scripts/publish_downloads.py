@@ -278,6 +278,28 @@ def web(directory):
         web_archive(directory/'web',archive,build)
         sp.run(['node','tests/upgrade.mjs',old,directory/'web'],check=True)
         publish(build, {'web': archive})
+        update_web_app(directory, build, archive)
+
+
+def update_web_app(directory, build, archive):
+    # The download and the installed browser app must use the same release.
+    # Serialize with the combined preview deployment and recheck after locking.
+    import fcntl
+    import web_preview
+    with open('artifacts/.publish.lock', 'a') as lock, tempfile.TemporaryDirectory(dir='artifacts') as tmp:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        expected = candidate('web', build, archive)
+        visible = json.loads(fetch(DATA+'?v='+str(time.time_ns())))
+        require(visible['web'] == expected and read_manifest()[1]['web'] == expected,
+                'Web release is no longer current')
+        # Install the verified archive, even if a concurrent build has already
+        # replaced the original Vite output directory.
+        web = Path(tmp)/'verified'
+        with zipfile.ZipFile(archive) as z:
+            z.extractall(web)
+            files = {name: web/name for name in z.namelist()}
+        web_preview.install(directory, Path(tmp), build, web, files)
+        print('Live web app verified', build, len(files), 'files')
 
 
 if __name__ == '__main__':

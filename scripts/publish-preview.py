@@ -1,21 +1,18 @@
 """Publish a verified preview on Dev and GitHub. See README.md."""
 import argparse
-import ctypes
 import fcntl
 import hashlib
 import json
 import os
 import plistlib
 import re
-import shutil
-import ssl
 import subprocess
 import tempfile
-import urllib.request
 import zipfile
 from pathlib import Path
 import github_preview
 import publish_downloads
+import web_preview
 
 
 def check(ok, message):
@@ -25,13 +22,6 @@ def check(ok, message):
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def exchange(a, b):
-    # Both files stay accessible during the exchange. Retain the old copy
-    # until all HTTPS responses and checksums have been checked.
-    if ctypes.CDLL(None, use_errno=True).renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2):
-        raise OSError(ctypes.get_errno(), 'renameat2')
 
 
 os.umask(0o077)
@@ -88,38 +78,11 @@ downloads = [mac, archive, apk]
 if windows:
     downloads.append(windows)
 (release/'SHA256SUMS').write_text(''.join(f'{sha(f.read_bytes())}  {f.relative_to(release)}\n' for f in downloads))
-base = 'https://dev.ts.mraus.de:4174/'
-tls = ssl.create_default_context(cafile=str(Path.home()/'.local/state/dementia/preview/dev.ts.mraus.de.pem'))
 # Only the files swapped into place must share the live filesystem.
 with tempfile.TemporaryDirectory(dir='artifacts') as directory, tempfile.TemporaryDirectory() as upload:
     tmp = Path(directory)
     github = github_preview.prepare(Path(upload)/'github', build, version, log, mac, apk, archive, windows)
-    shutil.copytree(web, tmp/'dist')
-    # Already running tabs may still need lazy modules from their old build.
-    for f in Path('dist/assets').iterdir():
-        target = tmp/'dist/assets'/f.name
-        if not target.exists() and f.is_file() and re.fullmatch(r'[\w.-]+-[\w-]{8}\.(?:m?js|css|wasm)',f.name):
-            shutil.copyfile(f,target)
-    packages = {'Dementia-Mac.zip':mac,'Dementia.apk':apk}
-    for name,src in packages.items():
-        shutil.copyfile(src,tmp/name)
-    changed = []
-    try:
-        for name,path in [('Dementia-Mac.zip', Path('artifacts/Dementia-Mac.zip')),
-                          ('Dementia.apk', Path('artifacts/Dementia.apk')), ('dist',Path('dist'))]:
-            exchange(tmp/name,path)
-            changed.append((tmp/name,path))
-        with (release/'downloads.log').open('w') as log:
-            for name,path in {'':web/'index.html',**files,**packages}.items():
-                with urllib.request.urlopen(base+name,context=tls,timeout=30) as resp:
-                    check(resp.status==200 and resp.geturl()==base+name, name)
-                    digest = sha(resp.read())
-                    check(digest==sha(path.read_bytes()),'Abweichende Datei '+name)
-                    print(digest,base+name,file=log)
-    except BaseException:
-        for source,target in reversed(changed):
-            exchange(source,target)
-        raise
+    web_preview.install(release, tmp, build, web, files, {'Dementia-Mac.zip': mac, 'Dementia.apk': apk})
     github_preview.publish(*github)
     packages = {'android': apk, 'mac': mac, 'web': archive}
     if windows:

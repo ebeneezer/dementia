@@ -1,9 +1,13 @@
 """Offline regression checks for independent platform releases."""
 import base64
+import contextlib
 import io
+import json
 import plistlib
 import struct
 import sys
+import tempfile
+import urllib.response
 import zipfile
 import unittest
 from pathlib import Path
@@ -11,11 +15,73 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'scripts'))
 import publish_downloads as downloads
+import web_preview
 
 
 def manifest(build):
     return {key: {'build': build, 'name': f'Dementia-{build}{suffix}',
                   'size': 25, 'sha256': 'a'*64} for key, suffix in downloads.SUFFIX.items()}
+
+
+class WebDeploymentTests(unittest.TestCase):
+    def setUp(self):
+        root = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(contextlib.chdir(root))
+        Path('artifacts').mkdir()
+        Path('dist/assets').mkdir(parents=True)
+        Path('dist/index.html').write_bytes(b'old')
+        Path('dist/assets/lazy-12345678.js').write_bytes(b'old module')
+        self.release = Path('Test-Build-5002')
+        self.release.mkdir()
+        self.archive = self.release/'web.zip'
+        with zipfile.ZipFile(self.archive, 'w') as z:
+            z.writestr('index.html', b'new')
+            z.writestr('assets/index-87654321.js', b'script')
+            z.writestr('sw.js', b'new worker')
+        self.record = downloads.candidate('web', 5002, self.archive)
+        self.enterContext(patch.object(downloads,'read_manifest',return_value=('sha',{'web':self.record})))
+        self.fetch = self.enterContext(patch.object(downloads,'fetch',return_value=json.dumps({'web':self.record})))
+        self.enterContext(patch.object(web_preview.ssl,'create_default_context'))
+        self.probe = self.enterContext(patch.object(web_preview.subprocess,'run'))
+        self.serve = self.enterContext(patch.object(web_preview.urllib.request,'urlopen',side_effect=self.response))
+
+    def response(self, url, **kwargs):
+        name = url.split(':4174/')[1] or 'index.html'
+        data = (Path('dist')/name).read_bytes()
+        return urllib.response.addinfourl(io.BytesIO(data), {}, url, 200)
+
+    def install(self):
+        downloads.update_web_app(self.release, 5002, self.archive)
+
+    def test_web_release_updates_running_app_and_preserves_old_tabs(self):
+        self.install()
+        self.assertEqual(Path('dist/index.html').read_bytes(), b'new')
+        self.assertEqual(Path('dist/assets/lazy-12345678.js').read_bytes(), b'old module')
+        self.assertEqual(self.serve.call_count, 4)
+        self.probe.assert_called_once_with(['node','tests/web-live.mjs','5002'], check=True)
+
+    def test_newer_release_does_not_get_downgraded(self):
+        self.fetch.return_value = json.dumps(manifest(5003))
+        with self.assertRaisesRegex(RuntimeError,'no longer current'):
+            self.install()
+        self.assertEqual(Path('dist/index.html').read_bytes(), b'old')
+        self.serve.assert_not_called()
+
+    def test_old_worker_or_wrong_browser_version_rolls_back(self):
+        def stale(url, **kwargs):
+            if url.endswith('/sw.js'):
+                return urllib.response.addinfourl(io.BytesIO(b'old worker'), {}, url, 200)
+            return self.response(url)
+        self.serve.side_effect = stale
+        with self.assertRaisesRegex(RuntimeError,'sw.js'):
+            self.install()
+        self.assertEqual(Path('dist/index.html').read_bytes(), b'old')
+        self.probe.assert_not_called()
+        self.serve.side_effect = self.response
+        self.probe.side_effect = RuntimeError('wrong version')
+        with self.assertRaisesRegex(RuntimeError,'wrong version'):
+            self.install()
+        self.assertEqual(Path('dist/index.html').read_bytes(), b'old')
 
 
 class DownloadTests(unittest.TestCase):
