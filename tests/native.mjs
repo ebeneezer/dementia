@@ -30,6 +30,9 @@ export async function native(p,{localOnly=false,save,biometric,observe,languages
       pending.push({resolve,reject})
       child.stdin.write(JSON.stringify({cmd,...args})+'\n')
     })
+    // Tauri returns a binary response. Sending a million individually
+    // serialized numbers per block through Playwright stalls every profile.
+    if(cmd==='read_part') return Buffer.from(result).toString('base64')
     if(cmd==='write_state' && arm && JSON.parse(args.json).applying) receive=true
     if(receive && cmd==='save_record') {
       interrupted=true
@@ -42,7 +45,11 @@ export async function native(p,{localOnly=false,save,biometric,observe,languages
   })
   await p.addInitScript(()=>{
     window.isTauri=true
-    window.__TAURI_INTERNALS__={invoke:(cmd,args)=>window.nativeInvoke(cmd,args)}
+    window.__TAURI_INTERNALS__={invoke:async(cmd,args)=>{
+      const result=await window.nativeInvoke(cmd,args)
+      if(cmd!=='read_part') return result
+      return Uint8Array.from(atob(result),c=>c.charCodeAt(0)).buffer
+    }}
   })
   return {arm:()=>{arm=true},interrupted:()=>interrupted,exit}
 }
