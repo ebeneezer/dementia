@@ -27,6 +27,14 @@ async function supportsPasskeys() {
 }
 
 type Operation='status'|'save'|'read'|'delete'
+// The system supplies the app name and authentication instructions.
+const prompts={
+  unlock:t('Entsperren'),
+  lock:t('Sperren'),
+  remove:t('Sperre entfernen'),
+  code:t('Sperrcode anzeigen'),
+  enroll:german?method+' einrichten':'Set up '+method,
+}
 type Port={postMessage:(s:string)=>void;onmessage:(e:MessageEvent<string>)=>void}
 const port=(window as Window & {DementiaBiometry?:Port}).DementiaBiometry
 const random=()=>crypto.getRandomValues(new Uint8Array(32))
@@ -86,9 +94,9 @@ if(port) port.onmessage=e=>{
   } catch { /* Ignore malformed replies. */ }
 }
 
-export async function biometric(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>,reason?:string):Promise<string> {
+export async function biometric(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>,purpose:keyof typeof prompts='unlock'):Promise<string> {
   if(!isTauri()) return web(action,salt,key)
-  const args={action,salt,data:key?base64(key):'',reason:reason??t('Geschützten Inhalt in Dementia öffnen')}
+  const args={action,salt,data:key?base64(key):'',reason:prompts[purpose]}
   if(port) return new Promise((resolve,reject)=>{
     const token=crypto.randomUUID()
     const timer=setTimeout(()=>{waiting.delete(token);reject(Error('timeout'))},action==='status'?2000:90000)
@@ -98,7 +106,7 @@ export async function biometric(action:Operation,salt:string,key?:Uint8Array<Arr
       resolve(result)
     })
     try {port.postMessage(JSON.stringify({...args,token,
-      fallback:reason===t('Sperrcode anzeigen') || action==='save' && !reason?t('Abbrechen'):t('Passwort verwenden')}))}
+      fallback:purpose==='code' || purpose==='enroll'?t('Abbrechen'):t('Passwort')}))}
     catch(e) {clearTimeout(timer);waiting.delete(token);reject(e)}
   })
   if(macApp || windowsApp) return invoke('biometric',args)
