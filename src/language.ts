@@ -48,6 +48,7 @@ const english = {
   "Entsperren": "Unlock",
   "Touch ID um zu entsperren": "Touch ID to unlock",
   "Kein Schlüssel auf diesem Gerät.": "No key on this device.",
+  "Passkey mit PRF nicht verfügbar.": "Passkey with PRF unavailable.",
   "Systemfreigabe nicht verfügbar.": "System verification unavailable.",
   "Sperren": "Lock",
   "Jetzt sperren": "Lock Now",

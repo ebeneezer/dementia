@@ -67,9 +67,10 @@ try {
   await connected(b)
   android.state.cancel=true
   await row(b).click()
-  await expect(b.getByLabel('Passwort',{exact:true})).toBeVisible()
+  await expect.poll(()=>android.calls.length).toBe(1)
+  await expect(b.locator('dialog.lockDialog')).toHaveCount(0)
+  await expect(b.getByLabel('Passwort',{exact:true})).toHaveCount(0)
   await expect(paper(b)).toHaveCount(0)
-  await b.mouse.click(2,2)
   assert.equal(android.slots.size,0)
   android.state.cancel=false
   android.calls.length=0
@@ -111,6 +112,8 @@ try {
   console.log('Mac → Android, first unlock with one prompt, cancel, offline restart, protected trash, restore and remove lock OK')
   // The Mac has no usable sensor this time. The Android owner does not
   // need to know the Mac password to open the newly protected note.
+  await button(a,'Listenoptionen').click()
+  await a.getByRole('checkbox',{name:'Touch ID auf diesem Gerät'}).click()
   mac.state.hardware=false
   const password='Vertrag Test 82134'
   await menu(a,'Sperren')

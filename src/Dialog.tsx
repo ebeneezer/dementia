@@ -32,10 +32,12 @@ export function Notice({dismiss,...props}:ComponentPropsWithRef<'aside'> & {dism
     function escape(e:KeyboardEvent) {
       if(e.key==='Escape' && !document.querySelector('dialog[open]')) dismiss()
     }
-    document.addEventListener('click',outside)
+    // A synchronous WebAuthn failure can show this notice before the
+    // opening click finishes bubbling. Only dismiss on a subsequent click.
+    document.addEventListener('click',outside,true)
     document.addEventListener('keydown',escape)
     return ()=>{
-      document.removeEventListener('click',outside)
+      document.removeEventListener('click',outside,true)
       document.removeEventListener('keydown',escape)
     }
   },[dismiss])

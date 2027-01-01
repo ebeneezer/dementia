@@ -225,8 +225,8 @@ export default function App({ store }: { store: Store }) {
     setSearch('');setSearchScope('notes');setFormat(false)
     dragging.current=undefined
   }
-  function closeLocks() {
-    locks.close()
+  function closeLocks(item?:Item) {
+    locks.close(item?.kind==='document'?item:undefined)
     dismissPrivateViews()
     refreshLocks(x=>x+1)
   }
@@ -365,7 +365,7 @@ export default function App({ store }: { store: Store }) {
         if(raw.length!==writer.saved.size || raw.some(e=>writer.saved.get(e.id)!==e)) throw Error('not-clean')
         await sync.protect(changes)
         reloadRecords()
-        closeLocks()
+        closeLocks(item)
         if(mode==='remove') void forgetDevice(salt).catch(()=>{})
       }
       setRequest(undefined)
@@ -403,7 +403,7 @@ export default function App({ store }: { store: Store }) {
       receiveBlocks(editor.current,incoming.blocks,scroll.current)
     }
     flushSync(() => {
-      if(changed && old) closeLocks()
+      if(changed && old) closeLocks(old)
       if (entry.kind === 'directory') {
         setFolders(old => [...old.filter(e => e.id !== entry.id),entry].sort((a,b) => a.modified-b.modified))
       } else if (entry.kind === 'document') {
@@ -736,7 +736,7 @@ export default function App({ store }: { store: Store }) {
       removeSelection(item.id)
       return
     }
-    if(task==='close') { closeLocks();return }
+    if(task==='close') { closeLocks(item);return }
     if(item && task==='unlock' && item.protection) {
       setRequest({item,mode:'open',salt:item.protection.salt});return
     }

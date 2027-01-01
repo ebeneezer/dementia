@@ -47,6 +47,10 @@ try {
    await p.goto('http://localhost:4203')
    await expect(p.locator('.buildNumber')).not.toContainText('4000')
    await expect(row).toContainText('Gesperrte Notiz')
+   if(!enrolled) {
+     await button('Listenoptionen').click()
+     await p.getByRole('checkbox',{name:/Windows Hello/}).click()
+   }
    await row.click()
    if(!enrolled){
      await field.fill(pass)
@@ -54,7 +58,7 @@ try {
    }
    await expect(editor).toContainText('Karte aus Build 4000')
    assert.equal(reads,enrolled?1:0)
-   assert.equal(attempt,enrolled?1:2)
+   assert.equal(attempt,1)
    await p.close()
    await device.exit
    console.log(enrolled?'Update opened automatically with existing biometric key':'Update accepted the same password despite failed enrollment')

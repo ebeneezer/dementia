@@ -1,5 +1,27 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Touch ID in der Mac-App
+
+Der [AppKit-Test](../tests/mac-touchid-prompt.m) auf macOS 26 maß für das Touch-ID-Symbol 128 × 128 Punkte in der bisher vorgegebenen Größe. Die App verwendet jetzt die [Standardgröße von Apple](https://developer.apple.com/documentation/localauthenticationembeddedui/laauthenticationview/init%28context%3Acontrolsize%3A%29). Sie betrug im selben Fenster 64 × 64 Punkte. Der Test vergleicht die Darstellung nach einer Größenänderung mit dem nativen Steuerelement. Zentrierung, Außenklick, Escape und eine verspätete Antwort nach Abbruch wurden geprüft.
+
+### Offene Abnahme für T4
+
+- **D-14** · Auf zwei gekoppelten Geräten eine separat gesperrte Notiz mit Bild in einem gesperrten Ordner prüfen. Nach Abgleich und Offline-Neustart müssen Suche, letzte Auswahl, Vorschauen und Papierkorb den Inhalt verbergen. Nach Freigabe des Ordners bleibt die Notiz gesperrt. App-Wechsel, Gerätesperre und Zeitablauf mit geöffneter Bildvorschau prüfen.
+- **D-15** · Die Listenoption zeigt die Systemfreigabe auch auf Geräten ohne nutzbare Anmeldung als aktiv an. Verfügbarkeit und gespeicherte Auswahl getrennt behandeln. Touch ID in der Mac-App und im Browser, Windows Hello und Android-Biometrie auf den Zielgeräten prüfen. Nach einem Abbruch bleibt die Sperre bestehen. Nur bei ausgeschalteter Systemfreigabe darf die manuelle Eingabe erscheinen.
+- Die unabhängige Sicherheitsprüfung steht aus.
+
+## 1. Januar 2027 · Touch ID im Mac-Browser ab Web-Build 4014
+
+Unter macOS startet der Browser beim Sperren und beim Öffnen einer gekoppelten Sperre direkt die Passkey-Abfrage. Eine frühere ausdrückliche Auswahl gilt weiter. Der Browser entscheidet über Dialog und Benutzerprüfung. Beim ersten Zugriff benötigt eine gekoppelte Sperre die Verbindung zum Bestand. Danach reicht der lokal gebundene Passkey auch offline.
+
+Die App fordert einen Plattformauthentifikator mit Benutzerprüfung an. Sie prüft das Ergebnis der [WebAuthn-PRF-Erweiterung](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API/WebAuthn_extensions) auch dann, wenn der Browser vorab keine Fähigkeiten meldet. Ohne dieses Ergebnis entsteht keine neue Sperre. Chromium mit virtuellem Plattformauthentifikator prüft die Kopplung, den Offline-Neustart und den Wechsel zur manuellen Eingabe. In WebKit und Chromium wird ein fehlendes PRF-Ergebnis simuliert. Die physische Sensorprüfung in Safari bleibt offen.
+
+## 1. Januar 2027 · Systemfreigabe ohne Passwortdialog ab Build 4013
+
+- Der Schalter in den Listenoptionen wählt die Eingabe für alle Notizen und Ordner auf diesem Gerät. Ist er eingeschaltet, öffnet die App auch bei einem Abbruch, einer fehlgeschlagenen Prüfung oder einem fehlenden Geräteschlüssel kein Passwortfeld. Ohne Geräteschlüssel bei einer älteren Sperre die Systemfreigabe zur manuellen Eingabe ausschalten. Das bisherige Passwort und vorhandene Sperrcodes bleiben erhalten.
+- Auf dem Mac verwendet die App ab macOS 12 die eingebettete [LAAuthenticationView](https://developer.apple.com/documentation/localauthenticationembeddedui/laauthenticationview) mit dem Authentifizierungskontext für den späteren Schlüsselzugriff. Außenklick oder Escape bricht ab. Auf macOS 11 bleibt der Systemdialog.
+- [AppKit-Test](../tests/mac-touchid-prompt.m) für Layout, Außenklick, Escape und verspätete Antwort. Der [Client-Test](../tests/protection-native.mjs) simuliert Touch ID, Windows Hello und Android-Biometrie an der nativen Schnittstelle. Der [Gerätetest mit zwei Profilen](../tests/protection-paired.mjs) prüft den Abbruch beim ersten Öffnen auf einem gekoppelten Client. Die Prüfung mit einem echten Touch-ID-Sensor bleibt offen.
+
 ## 1. Januar 2027 · Geräteübergreifende Systemfreigabe ab Build 4011
 
 Vor der ersten Änderung einer Sperre alle gekoppelten Geräte aktualisieren. Ältere Clients können die erweiterten Sperrdaten nicht lesen.

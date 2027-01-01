@@ -89,6 +89,9 @@ export function LockDialog({request,systemUnlock,receive,manage,close,error,subm
         close()
         if(managing || key) error(failure(e))
         else if(e instanceof Error && e.message==='no-grant') error(t('Kein Schlüssel auf diesem Gerät.'))
+        else if(e instanceof Error && (e.message==='prf' || e.name==='NotSupportedError')) {
+          error(t('Passkey mit PRF nicht verfügbar.'))
+        }
         else if(e instanceof Error && e.message==='system-unavailable') error(t('Systemfreigabe nicht verfügbar.'))
       } finally {key?.fill(0);setBusy(false)}
     }
