@@ -129,7 +129,7 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
       </> : option('delete',t('In den Papierkorb'),<Trash2/>)) : <>
       {!inTrash && item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
       {!inTrash && !opened && option('lock',context.editor?t('Notiz sperren'):t('Sperren'),<LockKeyhole/>)}
-      {(item.kind==='document'?opened:guarded) && option('close',t('Jetzt sperren'),<LockKeyhole/>)}
+      {opened && option('close',t('Jetzt sperren'),<LockKeyhole/>)}
       {deviceCode && option('code',t('Sperrcode anzeigen'),<LockKeyholeOpen/>)}
       {opened && option('unprotect',t('Sperre entfernen …'),<LockKeyholeOpen/>)}
       {(!inTrash || guarded) && <hr/>}

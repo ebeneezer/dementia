@@ -127,7 +127,7 @@ test('Web · Ordnersperre in der wechselnden Seitenleiste und in Alle Notizen',a
   await hidden(p)
 })
 
-test('D-14 · Notiz sperren behält den Fokus im doppelt geschützten Unterordner',async({page:p})=>{
+async function nestedFolders(p:Page) {
   await p.goto('/')
   await pinFolders(p)
   for(const [parent,name] of [['Notizen','Archiv'],['Archiv','Belege']]) {
@@ -136,6 +136,40 @@ test('D-14 · Notiz sperren behält den Fokus im doppelt geschützten Unterordne
     await p.keyboard.press('Enter')
   }
   await write(p)
+}
+
+test('D-14 · Unterordner sperren behält Auswahl und offenen Elternordner',async({page:p})=>{
+  await nestedFolders(p)
+  const active=p.locator('.folders .folder[aria-current="true"]')
+  const locked=folder(p,'Gesperrter Ordner')
+  await lock(p,folder(p,'Archiv'),other)
+  await unlock(p,locked,other)
+  const child=folder(p,'Belege')
+  await child.click()
+  const id=await child.getAttribute('data-item')
+  await lock(p,child)
+  for(const again of [false,true]) {
+    if(again) {
+      await unlock(p,locked)
+      await lock(p,row(p))
+      await unlock(p,row(p))
+      await expect(paper(p)).toContainText(title)
+      await menu(p,child,'Jetzt sperren')
+    }
+    await expect(active).toHaveAttribute('data-item',id!)
+    await expect(active).toContainText('Gesperrter Ordner')
+    await expect(active.locator('.lockIcon')).toHaveAttribute('data-state','closed')
+    await expect(folder(p,'Archiv').locator('.lockIcon')).toHaveAttribute('data-state','open')
+    await expect(row(p)).toHaveCount(0)
+    await hidden(p)
+  }
+  await unlock(p,locked)
+  await expect(active).toContainText('Belege')
+  await expect(row(p)).toContainText('Gesperrte Notiz')
+})
+
+test('D-14 · Notiz sperren behält den Fokus im doppelt geschützten Unterordner',async({page:p})=>{
+  await nestedFolders(p)
   const active=p.locator('.folders .folder[aria-current="true"]')
   const locked=folder(p,'Gesperrter Ordner')
   await lock(p,folder(p,'Belege'))

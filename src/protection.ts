@@ -56,22 +56,16 @@ export class Locks {
   generation=0
   get active() { return this.keys.size>0 }
   salt(id:string) { return this.keys.get(id)?.salt }
-  close(note?:Note) {
+  close(inScope?: (id:string)=>boolean) {
     this.generation++
-    // A note's own layer is independent of every enclosing folder.
-    // A newly sealed note has no open key and the store replaces its record.
-    if(note) {
-      const key=this.keys.get(note.id)
-      if(key) {
-        key.vault.free()
-        this.keys.delete(note.id)
-        this.decoded=new WeakMap()
-      }
-    } else {
-      for(const key of this.keys.values()) key.vault.free()
-      this.keys.clear()
-      this.decoded=new WeakMap()
+    // Closing a folder also ends independent sessions below it.
+    const before=this.keys.size
+    for(const [id,key] of this.keys) {
+      if(inScope && !inScope(id)) continue
+      key.vault.free()
+      this.keys.delete(id)
     }
+    if(!inScope || this.keys.size!==before) this.decoded=new WeakMap()
     for(const key of this.comparisons.values()) key.vault.free()
     this.comparisons.clear()
   }
@@ -146,7 +140,7 @@ export class Locks {
       },
       inside:(item:Item)=>tree.path(parent(item)??'').some(f=>protectedIds.has(f.id)),
       contains:(item:Item,id:string)=>item.id===id || item.kind==='directory' &&
-        (tree.within(id,item.id) || rawNotes.some(n=>n.id===id && tree.within(n.folder,item.id))),
+        (tree.byId.has(id) ? tree.within(id,item.id) : rawNotes.some(n=>n.id===id && tree.within(n.folder,item.id))),
       // A child created offline before this device learned about a new
       // parent lock must be enclosed before its first upload.
       pendingChildren:async (store:Store,pending:Entry[],folder:Folder,key:Layer)=>{
