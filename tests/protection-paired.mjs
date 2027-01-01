@@ -101,12 +101,29 @@ try {
   await row(b).click()
   await expect(paper(b)).toContainText('Vertrag 4553')
   await menu(b,'Sperre entfernen …')
-  await expect(a.locator('dialog')).toHaveCount(0)
-  await expect(row(b)).toContainText('Vertrag 4553')
+  await expect(b.locator('dialog')).toHaveCount(0)
   await connected(b)
+  await expect.poll(()=>a.evaluate(async()=>(await window.nativeInvoke('load_records'))
+    .some(r=>r.kind==='document' && !r.protection)),{timeout:10000}).toBe(true)
   await a.reload()
+  await connected(a)
   await expect(row(a)).toContainText('Vertrag 4553',{timeout:8500})
   console.log('Mac → Android, first unlock with one prompt, cancel, offline restart, protected trash, restore and remove lock OK')
+  // The Mac has no usable sensor this time. The Android owner does not
+  // need to know the Mac password to open the newly protected note.
+  mac.state.hardware=false
+  const password='Vertrag Test 82134'
+  await menu(a,'Sperren')
+  await a.getByLabel('Passwort',{exact:true}).fill(password)
+  await a.getByLabel('Passwort wiederholen').fill(password)
+  await button(a,'Sperren').click()
+  await expect(row(b)).toContainText('Gesperrte Notiz',{timeout:8500})
+  await connected(b)
+  android.calls.length=0
+  await row(b).click()
+  await expect(paper(b)).toContainText('Vertrag 4553')
+  assert.deepEqual(android.calls,['Entsperren'])
+  console.log('Password on Mac → biometric unlock on Android OK')
 } finally {
   await browser.close()
   await app.close()

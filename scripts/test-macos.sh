@@ -4,6 +4,9 @@ set -euo pipefail
 [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == macOS ]]
 xcrun swiftc -parse-as-library src-tauri/src/TouchID.swift tests/mac-touchid.swift -o "$RUNNER_TEMP/slots"
 "$RUNNER_TEMP/slots"
+xcrun clang -fobjc-arc -fblocks tests/mac-touchid-prompt.m -framework AppKit -framework LocalAuthentication \
+  -framework LocalAuthenticationEmbeddedUI -framework QuartzCore -o "$RUNNER_TEMP/mac-touchid-ui"
+"$RUNNER_TEMP/mac-touchid-ui"
 app=target/release/bundle/macos/Dementia.app
 plist="$app/Contents/Info.plist"
 bundle=$(plutil -extract CFBundleIdentifier raw "$plist")

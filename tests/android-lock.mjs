@@ -35,6 +35,11 @@ export async function androidLock(page,adb) {
     await expect(dialog).toHaveCount(0,{timeout:15000})
   }
   await page.locator('.editor header .back').click()
+  // The emulator has no enrolled biometric. Choose manual entry explicitly.
+  await page.getByRole('button',{name:/List Options|Listenoptionen/i}).click()
+  const biometric=page.getByRole('checkbox',{name:/Biometr/i})
+  await expect(biometric).toBeChecked()
+  await biometric.click()
   await page.locator('.notes footer button').last().click()
   await page.locator('.ProseMirror').fill(marker)
   await expect.poll(()=>page.evaluate(async text=>
@@ -53,7 +58,19 @@ export async function androidLock(page,adb) {
   await fill(true)
   await expect(page.locator('.ProseMirror')).toHaveCount(0)
   await expect(page.locator('.lockScreen button')).toHaveCount(0)
-  await page.locator('.row').filter({hasText:/Locked Note|Gesperrte Notiz/i}).click()
+  const locked=page.locator('.row').filter({hasText:/Locked Note|Gesperrte Notiz/i})
+  const box=await locked.boundingBox()
+  const touch={pointerType:'touch',pointerId:72,clientX:box.x+box.width/2,clientY:box.y+box.height/2}
+  await locked.dispatchEvent('pointerdown',touch)
+  const trash=page.getByRole('menuitem',{name:/Move to Trash|In den Papierkorb/i})
+  await expect(trash).toBeVisible()
+  await locked.dispatchEvent('pointerup',touch)
+  await expect(page.getByRole('menuitem')).toHaveCount(1)
+  await expect(page.locator('.lockDialog')).toHaveCount(0)
+  await page.mouse.click(2,2)
+  await expect(trash).toHaveCount(0)
+  console.log('Android locked note long press shows only Move to Trash')
+  await locked.click()
   await fill(false)
   await expect(page.locator('.ProseMirror')).toHaveText(marker)
   assert.equal(await page.evaluate(()=>window.sawWebPassword),false)

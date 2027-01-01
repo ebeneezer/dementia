@@ -37,7 +37,7 @@ struct TouchIDSlot: Codable {
 
 @_cdecl("dm_touch_id")
 public func touchID(_ operation: UnsafePointer<CChar>, _ salt: UnsafePointer<CChar>,
-                    _ reason: UnsafePointer<CChar>, _ key: UnsafeMutablePointer<UInt8>) -> Int32 {
+                    _ authentication: UnsafeRawPointer, _ key: UnsafeMutablePointer<UInt8>) -> Int32 {
     let account = String(cString: salt)
     guard let id = UUID(uuidString: account) else { return 0 }
     let action = String(cString: operation)
@@ -72,9 +72,8 @@ public func touchID(_ operation: UnsafePointer<CChar>, _ salt: UnsafePointer<CCh
         }
         guard action == "read" else { return 0 }
         let slot = try JSONDecoder().decode(TouchIDSlot.self, from: Data(contentsOf: file))
-        let context = LAContext()
+        let context = Unmanaged<LAContext>.fromOpaque(authentication).takeUnretainedValue()
         defer { context.invalidate() }
-        context.localizedReason = String(cString: reason)
         let privateKey = try SecureEnclave.P256.KeyAgreement.PrivateKey(
             dataRepresentation: slot.handle, authenticationContext: context)
         var bytes = try slot.open(account: account) { try privateKey.sharedSecretFromKeyAgreement(with: $0) }

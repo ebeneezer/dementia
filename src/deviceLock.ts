@@ -32,8 +32,7 @@ export function forgetDevice(salt:string) {
 }
 
 // Creating a Secure Enclave key doesn't prove that Touch ID can use it.
-// Check both first-time setup and enrollment of a password-protected item.
-export async function saveDevice(id:string,secret:Uint8Array<ArrayBuffer>,purpose:Purpose='enroll') {
+async function saveDevice(id:string,secret:Uint8Array<ArrayBuffer>,purpose:Purpose) {
   const result=await biometric('save',id,secret,purpose)
   if(result!=='ok' || !macApp) return result
   try {
@@ -60,9 +59,9 @@ async function read(id:string,purpose:Purpose) {
 export async function authenticate(purpose:Purpose) {
   const shared=slot(defaultSlot)
   const id=shared??uuid()
-  const state=await biometric('status',id)
+  const state=await biometric('status',id).catch(()=>null)
   if(shared && state==='saved') return {id,secret:await read(id,purpose)}
-  if(state!=='available') throw Error('unavailable')
+  if(state!=='available') throw Error('system-unavailable')
   const next=shared?uuid():id
   const secret=crypto.getRandomValues(new Uint8Array(32))
   let saved=false
@@ -86,8 +85,8 @@ export async function createDeviceLock(salt:string) {
   } finally {secret.fill(0)}
 }
 
-export async function importDeviceLock(root:string,salt:string,receive:()=>Promise<Uint8Array<ArrayBuffer>>) {
-  const {id,secret}=await authenticate('unlock')
+export async function importDeviceLock(root:string,salt:string,purpose:Purpose,receive:()=>Promise<Uint8Array<ArrayBuffer>>) {
+  const {id,secret}=await authenticate(purpose)
   try {
     const key=await receive()
     try {

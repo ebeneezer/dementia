@@ -10,10 +10,10 @@ type NativeResult={token:string;op:'cancel'|'submit';value:string;repeat?:string
 type NativeEntry={postMessage:(s:string)=>void;onmessage:((event:MessageEvent<string>)=>void)|null}
 const nativeEntry=isTauri()?(window as Window & {DementiaLockEntry?:NativeEntry}).DementiaLockEntry:undefined
 
-export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
-  request:LockRequest;systemUnlock:boolean;close:()=>void
+export function LockDialog({request,systemUnlock,receive,manage,close,error,submit}:{
+  request:LockRequest;systemUnlock:boolean;close:()=>void;error:(message:string)=>void
   receive?:()=>Promise<Uint8Array<ArrayBuffer>>;manage:()=>Promise<void>
-  submit:(key:Uint8Array<ArrayBuffer>,method:'system'|'password'|'enroll')=>Promise<void>
+  submit:(key:Uint8Array<ArrayBuffer>,method:'system'|'password')=>Promise<void>
 }) {
   const {item,mode,salt}=request
   const create=mode==='set'
@@ -25,7 +25,6 @@ export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
   const [code,setCode]=useState('')
   const [copied,setCopied]=useState(false)
   const [problem,setProblem]=useState('')
-  const enroll=useRef(false)
   const [visible,setVisible]=useState(false)
   const [busy,setBusy]=useState(false)
   const heading=mode==='delete'?t('In den Papierkorb'):mode==='restore'?t('Wiederherstellen'):mode==='purge'?t('Endgültig löschen'):
@@ -43,20 +42,19 @@ export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
     } else setProblem(message)
   }
 
-  function password() {
-    setView('password')
-  }
-  function failed(e:unknown) {
+  function failure(e:unknown) {
     const reason=String(e)
-    report(reason.includes('wrong-password') ? t('Falsches Passwort oder beschädigter Inhalt.') :
+    return reason.includes('wrong-password') ? t('Falsches Passwort oder beschädigter Inhalt.') :
       reason.includes('shared') ? t('Beenden Sie zuerst alle Freigaben für diesen Inhalt.') :
       reason.includes('profile-in-use') ? t('Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.') :
-      t('Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.'))
+      t('Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.')
   }
   useLayoutEffect(()=>{
     ref.current!.showModal()
     async function start() {
-      if(!systemUnlock) return mode==='code'?close():password()
+      // Only an explicit switch to manual unlock may mount a password field
+      // or open Android's native password sheet.
+      if(!systemUnlock) return mode==='code'?close():setView('password')
       let key:Uint8Array<ArrayBuffer>|undefined
       let managing=false
       try {
@@ -76,26 +74,22 @@ export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
         }
         if(create) key=await createDeviceLock(salt)
         else {
-          const state=await device.status()
+          const state=await device.status().catch(()=>null)
           if(!ref.current) return
-          if(state==='saved') key=await device.read(mode==='remove'?'remove':'unlock')
-          else {
-            enroll.current=mode==='open' && state==='available'
-            if(!enroll.current || !receive) return password()
-            // Cancelling the system prompt must not trigger another one
-            // after the user chooses the password fallback.
-            enroll.current=false
-            key=await importDeviceLock(item.id,salt,receive)
-          }
+          const purpose=mode==='remove'?'remove':'unlock'
+          if(state==='saved') key=await device.read(purpose)
+          else if(state==='available' && receive) key=await importDeviceLock(item.id,salt,purpose,receive)
+          else throw Error(state==='available'?'no-grant':'system-unavailable')
         }
         if(!ref.current) return
         setBusy(true)
         await submit(key,'system')
       } catch(e) {
         if(!ref.current) return
-        if(mode==='code') return close()
-        if(managing || key && !String(e).includes('wrong-password')) failed(e)
-        password()
+        close()
+        if(managing || key) error(failure(e))
+        else if(e instanceof Error && e.message==='no-grant') error(t('Kein Schlüssel auf diesem Gerät.'))
+        else if(e instanceof Error && e.message==='system-unavailable') error(t('Systemfreigabe nicht verfügbar.'))
       } finally {key?.fill(0);setBusy(false)}
     }
     void start()
@@ -145,7 +139,7 @@ export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
     try {
       bytes=await derivePassword(value,salt)
       if(!ref.current) return
-      try {await submit(bytes,enroll.current?'enroll':'password')}
+      try {await submit(bytes,'password')}
       catch(e) {
         // Preserve the exact bytes of all existing user passwords. Only
         // retry a code-shaped value after the original password failed.
@@ -155,10 +149,10 @@ export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
           || !formatted || formatted===value) throw e
         bytes.fill(0)
         bytes=await derivePassword(formatted,salt)
-        if(ref.current) await submit(bytes,enroll.current?'enroll':'password')
+        if(ref.current) await submit(bytes,'password')
       }
     } catch(e) {
-      failed(e)
+      report(failure(e))
       input.current?.select()
     } finally {bytes?.fill(0);setBusy(false)}
   }

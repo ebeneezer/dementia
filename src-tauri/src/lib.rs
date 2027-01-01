@@ -190,13 +190,20 @@ mod camera;
 
 #[cfg(target_os = "macos")]
 #[tauri::command(async)]
-fn biometric(action: String, salt: String, data: String, reason: String) -> Result<String> {
+fn biometric(
+    action: String,
+    salt: String,
+    data: String,
+    reason: String,
+    caption: String,
+) -> Result<String> {
     use std::ffi::{c_char, CString};
     extern "C" {
         fn dm_biometric(
             action: *const c_char,
             salt: *const c_char,
             reason: *const c_char,
+            caption: *const c_char,
             key: *mut u8,
         ) -> i32;
     }
@@ -212,12 +219,14 @@ fn biometric(action: String, salt: String, data: String, reason: String) -> Resu
     let action = CString::new(action).map_err(|_| "invalid-action")?;
     let salt = CString::new(salt).map_err(|_| "invalid-id")?;
     let reason = CString::new(reason).map_err(|_| "invalid-reason")?;
+    let caption = CString::new(caption).map_err(|_| "invalid-caption")?;
     // The FFI call is synchronous. All strings and the 32-byte buffer stay alive.
     match unsafe {
         dm_biometric(
             action.as_ptr(),
             salt.as_ptr(),
             reason.as_ptr(),
+            caption.as_ptr(),
             key.as_mut_ptr(),
         )
     } {

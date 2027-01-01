@@ -10,6 +10,7 @@ try {
   const page=await browser.newPage({locale:'de-DE'})
   const device=await native(page,{localOnly:true,biometric:()=>''})
   await page.addInitScript(()=>{
+    localStorage.setItem('dementia.locks.systemUnlock','off')
     window.entry=[]
     window.DementiaLockEntry={postMessage:s=>window.entry.push(JSON.parse(s))}
     window.DementiaFiles={postMessage:s=>{

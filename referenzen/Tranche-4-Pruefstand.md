@@ -1,5 +1,23 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Geräteübergreifende Systemfreigabe ab Build 4011
+
+Vor der ersten Änderung einer Sperre alle gekoppelten Geräte aktualisieren. Ältere Clients können die erweiterten Sperrdaten nicht lesen.
+
+- Die Systemfreigabe hat Vorrang. Beim Sperren entfällt die Bestätigung des Codes. Am Ursprungsgerät lässt er sich nach erneuter Systemfreigabe über **Sperrcode anzeigen** sichern. Ohne eingerichtete Systemfreigabe bleibt die manuelle Eingabe möglich.
+- Bei einem verbundenen Bestand gilt jedes voll gekoppelte Gerät als berechtigt. Auch für eine neue Passwortsperre kann ein solches Gerät die eigene Systemfreigabe verwenden. Bei einer alten Sperre oder einer offline angelegten Sperre zunächst auf einem Gerät mit passendem Schlüssel online öffnen und die Systemfreigabe bestätigen. Ein vergessenes Passwort ohne vorhandenen Schlüssel ist nicht wiederherstellbar.
+- Ein langer Druck oder Rechtsklick auf eine geschlossene Notiz öffnet das Papierkorbmenü. Die Systemfreigabe erlaubt Verschieben und Wiederherstellen ohne Öffnen des Inhalts. Endgültiges Löschen braucht zusätzlich eine Bestätigung. Der Ordnerablauf bleibt bestehen.
+
+### Vertrauensgrenze und Prüfung
+
+Der vollständige Bestandszugang berechtigt zur Schlüsselübernahme. Der Client verlangt vor der Übernahme die lokale Systemfreigabe. Wer die kryptografischen Bestandsschlüssel außerhalb des Clients besitzt, kann ebenfalls auf die übertragenen Sperrschlüssel zugreifen. Nur eigene Geräte koppeln. Eine einzelne Notizfreigabe gibt keinen Bestandszugang. Beim Widerruf bleiben bereits übernommene Offline-Kopien erhalten.
+
+Die [Schlüsselübergabe](../src/lockKeys.ts) bindet den einzelnen Sperrschlüssel an Bestand, Wurzel und Salt. Das zweite Gerät braucht bei der ersten Übernahme eine aktive Verbindung. Es sichert den Schlüssel für spätere Offline-Starts unter seinem eigenen Geräteschlüssel. Die [Formatprüfung](../tests/protection-envelope.mjs) prüft auch getrennte Schlüsselbereiche, Schlüsselwechsel und fehlerhafte Hüllen.
+
+Der [Kopplungstest](../tests/protection-paired.mjs) verwendet zwei echte Rust-Dateispeicher, einen lokalen S3-Testdienst und simulierte Systemdialoge. Der [Gerätetest](../tests/protection-native.mjs) prüft außerdem verlorene Schlüssel, Abbruch, Papierkorb, Wiederherstellen und endgültiges Löschen. Die Sensorprüfung an echter Hardware bleibt offen.
+
+Vergleich 4010 und 4011 mit Chromium auf Linux, simuliertem Touch ID, Rust-Dateispeicher und lokalem S3-Testdienst. Eine Notiz mit zwölf Zeichen, je fünf Öffnungen. Vom Klick bis zum Editor betrug der Median 362 bzw. 361 ms ohne Sensorwartezeit. Beide Fassungen brauchten je Öffnung eine Systemabfrage. Das Sperren kostete jeweils eine LIST- und eine PUT-Anfrage mit 912 bzw. 1.005 Byte Nutzlast. In 6,1 Sekunden Leerlauf gab es jeweils zwei LIST-Anfragen. Bei fünf Öffnungen kam jeweils eine LIST-Anfrage hinzu. Es gab in beiden Phasen keine GET- oder PUT-Anfragen. Der lokale Test nutzte keinen Signaturdienst.
+
 ## 1. Januar 2027 · App-weite Freigabe in Build 4009
 
 Die Option unter **Notizen → … (Listenoptionen)** gilt auf dem jeweiligen Gerät für alle Notizen und Ordner. Der Sperrdialog enthält keine Einstellung mehr. Die installierten Apps bevorzugen die Systemfreigabe. Der Webclient übernimmt vorhandene Passkeys. In einem neuen Browserprofil bleibt die Verwendung von Passkeys eine bewusste Auswahl.
