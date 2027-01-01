@@ -2,7 +2,7 @@
 
 ## 1. Januar 2027 · D-16 und D-17
 
-**[Windows x64 · Build 5000](https://ebeneezer.github.io/dementia/)** · Die öffentliche Downloadprüfung bestätigte die angezeigte Nummer, den Dateinamen und die SHA-256-Prüfsumme des getesteten Installers (5,80 MB).
+**[Build 5000 für Android, macOS, Windows, Web und iOS](https://ebeneezer.github.io/dementia/)** · Die öffentliche Downloadprüfung mit `node tests/downloads.mjs 5000` bestätigte bei allen fünf Paketen die angezeigte Nummer, den Dateinamen, die Größe und die SHA-256-Prüfsumme.
 
 Die Vorschau öffnet sich über **Listenoptionen (…) → Notizen importieren …**. Bei mehreren Abschnitten stehen eine Einzelauswahl und **Alle auswählen** zur Verfügung. Erst **Importieren** legt Kopien an. Die OneNote-Quelle bleibt unverändert.
 
@@ -18,12 +18,19 @@ Die Vorschau öffnet sich über **Listenoptionen (…) → Notizen importieren �
 
 **Lokal** · Der [Rust-Leser](../crates/onenote/src/lib.rs) verwendet [onenote_parser 2.1.1](https://docs.rs/onenote_parser/2.1.1/onenote_parser/). Für `.onepkg` gelten jeweils 256 MB für das Paket und den entpackten Inhalt. Die Grenze je Originalanhang beträgt 128 MB. Gesperrte und nicht lesbare Dateien können Lücken verursachen.
 
-**Microsoft** · Für die Anmeldung wird die öffentliche Anwendungs-ID einer eigenen [Desktop-App in Microsoft Entra](https://learn.microsoft.com/de-de/entra/identity-platform/scenario-desktop-app-configuration) benötigt. Sie kann beim Bauen über `VITE_ONENOTE_CLIENT_ID` oder im Dialog angegeben werden. Die [Anmeldung](../crates/onenote/src/auth.rs) verwendet den Systembrowser, [PKCE](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) und eine lokale Rückleitung über `http://localhost`. Dementia fordert die delegierte Berechtigung [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0) an. Es speichert kein Zugriffstoken. Die Vorschau lädt den Seiteninhalt neuer Seiten bis 16 MB je Antwort. Originalanhänge folgen beim Import.
+**Android, iPhone, iPad und Web** · Dort öffnet die Dateiauswahl jeweils einen Abschnitt oder ein Paket bis 256 MB. Der [WebAssembly-Leser](../crates/onenote/src/portable.rs) verarbeitet die ausgewählte Datei in einem eigenen Worker. Er hat keinen Zugriff auf andere Pfade. Nur die Seitenvorschau und angeforderte Originale gelangen an die Oberfläche. Beim Schließen der Quelle endet der Worker.
+
+**Microsoft** · Die Anmeldung steht im Windows- und Mac-Dialog zur Verfügung. Dafür wird die öffentliche Anwendungs-ID einer eigenen [Desktop-App in Microsoft Entra](https://learn.microsoft.com/de-de/entra/identity-platform/scenario-desktop-app-configuration) benötigt. Sie kann beim Bauen über `VITE_ONENOTE_CLIENT_ID` oder im Dialog angegeben werden. Die [Anmeldung](../crates/onenote/src/auth.rs) verwendet den Systembrowser, [PKCE](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) und eine lokale Rückleitung über `http://localhost`. Dementia fordert die delegierte Berechtigung [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0) an. Es speichert kein Zugriffstoken. Die Vorschau lädt den Seiteninhalt neuer Seiten bis 16 MB je Antwort. Originalanhänge folgen beim Import.
 
 **Konvertierung** · Die [OneNote-Umsetzung im Obsidian Importer](https://github.com/obsidianmd/obsidian-importer/blob/master/src/formats/onenote.ts) diente als Referenz für Aufgaben, Bildquellen und Handschrift. Der [Konverter](../src/onenote/convert.ts) erzeugt direkt editierbare Dementia-Blöcke. Obsidian wird nicht benötigt. Der Import übernimmt Änderungszeiten und vereinfacht frei platzierte Inhalte. Handschrift wird als Bild abgelegt, mitgeliefertes InkML zusätzlich als Datei. Interne Links werden noch nicht auf die neuen Kopien umgebogen. In der Vorschau erscheinen Hinweise auf erkannte Verluste. Von der Quelle vollständig ausgeblendete Elemente bleiben ungezählt.
 
 ### Automatische Prüfungen
 
+- **Installierte Android-App** · Lauf `53115509348` aktualisierte im Android-15-Emulator die ARM64-App von 4017 auf 5000. Die vorherige Notiz blieb nach zwei Starts lesbar. Im Flugmodus prüfte der [Starttest](../tests/android-start.mjs) den Import von `New Section 1.one` in „OneNote Android“ mit zwei Tabellen, Foto und Handschrift im nativen Speicher. Die Auswahl der Datei wurde simuliert. Die Debug-Signatur blieb gleich, die Bibliothek enthält keine `.debug_info`-Sektion.
+- **macOS** · Lauf `53115142824` prüfte das Apple-Silicon-Paket, die Signatur mit Kamera- und Mikrofonrechten und zwei Starts mit derselben lokalen Ordnerdatei. Die zusätzliche WebKit-Prüfung bestand mit 25 Tests und drei übersprungenen Fällen. Die Auswahl einer OneNote-Datei im nativen Mac-Dialog bleibt offen.
+- **iOS und iPadOS** · Lauf `53115142738` erzeugte ein ARM64-Gerätepaket für iPhone und iPad. Im Simulator blieb eine verschlüsselte Notiz nach dem Neustart lesbar und die beiden lokalen Datensätze unverändert. Die IPA muss vor einer Geräteinstallation signiert werden. Der OneNote-Import wurde mit WebKit und simulierten mobilen Oberflächen geprüft.
+- **Web-Update** · Beim Austausch der Offline-Dateien von 4017 auf 5000 blieb die Testnotiz nach dem Offline-Neustart erhalten.
+- **Web und mobile Oberflächen** · Der [Dateitest](../tests/onenote-portable.mjs) lief mit dem endgültigen Webpaket in Chromium unter Debian 13, auch nach Abschalten des Netzes. Der Wechsel vom synthetischen Paket `Projekt.onepkg` zur Einzeldatei ergab genau eine Kopie. Weitere Durchläufe mit lokalen Rust-Speichern simulierten Android in Chromium sowie iPhone und iPad in WebKit. Die Auswahl der Datei war automatisiert. Geprüft wurden auch eine unlesbare Quelle, die Ordnerwahl, Tabellen, Bilder, Neustart und Wiederholungsimport.
 - **Installierte Windows-App** · Lauf `53112055617` auf Windows Server 2025 x64 mit WebView2 158.0.4370.61. Der native Öffnen-Dialog wählte `New Section 1.one`. Im neuen Hauptordner „Windows-Import“ erschienen zwei Tabellen, zwei Aufgaben, Handschrift und Foto. Nach Bearbeitung einer Tabellenzelle und Neuladen erkannte die Vorschau den Zielordner und die geänderte Kopie. Die Notiz blieb einmal vorhanden, die Prüfsumme der Quelldatei unverändert. Der Test prüfte außerdem Installation, Update einer Testversion, Offline-Neustart und Schlüsselverlust. Der Installer ist unsigniert.
 - **Lokale Quellen** · Sechs [öffentliche Beispieldateien](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates/parser/tests/samples) mit insgesamt zwölf Seiten wurden in getrennte Rust-Speicher importiert. Nach Neustart wurden alle zwölf übersprungen. Der [Pakettest](../crates/onenote/tests/export.rs) erzeugt aus `Open Notebook.onetoc2` und `New Section 1.one` ein CAB-Paket und vergleicht Abschnitt, Seiten und Bilddaten mit der Einzeldatei. Defekte Eingabedateien werden abgewiesen.
 - **Ordnerwahl** · Das Testpaket ergab in der simulierten Oberfläche den Pfad „Neuer Bereich › Projekt › New Section 1“. Der anschließende Import des einzelnen Abschnitts erkannte die bereits vorhandene Seite. Für eine andere Quelle mit bereits belegtem Hauptordner „OneNote“ erschien der Vorschlag „OneNote 2“. Die ausdrückliche Auswahl des vorhandenen Unterordners „OneNote › New Section 1“ legte dort die neue Quellstruktur an. Der vorgeschlagene Hauptordner blieb unangelegt.
@@ -38,9 +45,12 @@ cargo test --locked -p dementia-onenote -- --include-ignored
 cargo build --locked -p dementia-core --example device
 cargo build --locked -p dementia-onenote --example inspect
 node tests/onenote.mjs "$ONENOTE_SAMPLES/New Section 1.one"
+node tests/onenote-portable.mjs "$ONENOTE_SAMPLES/New Section 1.one"
 ```
 
 ### Ressourcen
+
+Der zusätzliche WebAssembly-Leser belegt 1,59 MB im Offline-Speicher. Er wird erst nach Auswahl einer Datei ausgeführt. Zwischen 4017 und 5000 wuchs das Webarchiv von 3,58 auf 4,02 MB und das Android-Paket von 35,43 auf 35,85 MB. Die Desktop-Builds verwenden den nativen Leser und benötigen das zweite WebAssembly-Modul nicht.
 
 Im Zwei-Geräte-Test waren beide simulierten Clients aktiv. Die Testdaten umfassten zwei Seiten, eine Tabelle, ein Bild mit 26 209 Byte, einen kleinen PDF-Testanhang und einen Handschriftzug. Der lokale S3-Testdienst benötigt keinen Signaturdienst. Die Zählung umfasst beide Clients nach der Kopplung, ohne OPTIONS-Anfragen.
 
