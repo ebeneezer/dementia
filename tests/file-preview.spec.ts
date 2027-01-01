@@ -21,6 +21,15 @@ async function attach(page:Page,files:ReturnType<typeof file>[],mobile=false) {
   await (await chooser).setFiles(files)
   await expect(page.locator('.attachment')).toHaveCount(files.length)
 }
+async function saveOriginal(page:Page) {
+  const download=page.waitForEvent('download')
+  const share=page.locator('.viewerTools').getByRole('button',{name:'Teilen',exact:true})
+  if(await share.isVisible()) {
+    await share.click()
+    await button(page,'Auf Gerät sichern').click()
+  } else await button(page,'Original sichern').click()
+  return readFileSync(await (await download).path())
+}
 async function documentFile() {
   const content=Array.from({length:6},(_,i):ContentText=>({
     text:'Seite '+(i+1),pageBreak:i>0?'before':undefined,pageOrientation:i===1?'landscape':'portrait',
@@ -66,12 +75,7 @@ test('D-12 · langer TXT-Bericht bleibt offline vollständig, scrollbar und als 
   await expect.poll(()=>stage.evaluate(e=>e.scrollHeight-e.clientHeight-e.scrollTop)).toBeLessThan(2)
   await stage.press('Control+a')
   expect(await page.evaluate(()=>getSelection()?.toString().trim())).toBe(report)
-  const download=page.waitForEvent('download')
-  if(await button(page,'Teilen').isVisible()) {
-    await button(page,'Teilen').click()
-    await button(page,'Auf Gerät sichern').click()
-  } else await button(page,'Original sichern').click()
-  expect(readFileSync(await (await download).path()).equals(source.buffer)).toBe(true)
+  expect((await saveOriginal(page)).equals(source.buffer)).toBe(true)
 })
 
 test('D-12 · Textformate, falscher MIME-Typ, UTF-16 und alte Berichte',async({page})=>{
@@ -153,9 +157,7 @@ test('D-12 · Bild ohne Dateiendung und Typ bleibt offline sichtbar, Text bleibt
   await expect(page.locator('.thumbnail canvas')).toBeVisible()
   await page.locator('.attachment.photo').click()
   await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
-  const download=page.waitForEvent('download')
-  await button(page,'Original sichern').click()
-  expect(readFileSync(await (await download).path()).equals(png)).toBe(true)
+  expect((await saveOriginal(page)).equals(png)).toBe(true)
   await page.keyboard.press('Escape')
   await page.locator('.attachment').last().click()
   await expect(page.locator('.fileDisplay pre')).toHaveText('Beschreibung ohne Dateiendung')
