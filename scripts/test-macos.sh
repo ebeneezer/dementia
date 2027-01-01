@@ -95,4 +95,4 @@ for lang in deu eng fra spa; do
   curl -fsSL --retry 3 --max-time 60 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/$lang.traineddata" -o "$OCR_TEST_DIR/$lang.traineddata"
 done
 npx playwright install webkit
-npx playwright test tests/capture.spec.ts tests/mac-camera.spec.ts tests/file-preview.spec.ts --browser=webkit --workers=1
+npx playwright test tests/capture.spec.ts tests/mac-camera.spec.ts tests/file-preview.spec.ts tests/recording.spec.ts --browser=webkit --workers=1
