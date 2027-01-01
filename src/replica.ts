@@ -196,6 +196,7 @@ export class Replica {
 
   async round(remote: RgwStore, index?: Map<string,string>, candidates = this.pending, initial?:Map<string,RemoteRecord>) {
     this.blocked.clear()
+    let received=false
     if (index) {
       const needed: string[] = []
       const cached = new Map<string,RemoteRecord>()
@@ -217,6 +218,7 @@ export class Replica {
       }
       for (const item of parentsFirst(downloads)) {
         await this.reconcile({entry:item,etag:index.get(item.id)!})
+        received=true
       }
       // A missing object is never a tombstone. Do not silently repopulate
       // a lost bucket from an incomplete device.
@@ -257,5 +259,6 @@ export class Replica {
       await this.confirm(id,{base:send,etag:result.etag,revision:send===entry ? entry.revision : null})
       pending.delete(id)
     }
+    return received
   }
 }

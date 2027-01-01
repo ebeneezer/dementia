@@ -436,7 +436,7 @@ export default function App({ store }: { store: Store }) {
       if(updated.version===2 && attachments({...updated,version:3}).length) updated.version=3
       latest.current = updated
       const durable=currentAccess.current.encode(updated) as Note
-      writer.write(durable)
+      sync.edit(durable)
       setNotes(old => old.map(note => note.id === updated.id ? durable : note))
     },actions)
     editor.current = instance
@@ -663,6 +663,10 @@ export default function App({ store }: { store: Store }) {
   function run(task: Task, item?:Item) {
     setMenu(false)
     setContext(undefined)
+    if(task==='delete' && item && item.id===draft.current) {
+      removeSelection(item.id)
+      return
+    }
     if(task==='close') { closeLocks();return }
     if(item && task==='unlock' && item.protection) {
       setRequest({item,mode:'open',salt:item.protection.salt});return
@@ -1033,10 +1037,7 @@ export default function App({ store }: { store: Store }) {
         </> : web ? <>
           <div className="editActions">
             {!trash && <>
-              <Action label={t('Notiz löschen')} disabled={!current} onClick={() => {
-                if (current && current.id === draft.current) removeSelection(current.id)
-                else run('delete',current)
-              }}><Trash2/></Action>
+              <Action label={t('Notiz löschen')} disabled={!current} onClick={() => run('delete',current)}><Trash2/></Action>
               {historyTools}
             </>}
           </div>

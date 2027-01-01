@@ -4,13 +4,13 @@
 
 Dementia is a free, offline-first notes app for **macOS, Windows, Android and the web**. Write on one device, add a photo or scan from another, and keep editing when you lose your connection. Each device keeps a local copy. Linked devices sync changes with end-to-end encryption.
 
-[Deutsche Anleitung](README.de.md) · [Latest release](https://github.com/ebeneezer/dementia/releases/latest) · [Report an issue](https://github.com/ebeneezer/dementia/issues) · [Contribute](#contributing)
+[Deutsche Anleitung](README.de.md) · [Latest builds](https://ebeneezer.github.io/dementia/) · [Report an issue](https://github.com/ebeneezer/dementia/issues) · [Contribute](#contributing)
 
 ## Try the preview
 
 **[Download Dementia for Android, Mac, Windows and the web](https://ebeneezer.github.io/dementia/)**
 
-Bookmark this page in your regular browser. Each platform has a build number and a versioned filename. Downloads come directly from GitHub without signing in. The page refreshes when you return to it. A tested platform can arrive before the next [combined release](https://github.com/ebeneezer/dementia/releases/latest).
+Bookmark this page in your regular browser. It always lists the latest verified build for each platform. The build number appears on the page and in the filename. Downloads come directly from GitHub without signing in. The page refreshes when you return to it. Each platform can receive updates independently.
 
 Use test data and keep your local data and keys when upgrading. Install the Android ARM64 preview over the previous version. The Apple Silicon app is ad hoc signed and has not been notarized. The unsigned Windows x64 installer requires WebView2. Serve the extracted web archive at the root of an HTTPS site or on localhost and keep the same browser profile and origin after upgrades.
 
