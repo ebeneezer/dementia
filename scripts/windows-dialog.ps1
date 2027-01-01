@@ -16,6 +16,13 @@ public static class DementiaDialog {
     static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern bool PostMessage(IntPtr control, uint message, IntPtr param, IntPtr value);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessage(IntPtr control, uint message, IntPtr param, string text);
+    [DllImport("user32.dll")]
+    static extern bool IsChild(IntPtr parent, IntPtr child);
+    public static bool SetFilename(IntPtr dialog, IntPtr edit, string name) {
+        return IsChild(dialog, edit) && SendMessage(edit, 0x000C, IntPtr.Zero, name) != IntPtr.Zero;
+    }
     public static IntPtr Find(uint owner) {
         IntPtr h = IntPtr.Zero;
         while ((h = FindWindowEx(IntPtr.Zero, h, "#32770", null)) != IntPtr.Zero) {
@@ -35,10 +42,12 @@ for ($n = 0; $n -lt 65; ++$n) {
         $id = if ($Filename -eq 'cancel') { '2' } else { '1' }
         $button = $items | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.AutomationId -eq $id } | Select-Object -First 1
         if ($Filename -eq 'onenote') {
-            $inputBox = $items | Where-Object { $_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -in ('1148','1001') } | Select-Object -First 1
-            if (!$inputBox) { Start-Sleep -Milliseconds 150; continue }
-            $value = $inputBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-            $value.SetValue("$env:RUNNER_TEMP\New Section 1.one")
+            # The common item dialog exposes a native Edit without UIA ValuePattern.
+            $inputBox = $items | Where-Object { $_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -in ('1148','1001') -and $_.Current.NativeWindowHandle -and !$_.Current.IsOffscreen } | Select-Object -First 1
+            if (!$inputBox -or ![DementiaDialog]::SetFilename($handle, $inputBox.Current.NativeWindowHandle, "$env:RUNNER_TEMP\New Section 1.one")) {
+                Start-Sleep -Milliseconds 150
+                continue
+            }
             Start-Sleep -Milliseconds 200
         }
         if ($button.Current.NativeWindowHandle -and $button.Current.IsEnabled) {
@@ -49,4 +58,4 @@ for ($n = 0; $n -lt 65; ++$n) {
     }
     Start-Sleep -Milliseconds 150
 }
-throw 'Save As window unavailable'
+throw 'File dialog unavailable'
