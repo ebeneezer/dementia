@@ -90,9 +90,10 @@ if windows:
 (release/'SHA256SUMS').write_text(''.join(f'{sha(f.read_bytes())}  {f.relative_to(release)}\n' for f in downloads))
 base = 'https://dev.ts.mraus.de:4174/'
 tls = ssl.create_default_context(cafile=str(Path.home()/'.local/state/dementia/preview/dev.ts.mraus.de.pem'))
-with tempfile.TemporaryDirectory(dir='artifacts') as directory:
+# Only the files swapped into place must share the live filesystem.
+with tempfile.TemporaryDirectory(dir='artifacts') as directory, tempfile.TemporaryDirectory() as upload:
     tmp = Path(directory)
-    github = github_preview.prepare(tmp/'github', build, version, log, mac, apk, archive, windows)
+    github = github_preview.prepare(Path(upload)/'github', build, version, log, mac, apk, archive, windows)
     shutil.copytree(web, tmp/'dist')
     # Already running tabs may still need lazy modules from their old build.
     for f in Path('dist/assets').iterdir():

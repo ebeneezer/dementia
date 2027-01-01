@@ -349,6 +349,7 @@ const english = {
   "Laden Sie die Seite erneut, sobald die Verbindung wiederhergestellt ist.": "Reload when your connection is restored.",
   "Update bereit.": "Update available.",
   "Schließen Sie alle Dementia-Tabs und öffnen Sie die Web-App erneut.": "Close all Dementia tabs and reopen the web app.",
+  "Dieser Browser unterstützt keine Passkeys zum Entsperren.": "This browser does not support passkey unlock.",
   "Touch ID einrichten": "Set up Touch ID",
   "Offline-Start nicht verfügbar.": "Offline startup unavailable.",
   "Verbindung wird vorbereitet …": "Preparing connection …",

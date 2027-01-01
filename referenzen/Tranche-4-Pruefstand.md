@@ -1,5 +1,17 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Touch ID und Dialoge in Build 4007
+
+Die Meldung „Die Systemfreigabe konnte nicht geändert werden“ stammt aus dem Schritt nach der Passwortprüfung. Der bisherige Mac-Client gab den Fehlercode des Schlüsselbunds nicht weiter. Fehlende Zugriffsrechte der Ad-hoc-Version sind eine mögliche Ursache. Der genaue Fehler auf dem gemeldeten Gerät ist unbekannt.
+
+- Neue Freigaben verwenden einen gerätegebundenen Schlüssel der Secure Enclave. Die App speichert die verschlüsselte Freigabe und die zur Wiederverwendung des Geräteschlüssels benötigten Daten lokal. Sie liest die Freigabe zur Kontrolle mit Touch ID zurück. Bei einem Fehler entfernt sie den gerade angelegten Eintrag. Ein korrektes Passwort öffnet die Notiz auch dann.
+- Ein Klick oder Tipp außerhalb eines Dialogs wirkt wie Escape. Wer innerhalb des Dialogs beginnt und nach außen zieht, schließt ihn nicht. Während eines Speichervorgangs bleibt der bisherige Schutz vor Abbruch bestehen. In der bildschirmfüllenden Kamera und Dateivorschau bleibt die Textaktion zum Verlassen erhalten.
+- Auf Apple Silicon gelangen beide App-Starts mit unverändertem Datenbestand. Der [Swift-Test](../tests/mac-touchid.swift) prüft das Speicherformat mit einem Testschlüssel. Der [Client-Test](../tests/protection-native.mjs) simuliert die Systemabfrage und prüft auch den Abbruch beim ersten Zurücklesen. Im Android-15-Emulator gelangen Update von 4006, zwei Starts und Sperren sowie Öffnen über den nativen Dialog ohne Passwortfeld im WebView.
+
+Für die Geräteprüfung eine bereits gesperrte Testnotiz mit dem bisherigen Passwort oder Code öffnen, „Touch ID auf diesem Gerät“ aktiviert lassen und die erste Abfrage bestätigen. Nach „Jetzt sperren“ und nach einem Neustart muss Touch ID unmittelbar erscheinen. Beim Abbruch muss das Passwort weiter funktionieren. Mit einem gesperrten Ordner wiederholen.
+
+## Historischer Prüfstand
+
 31. Dezember 2026 · [Vorschau **4000 (0.4.0)**](https://github.com/ebeneezer/dementia/releases/tag/build-4000) · D-14 und D-15 in **Doing**
 
 Die [Web-App](https://dev.ts.mraus.de:4174/) und die vier [GitHub-Downloads](https://github.com/ebeneezer/dementia/releases/tag/build-4000) sind veröffentlicht. Alle vier Pakete stimmten byteweise mit den geprüften Dateien und den [SHA-256-Prüfsummen](https://github.com/ebeneezer/dementia/releases/download/build-4000/SHA256SUMS) überein. Auf Dev wurden die Startseite, alle 23 Webdateien und beide App-Downloads über HTTPS geprüft. Die Protokolle liegen lokal in `artifacts/Tranche-4-Build-4000/`.
@@ -54,7 +66,7 @@ Die [zusätzliche Verschlüsselung](../ARCHITEKTUR.md#notiz--und-ordnersperren-a
 |---|---|
 | Web | [WebAuthn mit PRF](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API/WebAuthn_extensions), Plattformauthentifikator und erforderliche Benutzerprüfung. Ohne gemeldete Unterstützung bleibt die Passworteingabe. |
 | Android ab 11 | [BiometricPrompt](https://developer.android.com/identity/sign-in/biometric-auth) mit starker Biometrie und Android Keystore. Authentifizierung pro Verwendung auf einem Gerät mit eingerichteter Biometrie prüfen. |
-| macOS | Touch ID und Schlüsselbund mit [biometryCurrentSet](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags/biometrycurrentset). Zugriff mit der Ad-hoc-Signatur und erforderliche Schlüsselbundrechte sind offen. |
+| macOS | Ab 4007 legt die App neue Touch-ID-Freigaben über die [Secure Enclave](https://developer.apple.com/documentation/cryptokit/secureenclave/p256/keyagreement/privatekey) mit [biometryCurrentSet](https://developer.apple.com/documentation/security/secaccesscontrolcreateflags/biometrycurrentset) an. Frühere Schlüsselbundeinträge bleiben lesbar, soweit macOS den Zugriff erlaubt. Die Prüfung mit einem echten Sensor steht aus. |
 | Windows | [Windows Hello am App-Fenster](https://learn.microsoft.com/en-us/windows/win32/api/userconsentverifierinterop/nf-userconsentverifierinterop-iuserconsentverifierinterop-requestverificationforwindowasync). Die App prüft die Zustimmung vor der Freigabe. Der lokale Schlüssel liegt als generischer Eintrag in der Windows-Anmeldeinformationsverwaltung. Andere Prozesse desselben Benutzers können darauf zugreifen. Wer diese Grenze ausschließen will, lässt Windows Hello für die Sperre deaktiviert. |
 
 Ältere Kopien, Backups, bereits übergebene Dateien und bisherige Offline-Stände bleiben erhalten. Trifft eine Sperre auf ungesendete Änderungen, bleibt die alte Fassung im geräteverschlüsselten Konfliktprotokoll bis zur Entscheidung erhalten. Der Dialog zeigt sie erst nach Freigabe. Für geschützte Konflikte ist eine der beiden Fassungen zu wählen. Eine unabhängige Sicherheitsprüfung steht aus.

@@ -32,20 +32,27 @@ try {
       await p.getByRole('menuitem',{name,exact:true}).click()
     }
     const field=p.getByLabel('Passwort',{exact:true})
-    const check=p.getByRole('checkbox',{name:new RegExp(method)})
+    const check=p.getByRole('checkbox',{name:method+' auf diesem Gerät',exact:true})
+    async function toggle(expected) {
+      await button('Listenoptionen').click()
+      await expect(check).toBeChecked({checked:expected})
+      await check.click()
+      await expect(check).toHaveCount(0)
+    }
     const dialog=p.locator('dialog.lockDialog')
     const enter=async value=>{
       await field.fill(value)
       await field.press('Enter')
     }
     let available=false,cancel=false,cancelSave=false,reads=0,waitForRead
-    const keys=new Map(),saved=[]
+    const keys=new Map(),saved=[],calls=[]
     const device=await native(p,{localOnly:true,
       observe(cmd,args) {
         if(cmd==='replace_records') saved.push(...args.entries)
         if(cmd==='save_record' && saved.length) saved.push(args.record)
       },
       async biometric({action,salt,data}) {
+        calls.push(action)
         if(action==='status') return !available?'':keys.has(salt)?'saved':'available'
         if(action==='save' && !cancelSave) {keys.set(salt,data);return 'ok'}
         if(action==='read') {
@@ -74,7 +81,9 @@ try {
     available=true
     cancelSave=true
     await row.click()
-    await expect(check).toBeChecked()
+    await expect(field).toBeVisible()
+    await expect(check).toHaveCount(0)
+    await expect(dialog.getByRole('button',{name:method})).toHaveCount(0)
     await enter('falsch')
     await expect(dialog.getByRole('alert')).toContainText('Falsches Passwort')
     await enter(password)
@@ -83,6 +92,22 @@ try {
     await button('OK').click()
     assert.equal(keys.size,0)
     cancelSave=false
+    if(platform==='MacIntel') {
+      // A slot that was written but could not be read with Touch ID must
+      // roll back without losing access through the verified password.
+      cancel=true
+      await p.reload()
+      await row.click()
+      await enter(password)
+      await expect(editor).toContainText('Vertrag')
+      await expect(p.getByRole('alert')).toContainText('Systemfreigabe')
+      assert.equal(reads,1)
+      assert.equal(keys.size,0)
+      await p.mouse.click(2,2)
+      await expect(p.getByRole('alert')).toHaveCount(0)
+      reads=0
+      cancel=false
+    }
     await p.reload()
     await row.click()
     await enter(password)
@@ -125,6 +150,26 @@ try {
     }
     await dialog.locator('.primary').click()
     await expect(row).toContainText('Gesperrte Notiz')
+    // Switching off applies across notes and folders and survives a restart.
+    await toggle(true)
+    const callsBefore=calls.length
+    await p.reload()
+    await row.click()
+    await enter(code)
+    await expect(editor).toContainText('Vertrag')
+    await option('Sperre entfernen …')
+    await expect(field).toBeVisible()
+    await p.mouse.click(2,2)
+    await option('Jetzt sperren')
+    await button('Listenoptionen').click()
+    await expect(check).not.toBeChecked()
+    await button('Ordner sperren').click()
+    await expect(field).toBeVisible()
+    await expect(dialog.getByLabel('Passwort wiederholen')).toBeVisible()
+    await p.mouse.click(2,2)
+    assert.equal(calls.length,callsBefore)
+    assert.equal(keys.size,1)
+    await toggle(false)
     await p.reload()
     await row.click()
     await expect(editor).toContainText('Vertrag')
