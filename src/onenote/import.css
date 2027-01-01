@@ -14,6 +14,8 @@ dialog.oneNote { width:min(490px,94vw); max-height:94dvh; overflow:auto }
 .importRows article span { display:block; font-size:13px }
 .importRows small { display:block; color:var(--secondary); margin-top:3px }
 .oneNote .gap,.oneNote [role=alert] { color:var(--text-orange) }
+.oneNote [role=alert] { overflow-wrap:anywhere }
+.oneNote .importErrors { display:block; max-height:18dvh; overflow:auto }
 .oneNote > div { gap:8px; flex-wrap:wrap }
 .oneNote > div button { padding:6px 12px }
 .importTarget { display:grid; gap:7px }

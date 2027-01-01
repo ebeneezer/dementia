@@ -1,5 +1,6 @@
 // Two independent native Rust vaults, simulated desktop WebViews, S3 and
 // Microsoft Graph. No account, external requests or installed Office required.
+import {batch,checkBatch} from './onenote-batch.mjs'
 import {native} from './native.mjs'
 import {chromium,expect} from '@playwright/test'
 import {preview,runnerImport} from 'vite'
@@ -31,15 +32,16 @@ let localFile=process.argv[2]
 const inspect=(...args)=>execFileSync((process.env.CARGO_TARGET_DIR||'target')+'/debug/examples/inspect',args)
 const original=localFile && readFileSync(localFile)
 
-async function client(platform) {
+async function client(platform,files=[localFile]) {
   const page=await browser.newPage({locale:'de-DE'})
   page.setDefaultTimeout(7500)
   page.on('pageerror',err=>errors.push(err.message))
   await page.addInitScript(platform=>Object.defineProperty(navigator,'platform',{value:platform}),platform)
   await native(page,{localOnly:true})
-  await page.exposeFunction('sourceInvoke',(cmd,index)=>{
-    if(cmd==='onenote_open') return JSON.parse(inspect(localFile))
-    if(cmd==='onenote_resource') return inspect(localFile,String(index)).toString('base64')
+  await page.exposeFunction('sourceInvoke',(cmd,file,index)=>{
+    if(cmd==='onenote_open') return files.map(f=>f.split('/').pop())
+    if(cmd==='onenote_read') return JSON.parse(inspect(files[file]))
+    if(cmd==='onenote_resource') return inspect(files[file],String(index)).toString('base64')
   })
   await page.addInitScript(()=>{
     // Bind only the source commands. Storage, encryption and sync are real.
@@ -48,7 +50,7 @@ async function client(platform) {
       bridge.invoke=async(cmd,args)=>{
         if(!cmd.startsWith('onenote_')) return invoke(cmd,args)
         if(cmd==='onenote_login') return 'fixture-token'
-        const value=await window.sourceInvoke(cmd,args?.index)
+        const value=await window.sourceInvoke(cmd,args?.file,args?.index)
         return cmd==='onenote_resource'?Uint8Array.from(atob(value),c=>c.charCodeAt(0)).buffer:value
       }
     })
@@ -93,7 +95,7 @@ async function client(platform) {
 async function start(p,online=true) {
   await button(p,'Listenoptionen').click()
   await button(p,'Notizen importieren …').click()
-  if(!online) return p.getByRole('button',{name:/Datei öffnen/}).click()
+  if(!online) return p.getByRole('button',{name:/Dateien öffnen/}).click()
   await expect(button(p,'Bei Microsoft anmelden')).toBeVisible()
   const id=p.getByLabel('Microsoft-Anwendungs-ID')
   if(await id.count()) await id.fill('11111111-2222-4333-8444-555555555555')
@@ -310,6 +312,10 @@ try {
     assert(!entries.some(item=>item.name==='OneNote 2'))
     assert.equal((await notes(d)).length,3)
     console.log('Native sample with tables, image and checklist OK')
+  }
+  if(process.env.ONENOTE_BATCH) {
+    const e=await client('Win32',batch(process.env.ONENOTE_BATCH))
+    await checkBatch(e,()=>start(e,false),()=>records(e))
   }
   assert.deepEqual(outside,[])
   assert.deepEqual(errors,[])

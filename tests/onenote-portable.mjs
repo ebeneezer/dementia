@@ -2,6 +2,7 @@
 // Use the public sample from the parser repository, never a user's library.
 import {chromium,webkit,devices,expect} from '@playwright/test'
 import {preview} from 'vite'
+import {batch,checkBatch} from './onenote-batch.mjs'
 import {native} from './native.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -13,8 +14,8 @@ const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TES
   preview:{host:'localhost',port:4192,strictPort:true}})
 const url='http://localhost:4192/'
 try {
-  for(const kind of ['Web','Android','iPhone','iPad']) {
-    const web=kind==='Web',android=kind==='Android'
+  for(const kind of ['Web','Android','iPhone','iPad',...(process.env.ONENOTE_BATCH?['Batch','Batch iOS']:[])]) {
+    const web=kind==='Web',android=kind==='Android'||kind==='Batch'
     const browser=web||android?await chromium.launch():await webkit.launch({executablePath:process.env.WEBKIT_EXECUTABLE||undefined})
     const device=web?'Desktop Chrome':android?'Pixel 7':kind==='iPad'?'iPad Pro 11':'iPhone 13'
     const p=await browser.newPage({...devices[device],locale:'de-DE'})
@@ -39,12 +40,24 @@ try {
     }
     async function load(file) {
       const chosen=p.waitForEvent('filechooser')
-      await p.getByRole('button',{name:/Datei öffnen/}).click()
-      await (await chosen).setFiles(file)
+      await p.getByRole('button',{name:/Dateien öffnen/}).click()
+      const chooser=await chosen
+      assert(chooser.isMultiple())
+      await chooser.setFiles(file)
     }
     try {
       await p.goto(url)
       await expect(p.locator('.folder').first()).toBeAttached()
+      if(kind.startsWith('Batch')) {
+        await checkBatch(p,async()=>{
+          if(await p.locator('.editor header .back').isVisible()) await p.locator('.editor header .back').click()
+          await menu()
+          await load(batch(process.env.ONENOTE_BATCH))
+        },()=>p.evaluate(()=>window.nativeInvoke('load_records')))
+        assert.deepEqual(errors,[])
+        assert.deepEqual(outside,[])
+        continue
+      }
       if(web) {
         await p.evaluate(async()=>{await navigator.serviceWorker.ready})
         await p.reload()
@@ -67,7 +80,12 @@ try {
       await p.reload()
       await expect(p.locator('.folder').first()).toBeAttached()
       await menu()
-      await load(sample)
+      if(web) {
+        const input=(name,buffer=Buffer.from('bad'))=>({name,mimeType:'application/octet-stream',buffer})
+        await load([input('Fehler.one'),input('Open Notebook.onetoc2'),input('New Section 1.one',bytes)])
+        await expect(dialog.getByRole('alert')).toContainText('Fehler.one')
+        await expect(dialog).not.toContainText('.onetoc2')
+      } else await load(sample)
       await expect(dialog).toContainText('Bereits vorhanden')
       await expect(button('Importieren')).toHaveCount(0)
       await button('Fertig').click()

@@ -4,13 +4,15 @@ import {german,t} from '../language'
 
 export type FolderRef={id:string;name:string}
 export type PageRef={id:string;guid?:string;title:string;modified:number;html?:string}
-export type Section={path:FolderRef[];pages?:PageRef[];warnings?:number}
+export type Section={path:FolderRef[];file?:number;pages?:PageRef[];warnings?:number}
 export type Book={sections:Section[];warnings:number}
 export type Source=Book & {
   close?:()=>void
+  fileErrors?:string[]
+  batch?:boolean
   pages:(section:Section,signal:AbortSignal)=>Promise<PageRef[]>
   content:(page:PageRef,signal:AbortSignal)=>Promise<string>
-  resource:(url:string,signal:AbortSignal)=>Promise<Blob>
+  resource:(url:string,signal:AbortSignal,section:Section)=>Promise<Blob>
 }
 
 // Keep the same ID through rename, edits, sync, trash, purge and restore.
@@ -21,20 +23,44 @@ export function recordId(kind:'page'|'folder',id:string) {
   return stable('onenote/'+kind+'/'+(guid?.toLowerCase()??id),'8c87e60a-f4be-48ae-be5e-2b2766fa5ae6')
 }
 
-export function fileSource(book:Book,read:(index:number)=>Promise<ArrayBuffer>,close?:()=>void):Source {
-  return {...book,pages:async section=>section.pages!,content:async page=>page.html!,
-    close,
-    async resource(url,signal) {
+export async function fileSource(names:string[],signal:AbortSignal,progress:(name:string)=>void,
+  read:(file:number)=>Promise<Book>,resource:(file:number,index:number)=>Promise<ArrayBuffer>,close?:()=>void):Promise<Source> {
+  const sections:Section[]=[],fileErrors:string[]=[]
+  let warnings=0
+  // Ctrl+A in an unpacked export may also select OneNote's table of contents.
+  const entries=names.map((name,file)=>({name,file})).filter(f=>!/[.]onetoc2$/i.test(f.name))
+  for(const [i,{name,file}] of entries.entries()) {
+    signal.throwIfAborted()
+    progress(entries.length>1?(i+1)+'/'+entries.length+' · '+name:name)
+    try {
+      if(!/[.]one(pkg)?$/i.test(name)) throw Error('invalid-file')
+      const book=await read(file)
       signal.throwIfAborted()
-      if(!/^local:\d+$/.test(url)) throw Error('missing')
-      const data=await read(Number(url.slice(6)))
+      if(!book.sections.length) throw Error('invalid-file')
+      for(const section of book.sections) sections.push({...section,file})
+      warnings+=book.warnings
+    } catch(e) {
+      signal.throwIfAborted()
+      if(entries.length===1) throw e
+      fileErrors.push(name+' · '+failure(e))
+    }
+  }
+  if(!entries.length) throw Error('invalid-file')
+  return {sections,warnings,fileErrors,batch:entries.length>1,close,
+    pages:async section=>section.pages!,content:async page=>page.html!,
+    async resource(url,signal,section) {
+      signal.throwIfAborted()
+      if(section.file===undefined || !/^local:\d+$/.test(url)) throw Error('missing')
+      const data=await resource(section.file,Number(url.slice(6)))
       return new Blob([data])
     }}
 }
 
-export async function local(session:string):Promise<Source|undefined> {
-  const book=await invoke<Book|null>('onenote_open',{session})
-  if(book) return fileSource(book,index=>invoke<ArrayBuffer>('onenote_resource',{session,index}))
+export async function local(session:string,signal:AbortSignal,progress:(name:string)=>void):Promise<Source|undefined> {
+  const names=await invoke<string[]>('onenote_open',{session})
+  if(names.length) return fileSource(names,signal,progress,
+    file=>invoke<Book>('onenote_read',{session,file}),
+    (file,index)=>invoke<ArrayBuffer>('onenote_resource',{session,file,index}))
 }
 
 const root='https://graph.microsoft.com/v1.0/me/onenote/'

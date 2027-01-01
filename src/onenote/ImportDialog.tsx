@@ -90,7 +90,8 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     const next=await inspect(book,sections,context,signal,setStatus)
     signal.throwIfAborted()
     if(!plan) {
-      setTarget(previousRoot(context,sections[0]))
+      const roots=new Set(sections.map(s=>previousRoot(context,s)).filter(id=>id!=='new'))
+      setTarget(roots.size===1?[...roots][0]:'new')
       setNewId(crypto.randomUUID())
       const names=new Set(destinations(context).map(x=>x.path))
       let value='OneNote'
@@ -99,19 +100,23 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     }
     setPlan(next);setDone(false)
   }
-  function open(online:boolean,file?:File) {
-    if(!desktop && !file) {picker.current?.click();return}
+  function open(online:boolean,files?:File[]) {
+    if(!desktop && !files) {picker.current?.click();return}
     void run(async signal=>{
-      const book=file && !import.meta.env.VITE_DESKTOP_READER?
-        await (await import('./portable')).portable(file,signal):
-        online?await microsoft(client.trim(),signal):await local(session)
+      const book=files && !import.meta.env.VITE_DESKTOP_READER?
+        await (await import('./portable')).portable(files,signal,setStatus):
+        online?await microsoft(client.trim(),signal):await local(session,signal,setStatus)
       signal.throwIfAborted()
       if(!book) return
-      if(!book.sections.length) throw Error('empty')
+      if(!book.sections.length) {
+        book.close?.()
+        if(book.fileErrors?.length) {setProblem(book.fileErrors.join(' · '));return}
+        throw Error('empty')
+      }
       setSource(book)
-      const single=book.sections.length===1
-      select(single?book.sections:[])
-      if(single) await preview(book,book.sections,signal)
+      const selected=book.sections.length===1 || book.batch
+      select(selected?book.sections:[])
+      if(selected) await preview(book,book.sections,signal)
     })
   }
   function submit() {
@@ -132,11 +137,11 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     {busy?<p role="status">{t('Bitte warten …')} {status}</p>:<>
       {!source?<section className="importSource">
         <h3>Microsoft OneNote</h3>
-        <button onClick={()=>open(false)}>{t('Datei öffnen …')} <small>.one · .onepkg</small></button>
-        {!desktop && <input hidden ref={picker} type="file" onChange={event=>{
-          const file=event.target.files?.[0]
+        <button onClick={()=>open(false)}>{t('Dateien öffnen …')} <small>.one · .onepkg</small></button>
+        {!desktop && <input hidden ref={picker} type="file" multiple onChange={event=>{
+          const files=Array.from(event.target.files??[])
           event.target.value=''
-          if(file) open(false,file)
+          if(files.length) open(false,files)
         }}/>}
         {desktop && !configured && <label>{t('Microsoft-Anwendungs-ID')}<input value={client} autoComplete="off" spellCheck={false}
           onChange={e=>setClient(e.target.value)}/></label>}
@@ -144,6 +149,10 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
           onClick={()=>open(true)}>{t('Bei Microsoft anmelden')}</button>}
       </section>:<>
         {!!(source.warnings || selection.some(s=>s.warnings)) && <p role="alert">{t('Die Quelldatei enthält Lesefehler.')}</p>}
+        {!!source.fileErrors?.length && <div role="alert" className="importErrors">
+          {source.fileErrors.map((message,i)=><p key={i}>{message}</p>)}
+        </div>}
+        {plan && selection.length>1 && <h3>{t('Abschnitte')} · {selection.length}</h3>}
         {plan?<>{!done && <section className="importTarget">
             <label>{t('Zielordner')}
               <select value={target} onChange={e=>setTarget(e.target.value)}>

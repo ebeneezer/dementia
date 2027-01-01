@@ -1,17 +1,23 @@
 import init,{Notebook} from '../wasm/dementia_onenote'
 
-// Keep the parsed notebook here until the dialog closes. Only the metadata
-// and explicitly requested originals cross the worker boundary.
+// Hold only one decoded notebook. File snapshots remain available for
+// attachment reads, even when two sections both use resource number zero.
+let active:number|undefined
 let book:Notebook|undefined
-self.onmessage=async({data}:MessageEvent<File|number>)=>{
+type Request={file:number;source:File;index?:number}
+self.onmessage=async({data:{file,source,index}}:MessageEvent<Request>)=>{
   try {
-    if(typeof data==='number') {
-      const bytes=book!.resource(data)
-      self.postMessage({value:bytes.buffer},{transfer:[bytes.buffer]})
-    } else {
+    if(!book || active!==file) {
+      book?.free()
+      book=undefined
       await init()
-      book=new Notebook(data.name,new Uint8Array(await data.arrayBuffer()))
-      self.postMessage({value:JSON.parse(book.metadata())})
+      book=new Notebook(source.name,new Uint8Array(await source.arrayBuffer()))
+      active=file
+    }
+    if(index===undefined) self.postMessage({value:JSON.parse(book.metadata())})
+    else {
+      const bytes=book.resource(index)
+      self.postMessage({value:bytes.buffer},{transfer:[bytes.buffer]})
     }
   } catch(e) {self.postMessage({error:typeof e==='string'?e:'invalid-file'})}
 }
