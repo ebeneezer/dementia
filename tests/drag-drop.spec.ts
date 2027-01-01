@@ -116,7 +116,7 @@ test('Gesperrte Ordner, deren Eltern und Inhalte bleiben geschützt, auch nach E
   await pass.fill('Ordner 789 !')
   await p.getByLabel('Passwort wiederholen').fill('Ordner 789 !')
   await button(p,'Sperren').click()
-  const locked=folder(p,'Gesperrter Ordner')
+  const locked=folder(p,'Privat').filter({has:p.locator('.lockIcon[data-state=closed]')})
   await expect(locked).toBeVisible()
   await notes.click()
   await write(p,'Öffentlich')

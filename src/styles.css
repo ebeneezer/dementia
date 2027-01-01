@@ -710,7 +710,7 @@ dialog.macCapture[open]:has(.captureFrame [role=alert]) { height:168px }
 
 .lockScreen { display:grid; justify-items:center; gap:12px; padding:16vh 12px 0; color:var(--secondary) }
 .lockScreen > svg { width:42px; height:42px; stroke-width:1.4 }
-.lockScreen h2 { margin:0; font-size:18px; font-weight:500 }
+.lockScreen h2 { margin:0; font-size:18px; font-weight:500; text-align:center; overflow-wrap:anywhere }
 .lockScreen button { color:var(--accent); min-height:44px; font-weight:600 }
 .row strong svg.lockIcon { fill:none }
 .lockIcon { overflow:visible }
