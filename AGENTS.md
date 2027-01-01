@@ -14,12 +14,14 @@
 
 ## Builds bereitstellen und melden
 
-Für Android, macOS, Windows und Web gilt dauerhaft dieselbe Downloadadresse.
+Jeder Buildauftrag umfasst **Android, iOS, macOS, Windows und Web** mit derselben Buildnummer und demselben gemeinsamen Quellstand. Das gilt auch bei Fehlerkorrekturen und bei Rückmeldungen zu nur einer Plattform. Nur auf ausdrücklichen Wunsch von Dr. Raus den Auftrag auf einzelne Plattformen beschränken.
+
+Für alle fünf Plattformen gilt dauerhaft dieselbe Downloadadresse.
 
 https://ebeneezer.github.io/dementia/
 
-- Den neuesten geprüften Build jeder Plattform über die [bestehende Veröffentlichung](README.de.md#einzelne-geprüfte-builds-bereitstellen) auf dieser Seite bereitstellen. Einzelne Plattformen können unabhängig voneinander erscheinen.
+- Alle fünf Builds erstellen, plattformspezifisch testen und über die [bestehende Veröffentlichung](README.de.md#einzelne-geprüfte-builds-bereitstellen) bereitstellen. Bereits geprüfte Pakete dürfen vorab erscheinen. Die übrigen Plattformen bis zur Freigabe weiterverfolgen. Die laufende Web-App auf Dev ebenfalls aktualisieren.
 - Android-Vorschauen wie im [Android-Baubefehl](README.de.md) mit `CARGO_PROFILE_DEV_DEBUG=0` bauen. Vor dem Hochladen prüfen, dass `libdementia_app.so` keine `.debug_info`-Sektion enthält. Die Debug-Signatur für Updates beibehalten.
-- Vor der Meldung die öffentliche Seite aufrufen und den Download der betreffenden Plattform prüfen. Die angezeigte Buildnummer, der Dateiname und die SHA-256-Prüfsumme müssen zum geprüften Paket passen. Dafür steht `node tests/downloads.mjs` bereit.
+- Vor der Meldung die öffentliche Seite aufrufen und die Downloads prüfen. Die angezeigte Buildnummer, der Dateiname und die SHA-256-Prüfsumme müssen zum geprüften Paket passen. Für Zwischenstände `node tests/downloads.mjs` verwenden. Den Build erst nach erfolgreicher Abschlussprüfung mit `node tests/downloads.mjs <Buildnummer>` für alle fünf Plattformen als fertig melden. Bei einer Blockade die fehlenden Plattformen und den Grund nennen.
 - Bei jeder Buildmeldung die Plattform, die geprüfte Buildnummer und ausschließlich die obige URL nennen. Die Adresse bleibt unverändert, auch bei Einzelbuilds und Fehlerkorrekturen.
 - Keine alternativen Downloadwege anbieten oder ausprobieren. Das gilt auch für direkte GitHub-Links, CI-Artefakte, Chat-Anhänge, Tailscale und temporäre Server. Bei Problemen die bestehende Bereitstellung reparieren und den Build erst nach erfolgreicher Prüfung als verfügbar melden.

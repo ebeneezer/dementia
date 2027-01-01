@@ -190,7 +190,8 @@ test('D-08 · Neustart offline, getrennte Änderungen, Ausfall und verlorene Ant
   } finally {await b.close()}
 })
 
-test('D-08 · endgültiges Löschen gegen Offline-Änderung bleibt nach Neustart auflösbar',async ({page:a,browser,s3}) => {
+for(const operation of ['Endgültig löschen','Papierkorb leeren'])
+test(`D-08 · ${operation} gegen Offline-Änderung bleibt nach Neustart auflösbar`,async ({page:a,browser,s3}) => {
   const b = await browser.newPage({locale:'de-DE'})
   try {
     await configure(a,s3.endpoint)
@@ -207,8 +208,11 @@ test('D-08 · endgültiges Löschen gegen Offline-Änderung bleibt nach Neustart
     await a.getByRole('menuitem',{name:'In den Papierkorb'}).click()
     await button(a,'Ordner').click()
     await a.locator('.trash').click()
-    await a.locator('.row').click({button:'right'})
-    await a.getByRole('menuitem',{name:'Endgültig löschen'}).click()
+    if(operation==='Papierkorb leeren') await button(a,operation).click()
+    else {
+      await a.locator('.row').click({button:'right'})
+      await a.getByRole('menuitem',{name:'Endgültig löschen'}).click()
+    }
     await button(a,'Endgültig löschen').click()
     await connected(a)
     await b.context().setOffline(false)

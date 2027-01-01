@@ -110,6 +110,7 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
 .search:focus-within { outline: 3px solid color-mix(in srgb, var(--blue) 45%, transparent) }
 .scrim { position: fixed; inset: 0; z-index: 4 }
 .notes header { position: relative }
+.notes header .emptyTrash { min-height:44px; padding:0 6px; flex-shrink:0; font-weight:500 }
 .menu {
   position: absolute; z-index: 5; top: 48px; right: 12px; padding: 5px; background: var(--canvas);
   border: 1px solid var(--line); border-radius: 13px; box-shadow: 0 7px 30px #0002, 0 1px 5px #0001

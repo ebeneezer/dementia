@@ -190,7 +190,8 @@ Die Buildnummer steht am unteren Rand der Notizenliste. Alle Oberflächen verwen
 - **Abschnitte** über den Pfeil neben der Überschrift einklappen. Während einer Suche bleiben Treffer in eingeklappten Abschnitten sichtbar.
 - **Listen** beginnen mit `- `, `* ` oder `1. `. Unter **Aa** können auch mehrere markierte Absätze gleichzeitig in eine Aufzählungsliste, Spiegelstrichliste oder nummerierte Liste umgewandelt werden. Am Mac gelten dafür ⇧⌘7, ⇧⌘8 und ⇧⌘9. Mit Tab und Umschalt+Tab den Einzug ändern. Auf dem Telefon liegen die beiden Einzugstasten unter **Aa**.
 - **Tabelle** fügt zwei Zeilen und zwei Spalten ein. Ein Klick auf den linken oder oberen Griff wählt die Zeile oder Spalte aus. Der zweite Klick öffnet das Menü. Auf dem Touchscreen genügt ein Tippen. Tab springt zur nächsten Zelle. Unter der Tabelle kann man direkt weiterschreiben.
-- **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Der Papierkorb zählt auch leere Ordner und durchsucht ihre Namen. Den Ordner antippen, um den ganzen Zweig zurückzuholen. Endgültiges Löschen braucht eine weitere Bestätigung und ist nur für direkt gelöschte Notizen und leere Ordner verfügbar.
+- **Rechtsklick oder langes Drücken** auf eine Notiz oder einen Ordner öffnet die Aktionen. Notizen lassen sich auch anheften und duplizieren. Ein Ordner nimmt beim Verschieben in den Papierkorb seine Unterordner und Notizen mit. Den Ordner im Papierkorb antippen, um den ganzen Zweig zurückzuholen.
+- **Papierkorb → Leeren** zeigt die Anzahl der Notizen und Ordner einschließlich Unterordner. **Endgültig löschen** bestätigt die Löschung. Gesperrte Einträge und ihre übergeordneten Ordner bleiben erhalten. Während einer Suche zuerst das Suchfeld leeren.
 
 Mit Strg, auf dem Mac mit ⌘, funktionieren B, I und U für Zeichenformate, F für die Suche, D für ein Duplikat und N für eine neue Notiz. Umschalt+N mit derselben Zusatztaste legt einen Ordner an. F2 benennt die Auswahl um. Manche Browser reservieren einzelne Tastenkürzel.
 
@@ -250,7 +251,7 @@ Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerec
 
 ### Einzelne geprüfte Builds bereitstellen
 
-Für alle Plattformen gilt die [feste Downloadadresse](AGENTS.md). Bei jeder Buildmeldung ausschließlich die feste Downloadseite verlinken und die dort geprüfte Buildnummer je Plattform angeben.
+Ein Buildauftrag umfasst Android, iOS, macOS, Windows und Web mit derselben Buildnummer, sofern der Auftrag nicht ausdrücklich einzelne Plattformen vorgibt. Geprüfte Pakete können nacheinander erscheinen. Zum Abschluss alle fünf Downloads und die laufende Web-App mit `node tests/downloads.mjs <Buildnummer>` prüfen. Bei jeder Buildmeldung ausschließlich die [feste Downloadseite](AGENTS.md) verlinken und die dort geprüfte Buildnummer je Plattform angeben.
 
 Für freigegebene Testpakete die [feste Downloadseite](https://ebeneezer.github.io/dementia/) verwenden. Das Werkzeug [publish_downloads.py](scripts/publish_downloads.py) übernimmt Android nach dem Update-Test im Emulator, iOS nach der Prüfung von ARM64-IPA und Simulator, Mac nach dem erfolgreichen App-Test und Windows aus der geprüften Windows-Vorschau. Beim Webpaket prüft es die Offline-Dateiliste und den Wechsel vom letzten gemeinsamen Build mit einer lokalen Testnotiz. Die Browserprüfungen des neuen Builds vorab ausführen. Die folgenden Aufrufe sind unabhängig voneinander möglich.
 
