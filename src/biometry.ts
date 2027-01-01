@@ -1,14 +1,36 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
 import {base64,unbase64} from './binary'
 import {android,macApp,windowsApp} from './platform'
-import {t} from './language'
+import {german,t} from './language'
 
-export const method=windowsApp?'Windows Hello':macApp?'Touch ID':android?t('Biometrie'):t('Passkey')
+const method=windowsApp?'Windows Hello':macApp?'Touch ID':android?t('Biometrie'):t('Passkey')
+export const unlockLabel=german?method+' auf diesem Gerät':'Use '+method+' on this device'
+export const unlockSetting='dementia.locks.systemUnlock'
+const passkeyPrefix='dementia.passkey.'
+
+// The choice belongs to the installation, never to a synced note or folder.
+// Existing web profiles with a passkey keep automatic unlock after upgrading.
+export function systemUnlockEnabled() {
+  const saved=localStorage.getItem(unlockSetting)
+  if(saved!==null) return saved==='on'
+  if(isTauri()) return true
+  for(let i=0;i<localStorage.length;i++) {
+    if(localStorage.key(i)?.startsWith(passkeyPrefix)) return true
+  }
+  return false
+}
+
+export async function supportsPasskeys() {
+  return !!window.PublicKeyCredential &&
+    !!(await PublicKeyCredential.getClientCapabilities?.())?.['extension:prf'] &&
+    await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+}
+
 type Operation='status'|'save'|'read'|'delete'
 type Port={postMessage:(s:string)=>void;onmessage:(e:MessageEvent<string>)=>void}
 const port=(window as Window & {DementiaBiometry?:Port}).DementiaBiometry
 const random=()=>crypto.getRandomValues(new Uint8Array(32))
-const slot=(salt:string)=>'dementia.passkey.'+salt
+const slot=(salt:string)=>passkeyPrefix+salt
 
 // A passkey alone must never suffice on the web. Require a PRF output
 // following user verification to unwrap the password-derived key locally.
@@ -17,8 +39,7 @@ async function web(action:Operation,salt:string,key?:Uint8Array<ArrayBuffer>) {
   if(action==='delete') { localStorage.removeItem(name); return 'ok' }
   const saved=localStorage.getItem(name)
   if(action==='status') {
-    if(!window.PublicKeyCredential || !await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() ||
-       !(await PublicKeyCredential.getClientCapabilities?.())?.['extension:prf']) return ''
+    if(!await supportsPasskeys()) return ''
     return saved?'saved':'available'
   }
   const input=new TextEncoder().encode(name)

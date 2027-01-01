@@ -1,4 +1,5 @@
 import {LockDialog} from './LockDialog'
+import {supportsPasskeys,systemUnlockEnabled,unlockLabel,unlockSetting} from './biometry'
 import {Notice} from './Dialog'
 import {forgetDevice,hasDeviceCode,saveDevice} from './deviceLock'
 import {v4 as uuid} from 'uuid'
@@ -91,6 +92,26 @@ export default function App({ store }: { store: Store }) {
   const [problem, setProblem] = useState('')
   const [locks]=useState(()=>new Locks())
   const [request,setRequest]=useState<LockRequest>()
+  const [systemUnlock,setSystemUnlock]=useState(systemUnlockEnabled)
+  useEffect(()=>{
+    function changed(e:StorageEvent) {
+      if(e.key!==unlockSetting && e.key!==null) return
+      setSystemUnlock(systemUnlockEnabled())
+    }
+    window.addEventListener('storage',changed)
+    return ()=>window.removeEventListener('storage',changed)
+  },[])
+  async function toggleSystemUnlock() {
+    setMenu(false)
+    try {
+      if(browser && !systemUnlock && !await supportsPasskeys()) {
+        setFileError(t('Dieser Browser unterstützt keine Passkeys zum Entsperren.'))
+        return
+      }
+      localStorage.setItem(unlockSetting,systemUnlock?'off':'on')
+      setSystemUnlock(!systemUnlock)
+    } catch {setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))}
+  }
   const [epoch,refreshLocks]=useState(0)
   const [rawFolders, setFolders] = useState(() => store.entries.filter(r => r.kind === 'directory')
     .sort((a, b) => a.modified - b.modified))
@@ -238,7 +259,7 @@ export default function App({ store }: { store: Store }) {
     setFolders(records.filter(e=>e.kind==='directory').sort((a,b)=>a.modified-b.modified))
     setNotes(records.filter(e=>e.kind==='document'))
   }
-  async function submitLock(bytes:Uint8Array<ArrayBuffer>,device?:'save'|'delete') {
+  async function submitLock(bytes:Uint8Array<ArrayBuffer>,enroll=false) {
     if(!request || request.mode==='code') return
     const {mode,item,salt}=request
     const generation=locks.generation
@@ -265,11 +286,11 @@ export default function App({ store }: { store: Store }) {
             reloadRecords()
           }
         }
-        if(device && valid()) {
+        if(enroll && systemUnlock && valid()) {
           // A verified password must work even when enrollment is cancelled
           // or the credential store becomes unavailable.
           try {
-            const result=device==='save'?await saveDevice(salt,bytes):await forgetDevice(salt)
+            const result=await saveDevice(salt,bytes)
             if(result!=='ok') throw Error('enroll')
           } catch {
             if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
@@ -675,7 +696,7 @@ export default function App({ store }: { store: Store }) {
     if(item && sync.replica?.conflicts.get(item.id)?.installed) {setShowSync(true);return}
     if(item && task==='code') {
       const salt=locks.salt(item.id)
-      if(salt && hasDeviceCode(salt)) setRequest({item,mode:'code',salt})
+      if(systemUnlock && salt && hasDeviceCode(salt)) setRequest({item,mode:'code',salt})
       return
     }
     if(item && (task==='lock' || task==='unprotect')) {
@@ -948,6 +969,10 @@ export default function App({ store }: { store: Store }) {
               <LockKeyhole/>{locks.salt(folder.id)?t('Sperre entfernen …'):t('Ordner sperren')}</button>}
             {sharingEnabled && activeFolder && !access.blocked.has(folder.id) &&
               <button onClick={()=>run('share',folder)}><Share className="shareIcon"/>{shareLabel(folder,sharing)}</button>}
+            <button role="checkbox" aria-checked={systemUnlock} onClick={toggleSystemUnlock}>
+              {systemUnlock && <Check/>}{unlockLabel}
+            </button>
+            <hr/>
             <h3>{t('Sortieren nach')}</h3>
             {(['modified', 'title'] as const).map(s =>
               <button key={s} aria-pressed={sort === s} onClick={() => {
@@ -1066,7 +1091,7 @@ export default function App({ store }: { store: Store }) {
       if(newNote) flushSync(()=>compose())
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
-    {request && <LockDialog key={request.mode+request.salt} request={request} close={()=>setRequest(undefined)} submit={submitLock}/>}
+    {request && <LockDialog key={request.mode+request.salt} request={request} systemUnlock={systemUnlock} close={()=>setRequest(undefined)} submit={submitLock}/>}
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
     {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)
@@ -1102,7 +1127,7 @@ export default function App({ store }: { store: Store }) {
         lookup={lookup} close={()=>setSharingId(undefined)} choose={setSharingId}/>}
     {context && <ContextMenu context={context} close={() => setContext(undefined)} grouping={groupOptions}
       guarded={access.protectedIds.has(context.item.id)} opened={!!locks.salt(context.item.id)}
-      deviceCode={hasDeviceCode(locks.salt(context.item.id))}
+      deviceCode={systemUnlock && hasDeviceCode(locks.salt(context.item.id))}
       share={sharingEnabled && !access.blocked.has(context.item.id) ? shareLabel(context.item,sharing) : undefined}
       run={task => run(task,context.item)} purge={canPurge(context.item)}
       inTrash={context.item.kind === 'directory' ? tree.hidden.has(context.item.id) : inTrash(context.item)}/>}

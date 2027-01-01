@@ -21,6 +21,7 @@ export async function androidLock(page,adb) {
       inputs=nodes.filter(n=>n.includes('class="android.widget.EditText"') && n.includes('password="true"'))
       return inputs.length
     },{timeout:15000}).toBe(create?2:1)
+    assert(!nodes.some(n=>n.includes('class="android.widget.Switch"') || /Biometrie auf diesem Gerät|Biometrics on this device/.test(n)))
     assert(inputs.every(n=>n.includes('package="io.github.ebeneezer.dementia"')))
     assert(!nodes.some(n=>n.includes('tauri.localhost')||n.includes('Google Password Manager')))
     await expect(dialog.locator('input')).toHaveCount(0)

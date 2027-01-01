@@ -18,7 +18,6 @@ import androidx.webkit.WebViewFeature
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import org.json.JSONObject
@@ -110,12 +109,6 @@ internal class LockEntry(private val activity: Activity) {
         }
         val first = field(args.optString("hint"), create)
         val repeat = if (create) field(args.optString("repeat"), false) else null
-        val enroll = MaterialSwitch(c).apply {
-            text = args.optString("method")
-            isChecked = args.optBoolean("enabled")
-            minHeight = pad * 3
-        }
-        if (enroll.text.isNotEmpty()) body.addView(enroll, LinearLayout.LayoutParams(-1, -2))
         val error = TextView(c).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             visibility = View.GONE
@@ -130,14 +123,13 @@ internal class LockEntry(private val activity: Activity) {
             cancel.isEnabled = !busy
             first.isEnabled = !busy
             repeat?.isEnabled = !busy
-            enroll.isEnabled = !busy
             sheet.setCancelable(!busy)
             sheet.behavior.isDraggable = !busy
         }
         done.setOnClickListener {
             if (done.isEnabled) {
                 val data = JSONObject().put("op", "submit").put("value", first.text.toString())
-                    .put("repeat", repeat?.text?.toString()).put("enabled", enroll.isChecked)
+                    .put("repeat", repeat?.text?.toString())
                 submitting(true)
                 send(data)
             }
