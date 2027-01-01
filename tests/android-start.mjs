@@ -90,6 +90,35 @@ async function waitForDocument(pid) {
   } finally {adb('forward','--remove','tcp:'+port)}
 }
 
+// Exercise the packaged WASM worker in the offline Android WebView. Like
+// the OCR fixtures, the public sample is retrieved by the CI host only.
+async function oneNote(page) {
+  const file=execFileSync('curl',['-fsSL','--retry','3','--max-time','15',
+    'https://raw.githubusercontent.com/msiemens/onenote.rs/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates/parser/tests/samples/New%20Section%201.one'])
+  assert.equal(createHash('sha256').update(file).digest('hex'),
+    'e9ec2cc5e234681a3d701145aefcf0c19aea4d2981929da227d103d2dc44aff9')
+  await page.locator('.editor header .back').click()
+  await page.getByRole('button',{name:/List Options|Listenoptionen/i}).click()
+  await page.getByRole('button',{name:/Import Notes|Notizen importieren/i}).click()
+  const dialog=page.locator('dialog.oneNote')
+  await dialog.locator('input[type=file]').setInputFiles({
+    name:'New Section 1.one',mimeType:'application/octet-stream',buffer:file,
+  })
+  await expect(dialog).toContainText('Test Page',{timeout:15000})
+  await dialog.locator('.importTarget input').fill('OneNote Android')
+  await dialog.getByRole('button',{name:/^(Import|Importieren)$/i}).click()
+  await expect(dialog).toContainText(/(Imported|Übernommen) 1/,{timeout:15000})
+  assert(await page.evaluate(async()=>{
+    const records=await window.__TAURI_INTERNALS__.invoke('load_records')
+    const note=records.find(r=>r.blocks?.[0]?.runs?.[0]?.text==='Test Page')
+    const section=records.find(r=>r.id===note?.folder)
+    return records.some(r=>r.id===section?.parent && r.name==='OneNote Android') &&
+      note.blocks.filter(b=>b.kind==='table').length===2 &&
+      note.blocks.flatMap(b=>b.runs??[]).filter(r=>r.file).length===2
+  }))
+  console.log('Android offline OneNote worker, root, tables, photo and handwriting OK')
+}
+
 async function start(create,offline=false) {
   shell('am','force-stop',pkg)
   console.log(shell('am','start','-W','-n',pkg+'/.MainActivity'))
@@ -124,6 +153,7 @@ async function start(create,offline=false) {
       await expect(page.locator('.ProseMirror')).toHaveText(marker,{timeout})
       if(checkMedia) await attachments(page,adb,offline)
       if(offline && build>=4002) await androidLock(page,adb)
+      if(offline && build>=5000) await oneNote(page)
     }
     console.log('Build',build,'Ordnerübersicht und native Testnotiz OK, PID',shell('pidof',pkg))
   } finally {
@@ -135,6 +165,6 @@ await start(seed || recovery)
 if (!seed) {
   await start(false,true)
   writeFileSync(join(dirname(apk),'android-start.json'),JSON.stringify({
-    sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkMedia,cameraRetry:checkMedia,nativeLock:build>=4002,
+    sha256,build,previous,starts:2,recovery,ocr:checkScan,gallery:checkMedia,cameraRetry:checkMedia,nativeLock:build>=4002,oneNote:build>=5000,
   })+'\n')
 }
