@@ -1,7 +1,7 @@
 import {v4 as uuid,validate} from 'uuid'
 import {unbase64} from './binary'
 import {biometric,type Purpose} from './biometry'
-import {macApp} from './platform'
+import {iosApp,macApp} from './platform'
 import {derivePassword} from './protection'
 import {lockKeys} from './lockKeys'
 
@@ -31,10 +31,10 @@ export function forgetDevice(salt:string) {
   return biometric('delete',salt)
 }
 
-// Creating a Secure Enclave key doesn't prove that Touch ID can use it.
+// Verify a newly created Apple slot with the actual Face ID or Touch ID read.
 async function saveDevice(id:string,secret:Uint8Array<ArrayBuffer>,purpose:Purpose) {
   const result=await biometric('save',id,secret,purpose)
-  if(result!=='ok' || !macApp) return result
+  if(result!=='ok' || (!macApp && !iosApp)) return result
   try {
     const check=unbase64(await biometric('read',id,undefined,purpose))
     try {

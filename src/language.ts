@@ -1,5 +1,5 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
-import {android,macApp,windowsApp} from './platform'
+import {android,iosApp,macApp,windowsApp} from './platform'
 
 async function preferences():Promise<readonly string[]> {
   if(isTauri()) {
@@ -12,7 +12,7 @@ async function preferences():Promise<readonly string[]> {
           channel.postMessage(JSON.stringify({op:'locale'}))
         })
       }
-      if(macApp || windowsApp) return await invoke<string[]>('languages')
+      if(iosApp || macApp || windowsApp) return await invoke<string[]>('languages')
     } catch { /* Fall back to the WebView's language list. */ }
   }
   return navigator.languages?.length ? navigator.languages : [navigator.language]

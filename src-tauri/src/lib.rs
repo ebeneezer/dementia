@@ -4,11 +4,16 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 #[cfg(windows)]
 mod windows;
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "ios")))]
 use tauri_plugin_secure_storage::{OptionsRequest, SecureStorageExt};
 #[cfg(windows)]
 use windows::vault;
 use zeroize::Zeroizing;
+
+#[cfg(target_os = "ios")]
+mod ios;
+#[cfg(target_os = "ios")]
+use ios::vault;
 
 type Local = Mutex<Option<Store>>;
 
@@ -17,7 +22,7 @@ fn local_only() -> bool {
     std::env::var("DEMENTIA_LOCAL_ONLY").as_deref() == Ok("1")
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "ios")))]
 fn vault(app: &AppHandle, empty: bool) -> Result<Vault> {
     let request = |data| OptionsRequest {
         prefixed_key: Some("io.github.ebeneezer.dementia.local.v1".into()),
@@ -138,7 +143,7 @@ fn restore_collection(state: State<'_, Local>, empty: String, entries: Vec<Recor
         .restore(empty.parse().map_err(|_| "invalid-id")?, &entries)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[tauri::command]
 fn languages() -> Vec<String> {
     objc2_foundation::NSLocale::preferredLanguages()
@@ -188,7 +193,7 @@ fn open_remote(key: Vec<u8>, id: String, bytes: Vec<u8>) -> Result<Record> {
 #[cfg(target_os = "macos")]
 mod camera;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 #[tauri::command(async)]
 fn biometric(
     action: String,
@@ -241,8 +246,10 @@ fn biometric(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "ios")))]
     let builder = builder.plugin(tauri_plugin_secure_storage::init());
+    #[cfg(target_os = "ios")]
+    let builder = builder.manage(ios::Exports::default());
     builder
         .manage(Local::default())
         .invoke_handler(tauri::generate_handler![
@@ -263,10 +270,20 @@ pub fn run() {
             windows::biometric,
             #[cfg(windows)]
             windows::regional_locale,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             languages,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "ios"))]
             biometric,
+            #[cfg(target_os = "ios")]
+            ios::biometry_kind,
+            #[cfg(target_os = "ios")]
+            ios::export_begin,
+            #[cfg(target_os = "ios")]
+            ios::export_append,
+            #[cfg(target_os = "ios")]
+            ios::export_finish,
+            #[cfg(target_os = "ios")]
+            ios::export_abort,
             #[cfg(target_os = "macos")]
             camera::camera_open,
             #[cfg(target_os = "macos")]

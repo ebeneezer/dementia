@@ -1,0 +1,62 @@
+name: Dementia iOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/ios]
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    name: ios-${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [simulator, device]
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_STRIP: debuginfo
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Xcode, Rust und WebAssembly
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          xcrun simctl list runtimes
+          rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+          rustup default stable
+          if [[ "${{ matrix.target }}" == simulator ]]; then
+            rustup target add aarch64-apple-ios-sim
+          else
+            rustup target add aarch64-apple-ios
+          fi
+          rustc --version
+          kit=wasm-bindgen-0.2.131-aarch64-apple-darwin
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.131/$kit.tar.gz" -o "$kit.tar.gz"
+          echo "b3aa94863df5fda275ba85dd57b3efbe594adf3112d2c21b869d6621da964c0a  $kit.tar.gz" | shasum -a 256 -c -
+          tar -xzf "$kit.tar.gz" "$kit/wasm-bindgen"
+          echo "$RUNNER_TEMP/$kit" >> "$GITHUB_PATH"
+      - name: Build and verify iOS
+        run: |
+          npm ci --no-audit --no-fund
+          bash scripts/build-ios.sh "${{ matrix.target }}"
+          git diff --exit-code -- Cargo.lock package-lock.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.target == 'device'
+        with:
+          name: Dementia-iOS
+          path: artifacts/Dementia-iOS.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

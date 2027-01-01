@@ -1,7 +1,7 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
 import {base64} from './binary'
 import {safeName} from './media'
-import {android,windowsApp} from './platform'
+import {android,iosApp,windowsApp} from './platform'
 
 let saving=false
 async function sendToAndroid(blob:Blob,name:string,op:'share'|'save') {
@@ -30,7 +30,28 @@ async function sendToAndroid(blob:Blob,name:string,op:'share'|'save') {
   }).finally(()=>{saving=false})
 }
 
+// Keep at most one 384 KiB slice in flight, even for long videos and backups.
+async function sendToIOS(blob:Blob,name:string,share:boolean) {
+  if(saving) throw Error('busy')
+  saving=true
+  try {
+    await invoke('export_begin',{name,size:blob.size})
+    try {
+      const step=393216
+      for(let offset=0;offset<blob.size;offset+=step) {
+        const part=await blob.slice(offset,offset+step).arrayBuffer()
+        await invoke('export_append',{data:base64(new Uint8Array(part))})
+      }
+      await invoke('export_finish',{share})
+    } catch(e) {
+      await invoke('export_abort').catch(()=>{})
+      throw e
+    }
+  } finally {saving=false}
+}
+
 export async function shareFile(file:File) {
+  if(iosApp) return sendToIOS(file,safeName(file.name),true)
   if(android) return sendToAndroid(file,safeName(file.name),'share')
   await navigator.share({files:[file]})
 }
@@ -43,6 +64,7 @@ function windowsName(name:string) {
 
 export async function saveFile(blob:Blob,filename:string) {
   const name=windowsApp?windowsName(safeName(filename)):safeName(filename)
+  if(iosApp) return sendToIOS(blob,name,false)
   if(android) return sendToAndroid(blob,name,'save')
   if(isTauri()) {
     await invoke('save_export',{name,data:base64(new Uint8Array(await blob.arrayBuffer()))})

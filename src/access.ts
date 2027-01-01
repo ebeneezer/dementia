@@ -1,6 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { v4 as uuid, validate as isUuid } from 'uuid'
-import { macApp, windowsApp } from './platform'
+import { iosApp, macApp, windowsApp } from './platform'
 import { Gateway, type Codec, type Access } from './rgw'
 import { hash, issue, proofFor } from './cloud'
 import {lockKeys} from './lockKeys'
@@ -197,7 +197,7 @@ export async function pairingQR(value:string) {
       // device subsequently photographs the same screen.
       const auth=await hash(random())
       const device=navigator.userAgent.match(/Android|iPhone|iPad/)?.[0] ??
-        (windowsApp?'Windows':macApp?'Mac':'Browser')
+        (windowsApp?'Windows':iosApp?'iPad':macApp?'Mac':'Browser')
       await issue('qr',proof,{ticket,action:'scan',device,recipient:await hash(auth)})
       return session(auth)
     },

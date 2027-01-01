@@ -2,13 +2,15 @@
 
 [English overview and contribution guide](README.md)
 
-Eine offline nutzbare Notiz-App für Web, macOS, Windows und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel.
+Eine offline nutzbare Notiz-App für Web, macOS, Windows, iOS und Android mit optionalem verschlüsseltem Abgleich. Die Vorschau erweitert den [Einkaufstest](IMPLEMENTIERUNGSPLAN.md#alltagstest-auf-allen-drei-clients) um Formatierung, Tabellen und Ordnerverwaltung. Die [Bedienreferenz](APPLE-NOTIZEN-VERGLEICH.md) und die [Architektur](ARCHITEKTUR.md) beschreiben das Ziel.
 
 **Tranche 2 abgeschlossen · Build 2006 (0.2.6) · Git-Tag `T2-fertig`.** Der [Prüfstand](referenzen/Tranche-2-Pruefstand.md) dokumentiert den verschlüsselten Abgleich, die Gerätefreigabe und die noch offenen Prüfungen auf den Zielgeräten. Die Ergebnisse der [lokalen Vorschau](referenzen/Tranche-1-Pruefstand.md) bleiben separat dokumentiert.
 
 ## [Dementia herunterladen](https://ebeneezer.github.io/dementia/)
 
-Speichern Sie diese Seite einmal im normalen Browser. Für Android, Mac, Windows und Web bleibt es dieselbe Adresse. Die Buildnummer steht direkt am Download und im Dateinamen. Die Seite aktualisiert sich beim Zurückkehren und alle 30 Sekunden, solange sie sichtbar ist. Die Dateien kommen direkt von GitHub. Eine Anmeldung ist nicht erforderlich.
+Speichern Sie diese Seite einmal im normalen Browser. Für Android, iOS, Mac, Windows und Web bleibt es dieselbe Adresse. Die Buildnummer steht direkt am Download und im Dateinamen. Die Seite aktualisiert sich beim Zurückkehren und alle 30 Sekunden, solange sie sichtbar ist. Die Dateien kommen direkt von GitHub. Eine Anmeldung ist nicht erforderlich.
+
+**iPhone und iPad ab iOS bzw. iPadOS 18** erhalten eine unsignierte ARM64-IPA. Für die Installation ist eine [Apple-Signierung mit passendem Geräteprofil](https://developer.apple.com/documentation/xcode/distributing-apps-to-your-development-devices) erforderlich. Beim Aktualisieren dieselbe App-ID und dasselbe Team verwenden.
 
 Installieren Sie die Vorschau als Update und behalten Sie Ihre App-Daten und Schlüssel. Verwenden Sie Testdaten. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand. Das Web-ZIP ist für einen HTTPS-Server bestimmt. Das unsignierte Windows-Setup benötigt WebView2.
 
@@ -18,14 +20,14 @@ Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die 
 
 **Build 3010 und ältere Versionen können geschützte Einträge nicht lesen.** Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
 
-Unter **Notizen → … (Listenoptionen)** stellen Sie die Freigabe für alle Notizen und Ordner auf diesem Gerät ein. Auf dem Mac heißt die Option **Touch ID auf diesem Gerät**, unter Windows **Windows Hello auf diesem Gerät**, unter Android **Biometrie auf diesem Gerät**. In der App ist sie standardmäßig aktiv. Im Mac-Browser ist **Touch ID auf diesem Gerät** ab Web-Build 4014 bei vorhandener WebAuthn-Schnittstelle voreingestellt. Ein ausdrücklich gesetztes Aus bleibt erhalten. Der Browser verwaltet den Passkey und bestimmt den Systemdialog. In anderen Browsern können Sie **Passkey auf diesem Gerät** einschalten. Die Einstellung bleibt lokal.
+Unter **Notizen → … (Listenoptionen)** stellen Sie die Freigabe für alle Notizen und Ordner auf diesem Gerät ein. Auf iPhone und iPad heißt die Option je nach Gerät **Face ID auf diesem Gerät** oder **Touch ID auf diesem Gerät**, auf dem Mac **Touch ID auf diesem Gerät**, unter Windows **Windows Hello auf diesem Gerät**, unter Android **Biometrie auf diesem Gerät**. In der App ist sie standardmäßig aktiv. Im Mac-Browser ist **Touch ID auf diesem Gerät** ab Web-Build 4014 bei vorhandener WebAuthn-Schnittstelle voreingestellt. Ein ausdrücklich gesetztes Aus bleibt erhalten. Der Browser verwaltet den Passkey und bestimmt den Systemdialog. In anderen Browsern können Sie **Passkey auf diesem Gerät** einschalten. Die Einstellung bleibt lokal.
 
 Ist die Systemfreigabe eingeschaltet, bleibt die Passworteingabe ausgeschaltet. Auf dem Mac schließen Sie die Touch-ID-Abfrage ab macOS 12 per Außenklick oder Escape. Bei Abbruch oder fehlgeschlagener Prüfung bleibt der Eintrag gesperrt. Zum Öffnen mit einem alten Passwort oder Sperrcode schalten Sie die Systemfreigabe in den Listenoptionen aus. Ihre gespeicherten Geräteschlüssel bleiben erhalten.
 
 1. Wählen Sie **Notiz sperren** im Menü der Notiz oder **Ordner sperren** in den Listenoptionen. Im Kontextmenü heißt der Befehl **Sperren**. Beenden Sie bestehende Freigaben vorher.
 2. Bei aktiver Systemfreigabe bestätigen Sie die Sperre am Gerät. Über **Sperrcode anzeigen** können Sie am Ursprungsgerät den Code sichern. Er gilt für die mit demselben Geräteschlüssel eingerichteten Sperren. Bei ausgeschalteter Systemfreigabe vergeben Sie ein Passwort mit mindestens zwölf Zeichen.
 3. Tippen Sie zum Öffnen auf den gesperrten Eintrag. Neue Sperren im verbundenen Bestand lassen sich auch mit der eigenen Systemfreigabe eines gekoppelten Geräts öffnen. Eine separat gesperrte Notiz im Ordner braucht ihre eigene Freigabe. Alte Sperren ohne verfügbaren Schlüssel erfordern weiterhin das ursprüngliche Passwort oder den Sperrcode. **Beides lässt sich nicht zurücksetzen.**
-4. **Jetzt sperren** schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
+4. **Jetzt sperren** im Menü einer separat geschützten Notiz sperrt nur diese Notiz. Der ausgewählte Unterordner und seine übergeordneten Ordner bleiben geöffnet. **Jetzt sperren** in den Listenoptionen schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
 
 Bereits vorhandene Kopien bleiben lesbar. Ein Export als Markdown oder PDF aus einer geöffneten Notiz übernimmt die Sperre nicht.
 
@@ -61,7 +63,7 @@ Beim ersten Erkennen lädt die App etwa 9 MB Sprachdaten von GitHub für Deutsch
 - In der Notizenliste unter **… → Anhänge** zwischen **Klein** und **Groß** wählen. Die Einstellung gilt für Bilder und PDF in allen Notizen auf diesem Gerät. Sie bleibt nach einem Neustart erhalten. Bis zur ersten Auswahl gelten die bisherigen Größen.
 - Audioanhänge zeigen in der Notiz und der Notizenliste ein Wiedergabesymbol.
 - Textdateien und mehrseitige PDF lassen sich im geöffneten Anhang durchscrollen. Der Stift öffnet das Namensfeld, der Papierkorb fragt vor dem Entfernen nach. Bilder und PDF-Seiten passen sich beim Drehen an. Mit zwei Fingern zoomen, mit einem Finger den vergrößerten Ausschnitt verschieben. Das Rahmensymbol setzt den Zoom zurück.
-- Unter Android führt das gelbe Teilen-Symbol zu **Auf Gerät sichern** und **Mit anderer App teilen**. Beide Aktionen geben das Original aus. Die zweite öffnet die Android-Auswahl und legt dafür eine vorübergehende lesbare Kopie im privaten App-Cache an. Auf Geräten ohne Teilen-Funktion sichert der Download-Pfeil das Original direkt.
+- Unter Android und iOS führt das Teilen-Symbol zu **Auf Gerät sichern** und **Mit anderer App teilen**. Beide Aktionen geben das Original aus. Die zweite öffnet die Systemauswahl. Dafür liegt vorübergehend eine lesbare Kopie im privaten App-Speicher. Auf Geräten ohne Teilen-Funktion sichert der Download-Pfeil das Original direkt.
 - Über **Notizoptionen → Als Markdown exportieren** oder **Als PDF exportieren** geben Sie eine einzelne Notiz unverschlüsselt aus. Markdown enthält eingebettete Originale als Daten-URLs. Manche Programme blenden solche Links aus. Das PDF gibt die Ansicht mit Bildern, der ersten PDF-Seite und Dateinamen wieder.
 
 ## Den gesamten Bestand sichern
@@ -143,7 +145,7 @@ Auf dem Telefon öffnet sich die Ordnerübersicht beim Start. In den Desktop-App
 
 ## Arbeiten mit der Vorschau
 
-Die Buildnummer steht am unteren Rand der Notizenliste. Alle vier Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
+Die Buildnummer steht am unteren Rand der Notizenliste. Alle Oberflächen verwenden dafür die aus der Tauri-Konfiguration ermittelte Android-Buildnummer. Sie ist auch offline sichtbar.
 
 - **… → Nach Datum gruppieren → Aus** blendet die Datumsüberschriften im aktuellen Ordner aus. **Standard** übernimmt wieder die Einstellung „Alle Ordner gruppieren“. Ordner mit eigener Wahl behalten sie. Angeheftete Notizen bleiben oben. Bei Titelsortierung pausiert die Gruppierung. Die App merkt sich beides auf dem Gerät.
 - **Unterordner am Desktop** direkt in der Seitenleiste benennen und mit der Eingabetaste bestätigen. Esc bricht ab. Eine Notiz lässt sich aus der Liste auf den Zielordner ziehen. Nach dem Duplizieren steht die Einfügemarke am Titelanfang der Kopie.
@@ -193,19 +195,34 @@ Für die Prüfung mit Hardwarebeschleunigung gibt es den [Android-Lauf](.github/
 
 Nach dem erfolgreichen Lauf `gh run download <Laufnummer> -n android-start -D artifacts/Tranche-3-Build-<Nummer>` ausführen. Die Freigabe ergänzt die übrigen Pakete im selben Entwurf. Die bisherigen GitHub-Links unter `releases/latest/download` wechseln erst mit der gemeinsamen Veröffentlichung.
 
+### iPhone und iPad
+
+Auf einem Apple-Silicon-Mac mit Xcode 26, XcodeGen und den [Web-Bauvoraussetzungen](#start-im-browser) im Projektverzeichnis ausführen.
+
+```sh
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+bash scripts/build-ios.sh simulator
+bash scripts/build-ios.sh device
+```
+
+Der [iOS-Bau](scripts/build-ios.sh) bindet den Rust-Kern und dieselbe Oberfläche wie auf den übrigen Geräten ein. Das erzeugte Projekt `src-tauri/ios/Dementia.xcodeproj` lässt sich mit dem eigenen Entwicklungsteam in Xcode signieren. Nach Änderungen am Rust- oder Web-Code das Skript für das Ziel erneut ausführen. Die Geräte-IPA der Vorschau enthält kein persönliches Provisioning-Profil.
+
+Der [iOS-Workflow](.github/workflows/ios.yml) prüft Gerätepaket und Simulator getrennt. Der [Starttest](scripts/test-ios.sh) schreibt eine lokale Notiz in einem neuen Simulator, beendet die App und prüft beim Neustart den Text und die beiden unveränderten verschlüsselten Dateien. `bash scripts/check-ios.sh` ergänzt die WebKit- und Abgleichstests mit simulierten Systemdialogen. Die [Geräteabnahme](referenzen/iOS-Pruefstand.md) auf einem echten iPhone und iPad steht aus.
+
 ### Aufnahmerechte auf dem Mac
 
 Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerechte](src-tauri/Entitlements.plist) in die Signatur ein. Die [Info.plist](src-tauri/Info.plist) enthält die Texte der Systemabfragen. Der [Mac-Test](scripts/test-macos.sh) prüft beide Texte und liest mit `codesign` die Kamera- und Audioeingangsrechte direkt aus der signierten App. Der [native Auswahltest](tests/mac-camera.m) prüft sechs Reihenfolgen mit einer internen und zwei simulierten USB-Kameras. Die [Oberflächentests](tests/mac-camera.spec.ts) prüfen Einfügen, Wiederholen, Abbrechen und den Fehlerfall ohne eingebaute Kamera. Die endgültige Prüfung der installierten App mit Bild und Ton bleibt Teil der Geräteprüfung.
 
 ### Einzelne geprüfte Builds bereitstellen
 
-Die [Projektvorgaben](AGENTS.md) gelten für alle vier Plattformen. Bei jeder Buildmeldung ausschließlich die feste Downloadseite verlinken und die dort geprüfte Buildnummer je Plattform angeben.
+Für alle Plattformen gilt die [feste Downloadadresse](AGENTS.md). Bei jeder Buildmeldung ausschließlich die feste Downloadseite verlinken und die dort geprüfte Buildnummer je Plattform angeben.
 
-Für freigegebene Testpakete die [feste Downloadseite](https://ebeneezer.github.io/dementia/) verwenden. Das Werkzeug [publish_downloads.py](scripts/publish_downloads.py) übernimmt Android nach dem Update-Test im Emulator, Mac nach dem erfolgreichen App-Test und Windows aus der geprüften Windows-Vorschau. Beim Webpaket prüft es die Offline-Dateiliste und den Wechsel vom letzten gemeinsamen Build mit einer lokalen Testnotiz. Die Browserprüfungen des neuen Builds vorab ausführen. Die folgenden Aufrufe sind unabhängig voneinander möglich.
+Für freigegebene Testpakete die [feste Downloadseite](https://ebeneezer.github.io/dementia/) verwenden. Das Werkzeug [publish_downloads.py](scripts/publish_downloads.py) übernimmt Android nach dem Update-Test im Emulator, iOS nach der Prüfung von ARM64-IPA und Simulator, Mac nach dem erfolgreichen App-Test und Windows aus der geprüften Windows-Vorschau. Beim Webpaket prüft es die Offline-Dateiliste und den Wechsel vom letzten gemeinsamen Build mit einer lokalen Testnotiz. Die Browserprüfungen des neuen Builds vorab ausführen. Die folgenden Aufrufe sind unabhängig voneinander möglich.
 
 ```sh
 source .android.local
 python3 -B scripts/publish_downloads.py --android-run "$ANDROID_RUN" "$BUILD_DIR/Dementia.apk"
+python3 -B scripts/publish_downloads.py --ios-run "$IOS_RUN"
 python3 -B scripts/publish_downloads.py --mac-run "$MAC_RUN"
 python3 -B scripts/publish_downloads.py --windows
 python3 -B scripts/publish_downloads.py --web "$BUILD_DIR"

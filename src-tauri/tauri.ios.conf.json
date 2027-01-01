@@ -1,0 +1,10 @@
+{
+  "app": {
+    "windows": [
+      { "title": "Dementia", "dragDropEnabled": false, "disableInputAccessoryView": true }
+    ]
+  },
+  "bundle": {
+    "iOS": { "minimumSystemVersion": "18.0" }
+  }
+}

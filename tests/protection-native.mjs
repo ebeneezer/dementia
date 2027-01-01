@@ -10,7 +10,7 @@ const app=await preview({configFile:false,build:{outDir:process.env.DEMENTIA_TES
 const browser=await chromium.launch()
 const password='Mein Test 7848! Äü.'
 try {
-  for(const [platform,method] of [['Android','Biometrie'],['Win32','Windows Hello'],['MacIntel','Touch ID']]) {
+  for(const [platform,method] of [['Android','Biometrie'],['Win32','Windows Hello'],['MacIntel','Touch ID'],['iPhone','Face ID']]) {
     const p=await browser.newPage({locale:'de-DE'})
     await p.addInitScript(platform=>{
       Object.defineProperty(navigator,'platform',{value:platform})
@@ -47,7 +47,7 @@ try {
     }
     let available=false,cancel=false,cancelSave=false,reads=0,waitForRead
     const keys=new Map(),saved=[],calls=[],prompts=[]
-    const device=await native(p,{localOnly:true,
+    const device=await native(p,{localOnly:true,biometryKind:method,
       observe(cmd,args) {
         if(cmd==='replace_records') saved.push(...args.entries)
         if(cmd==='save_record' && saved.length) saved.push(args.record)
@@ -133,8 +133,8 @@ try {
     await option('Sperre entfernen …')
     await expect(dialog).toHaveCount(0)
     await expect.poll(()=>keys.size).toBe(0)
-    // Declining first setup, including the Mac verification read, leaves no slot.
-    if(platform==='MacIntel') cancel=true
+    // Declining first setup, including the Apple verification read, leaves no slot.
+    if(platform==='MacIntel'||platform==='iPhone') cancel=true
     else cancelSave=true
     await option('Sperren')
     await expect(dialog).toHaveCount(0)

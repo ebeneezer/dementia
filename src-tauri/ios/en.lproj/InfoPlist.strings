@@ -1,0 +1,4 @@
+"NSFaceIDUsageDescription" = "Dementia uses Face ID to protect locked notes and folders.";
+"NSCameraUsageDescription" = "Take photos, record videos, scan documents and pair devices using QR codes.";
+"NSMicrophoneUsageDescription" = "Record audio and video in your notes.";
+"NSPhotoLibraryUsageDescription" = "Add selected photos and videos to your notes.";

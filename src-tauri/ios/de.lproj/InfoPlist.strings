@@ -1,0 +1,4 @@
+"NSFaceIDUsageDescription" = "Dementia schützt gesperrte Notizen und Ordner mit Face ID.";
+"NSCameraUsageDescription" = "Für Fotos, Videos, Scans und QR-Codes zur Gerätefreigabe.";
+"NSMicrophoneUsageDescription" = "Für Audio- und Videoaufnahmen in Notizen.";
+"NSPhotoLibraryUsageDescription" = "Für ausgewählte Fotos und Videos in Notizen.";

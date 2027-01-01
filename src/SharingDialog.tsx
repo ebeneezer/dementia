@@ -6,7 +6,7 @@ import {t} from './language'
 import {createEditor,receiveBlocks} from './editor'
 import {FileDialog,Thumbnail,type SelectedFile} from './Attachments'
 import {saveFile,shareFile} from './files'
-import {android} from './platform'
+import {android,iosApp} from './platform'
 import {pdf} from './export'
 import {safeName} from './media'
 import {titleOf,matches,hierarchy,attachments,type Note} from './model'
@@ -16,7 +16,7 @@ import {Sharing,type Share,type Role} from './sharing'
 import type {Sync} from './sync'
 import './sharing.css'
 
-// Sharing is enabled in the four preview clients. Local-only builds can opt out.
+// Sharing is enabled in the preview clients. Local-only builds can opt out.
 export const sharingEnabled=import.meta.env.VITE_SHARING!=='0'
 const empty=()=>0
 const noop=()=>()=>{}
@@ -145,7 +145,7 @@ export function SharingDialog({manager,store,item,lookup,close,choose}:{
   }
   async function copy(note:Note) {
     const file=new File([await pdf(store,note)],safeName(titleOf(note).slice(0,170))+'.pdf',{type:'application/pdf'})
-    if(android || navigator.canShare?.({files:[file]})) await shareFile(file)
+    if(android || iosApp || navigator.canShare?.({files:[file]})) await shareFile(file)
     else await saveFile(file,file.name)
   }
   return <Dialog className={'shareDialog'+(grant?' reading':'')} aria-label={title} ref={dialog} onCancel={e=>busy?e.preventDefault():close()}>

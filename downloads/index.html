@@ -45,12 +45,14 @@ code{display:block;overflow-wrap:anywhere;font-size:12px;margin:6px 0 12px;user-
 <script>
 const files={
  android:['Android','ARM64 · APK','.apk'],
+ ios:['iOS','iPhone und iPad · IPA · Signierung erforderlich','-iOS.ipa'],
  mac:['Mac','Apple Silicon · ZIP','-Mac.zip'],
  windows:['Windows','x64 · EXE','-Windows-x64.exe'],
  web:['Web','ZIP','-Web.zip']
 }
 const ua=navigator.userAgent
-const here=/Android/.test(ua)?'android':/Windows/.test(ua)?'windows':/Macintosh/.test(ua)&&navigator.maxTouchPoints<2?'mac':''
+const ios=/iPhone|iPad|iPod/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1
+const here=ios?'ios':/Android/.test(ua)?'android':/Windows/.test(ua)?'windows':/Macintosh/.test(ua)&&navigator.maxTouchPoints<2?'mac':''
 const statusLine=document.querySelector('[role=status]')
 const list=document.querySelector('main')
 const hashes=document.querySelector('details div')
@@ -59,6 +61,7 @@ let current={},busy=false
 function render(data){
  const rows=[],sums=[]
  for(const [key,[title,description,suffix]] of Object.entries(files)){
+  if(key==='ios'&&!data.ios&&!current.ios)continue
   const {name,build,sha256,size}=data[key]
   const old=current[key]
   if(!Number.isSafeInteger(build)||build<1||name!=='Dementia-'+build+suffix||

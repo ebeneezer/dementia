@@ -2,30 +2,31 @@
 
 # Dementia
 
-Dementia is a free, offline-first notes app for **macOS, Windows, Android and the web**. Write on one device, add a photo or scan from another, and keep editing when you lose your connection. Each device keeps a local copy. Linked devices sync changes with end-to-end encryption.
+Dementia is a free, offline-first notes app for **macOS, Windows, Android, iOS and the web**. Write on one device, add a photo or scan from another, and keep editing when you lose your connection. Each device keeps a local copy. Linked devices sync changes with end-to-end encryption.
 
 [Deutsche Anleitung](README.de.md) · [Latest builds](https://ebeneezer.github.io/dementia/) · [Report an issue](https://github.com/ebeneezer/dementia/issues) · [Contribute](#contributing)
 
 ## Try the preview
 
-**[Download Dementia for Android, Mac, Windows and the web](https://ebeneezer.github.io/dementia/)**
+**[Download Dementia for Android, iOS, Mac, Windows and the web](https://ebeneezer.github.io/dementia/)**
 
 Bookmark this page in your regular browser. It always lists the latest verified build for each platform. The build number appears on the page and in the filename. Downloads come directly from GitHub without signing in. The page refreshes when you return to it. Each platform can receive updates independently.
 
-Use test data and keep your local data and keys when upgrading. Install the Android ARM64 preview over the previous version. The Apple Silicon app is ad hoc signed and has not been notarized. The unsigned Windows x64 installer requires WebView2. Serve the extracted web archive at the root of an HTTPS site or on localhost and keep the same browser profile and origin after upgrades.
+Use test data and keep your local data and keys when upgrading. Install the Android ARM64 preview over the previous version. The unsigned iPhone and iPad IPA requires iOS or iPadOS 18 or later and a matching Apple signing identity and provisioning profile. The Apple Silicon app is ad hoc signed and has not been notarized. The unsigned Windows x64 installer requires WebView2. Serve the extracted web archive at the root of an HTTPS site or on localhost and keep the same browser profile and origin after upgrades.
 
 ## Working with notes
 
 **Dementia** opens system verification automatically for [note and folder locks](referenzen/Sperren-4003.md) on supported devices. Keep the generated lock code separate from the device. It covers all locks created with biometrics on that device. With system verification off, choose an independent password of at least 12 characters. Neither passwords nor lock codes can be reset. Unlocking a folder leaves independently locked notes closed. Use a separate test library and update every linked device first. Build 3010 cannot read locked entries.
 
-- **Choose how to unlock notes and folders.** Open **List Options (…)** above the notes list. Touch ID, Windows Hello or biometrics are on by default in the installed app. In a Mac browser with WebAuthn, **Use Touch ID on this device** is on by default unless you previously disabled it. Other browsers offer **Use Passkey on this device**. The browser manages the passkey and the system prompt. The setting applies to every note and folder on this device. While it is on, cancelling or failing a check leaves the item locked without a password prompt. On macOS 12 or later, press Escape or click outside the Touch ID prompt to dismiss it. Turn off system verification to enter an existing password or recovery code. This keeps your device credentials for later use.
+- **Choose how to unlock notes and folders.** Open **List Options (…)** above the notes list. Face ID, Touch ID, Windows Hello or biometrics are on by default in the installed app. In a Mac browser with WebAuthn, **Use Touch ID on this device** is on by default unless you previously disabled it. Other browsers offer **Use Passkey on this device**. The browser manages the passkey and the system prompt. The setting applies to every note and folder on this device. While it is on, cancelling or failing a check leaves the item locked without a password prompt. On macOS 12 or later, press Escape or click outside the Touch ID prompt to dismiss it. Turn off system verification to enter an existing password or recovery code. This keeps your device credentials for later use.
+- **Lock a single note.** Locking or relocking a note keeps its folder selected and its parent folders open. To close every open lock on this device, choose **Lock Now** in **List Options**.
 - **Browse folders on the web.** In a wide browser window, use the arrow above the note list to switch to folders. Choose **All Notes** to see notes from across your folders. Select **Pin Folder Sidebar** to keep both lists visible. The browser remembers this setting.
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
 - **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Audio clips show a play symbol and supported videos show a still frame in both the note and the note list.
 - **Add a photo from your phone.** Open the same note on a linked phone, place the cursor and tap the paperclip. Choose **Take Photo** or **Choose Photo or Video**. The attachment appears on your other devices after sync. You can also insert a photo into a table cell.
 - **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
-- **Keep the originals.** Open an attachment to view, rename or save it. Scroll through text files and multi-page PDFs directly in the viewer. On Android, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
+- **Keep the originals.** Open an attachment to view, rename or save it. Scroll through text files and multi-page PDFs directly in the viewer. On Android and iOS, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
 
 Dementia follows your device or browser language settings and supports English and German. Text recognition runs locally. The first use downloads about 9 MB of [Tesseract language data](public/ocr-licenses.html) for English, French, German and Spanish. Subsequent scans work offline while the models are cached.
 
@@ -79,7 +80,7 @@ npm run test:sharing
 
 Windows x64 is in testing on [the Windows branch](https://github.com/ebeneezer/dementia/tree/ci/windows-tranche-3-5). With MSVC, the Windows SDK and WebView2, run `npm run tauri -- build --ci --bundles nsis -- --locked`. The [Windows test report](referenzen/Windows-Pruefstand.md) covers the unsigned installer, checksum and remaining device checks.
 
-For macOS, install Xcode and run `npm run tauri -- build --bundles app`. For Android, use JDK 21, the Android SDK and NDK, and the ARM64 Rust target. The [native build guide in German](README.de.md#native-apps) includes exact commands and release checks.
+For iOS, use Xcode 26 and XcodeGen on Apple Silicon. See the [iPhone and iPad build steps](README.de.md#iphone-und-ipad). For macOS, install Xcode and run `npm run tauri -- build --bundles app`. For Android, use JDK 21, the Android SDK and NDK, and the ARM64 Rust target. The [native build guide in German](README.de.md#native-apps) includes exact commands and release checks.
 
 ## Contributing
 

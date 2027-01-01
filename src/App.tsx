@@ -8,7 +8,7 @@ import {LockKeyhole} from 'lucide-react'
 import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
-import {android,windowsApp} from './platform'
+import {android,iosApp,windowsApp} from './platform'
 import {isTauri} from '@tauri-apps/api/core'
 import {macCamera} from './macCamera'
 import {t,locale} from './language'
@@ -225,8 +225,12 @@ export default function App({ store }: { store: Store }) {
     setSearch('');setSearchScope('notes');setFormat(false)
     dragging.current=undefined
   }
-  function closeLocks(item?:Item) {
-    locks.close(item?.kind==='document'?item:undefined)
+  function closeLocks(item?:Item,selectFolder=false) {
+    locks.close(item ? id=>access.contains(item,id) : undefined)
+    if(item?.kind==='directory' && (selectFolder || activeFolder && tree.within(activeFolder,item.id))) {
+      setFolderId(item.id)
+      setSelected(undefined)
+    }
     dismissPrivateViews()
     refreshLocks(x=>x+1)
   }
@@ -365,7 +369,7 @@ export default function App({ store }: { store: Store }) {
         if(raw.length!==writer.saved.size || raw.some(e=>writer.saved.get(e.id)!==e)) throw Error('not-clean')
         await sync.protect(changes)
         reloadRecords()
-        closeLocks(item)
+        closeLocks(item,mode==='set')
         if(mode==='remove') void forgetDevice(salt).catch(()=>{})
       }
       setRequest(undefined)
@@ -437,7 +441,7 @@ export default function App({ store }: { store: Store }) {
   useEffect(() => {setFormat(false); setContext(undefined)},[pane,selected,mobile])
   useLayoutEffect(() => {
     const viewport = window.visualViewport
-    if (!mobile || !viewport) return
+    if ((!mobile && !iosApp) || !viewport) return
     const style = document.documentElement.style
     const reset = () => {
       style.removeProperty('--visible-height')
@@ -736,7 +740,7 @@ export default function App({ store }: { store: Store }) {
       removeSelection(item.id)
       return
     }
-    if(task==='close') { closeLocks(item);return }
+    if(task==='close') { closeLocks(item,true);return }
     if(item && task==='unlock' && item.protection) {
       setRequest({item,mode:'open',salt:item.protection.salt});return
     }
