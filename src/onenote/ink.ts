@@ -1,3 +1,23 @@
+async function encode(canvas:HTMLCanvasElement) {
+  if(typeof OffscreenCanvas!=='undefined' && typeof createImageBitmap==='function') {
+    let worker:Worker|undefined,bitmap:ImageBitmap|undefined
+    try {
+      worker=new Worker(new URL('./ink.worker.ts',import.meta.url),{type:'module'})
+      const output=new Promise<Blob|null>(resolve=>{
+        worker!.onmessage=({data})=>resolve(data)
+        worker!.onerror=worker!.onmessageerror=()=>resolve(null)
+      })
+      bitmap=await createImageBitmap(canvas)
+      worker.postMessage(bitmap,[bitmap])
+      const blob=await output
+      if(blob) return blob
+    } catch {
+      // Some WebViews expose OffscreenCanvas without transferable bitmaps.
+    } finally {bitmap?.close();worker?.terminate()}
+  }
+  return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('ink'))))
+}
+
 // Render coordinates only. Do not mount XML, load images or evaluate styling
 // from the source. Keep the original Graph InkML even for unsupported traces.
 export function inkImage(root:DocumentFragment,ink:string) {
@@ -37,6 +57,6 @@ export function inkImage(root:DocumentFragment,ink:string) {
     ctx.lineWidth=Math.max(2/scale,48)
     ctx.lineJoin=ctx.lineCap='round'
     ctx.stroke(path)
-    return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('ink'))))
+    return encode(canvas)
   }
 }
