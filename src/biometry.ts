@@ -20,7 +20,7 @@ export function systemUnlockEnabled() {
   return false
 }
 
-export async function supportsPasskeys() {
+async function supportsPasskeys() {
   return !!window.PublicKeyCredential &&
     !!(await PublicKeyCredential.getClientCapabilities?.())?.['extension:prf'] &&
     await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()

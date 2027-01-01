@@ -1,5 +1,5 @@
 import {LockDialog} from './LockDialog'
-import {supportsPasskeys,systemUnlockEnabled,unlockLabel,unlockSetting} from './biometry'
+import {systemUnlockEnabled,unlockLabel,unlockSetting} from './biometry'
 import {Notice} from './Dialog'
 import {forgetDevice,hasDeviceCode,saveDevice} from './deviceLock'
 import {v4 as uuid} from 'uuid'
@@ -101,13 +101,11 @@ export default function App({ store }: { store: Store }) {
     window.addEventListener('storage',changed)
     return ()=>window.removeEventListener('storage',changed)
   },[])
-  async function toggleSystemUnlock() {
+  function toggleSystemUnlock() {
     setMenu(false)
     try {
-      if(browser && !systemUnlock && !await supportsPasskeys()) {
-        setFileError(t('Dieser Browser unterstützt keine Passkeys zum Entsperren.'))
-        return
-      }
+      // Save the preference synchronously, including immediately before an
+      // offline reload. Only consult the authenticator for a lock operation.
       localStorage.setItem(unlockSetting,systemUnlock?'off':'on')
       setSystemUnlock(!systemUnlock)
     } catch {setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))}
