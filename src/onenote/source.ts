@@ -5,8 +5,9 @@ import {german,t} from '../language'
 export type FolderRef={id:string;name:string}
 export type PageRef={id:string;guid?:string;title:string;modified:number;html?:string}
 export type Section={path:FolderRef[];pages?:PageRef[];warnings?:number}
-type Book={sections:Section[];warnings:number}
+export type Book={sections:Section[];warnings:number}
 export type Source=Book & {
+  close?:()=>void
   pages:(section:Section,signal:AbortSignal)=>Promise<PageRef[]>
   content:(page:PageRef,signal:AbortSignal)=>Promise<string>
   resource:(url:string,signal:AbortSignal)=>Promise<Blob>
@@ -20,16 +21,20 @@ export function recordId(kind:'page'|'folder',id:string) {
   return stable('onenote/'+kind+'/'+(guid?.toLowerCase()??id),'8c87e60a-f4be-48ae-be5e-2b2766fa5ae6')
 }
 
-export async function local(session:string):Promise<Source|undefined> {
-  const book=await invoke<Book|null>('onenote_open',{session})
-  if(!book) return
+export function fileSource(book:Book,read:(index:number)=>Promise<ArrayBuffer>,close?:()=>void):Source {
   return {...book,pages:async section=>section.pages!,content:async page=>page.html!,
+    close,
     async resource(url,signal) {
       signal.throwIfAborted()
       if(!/^local:\d+$/.test(url)) throw Error('missing')
-      const data=await invoke<ArrayBuffer>('onenote_resource',{session,index:Number(url.slice(6))})
+      const data=await read(Number(url.slice(6)))
       return new Blob([data])
     }}
+}
+
+export async function local(session:string):Promise<Source|undefined> {
+  const book=await invoke<Book|null>('onenote_open',{session})
+  if(book) return fileSource(book,index=>invoke<ArrayBuffer>('onenote_resource',{session,index}))
 }
 
 const root='https://graph.microsoft.com/v1.0/me/onenote/'

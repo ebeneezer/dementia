@@ -663,6 +663,7 @@ dependencies = [
  "tokio",
  "typed-path",
  "uuid",
+ "wasm-bindgen",
  "zeroize",
 ]
 

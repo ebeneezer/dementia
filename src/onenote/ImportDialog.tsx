@@ -3,11 +3,13 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {Dialog} from '../Dialog'
 import {t} from '../language'
 import {plain} from '../model'
+import {macApp,windowsApp} from '../platform'
 import {failure,local,microsoft,type Section,type Source} from './source'
 import {destinations,previousRoot,execute,inspect,type Context,type Plan,type Row} from './import'
 import './import.css'
 
 const configured=import.meta.env.VITE_ONENOTE_CLIENT_ID?.trim()
+const desktop=macApp || windowsApp
 const path=(s:Section)=>s.path.map(f=>f.name).join(' › ')
 const label=(row:Row)=>row.result==='imported'?t('Übernommen'):row.result==='changed'?t('Andere Fassung behalten'):
   row.result==='removed'?t('Gelöscht · übersprungen'):row.result==='existing'?t('Bereits vorhanden'):row.problem
@@ -45,6 +47,7 @@ function Preview({plan,done}:{plan:Plan;done:boolean}) {
 
 export default function ImportDialog({context,close}:{context:Context;close:(folder?:string)=>void}) {
   const dialog=useRef<HTMLDialogElement>(null)
+  const picker=useRef<HTMLInputElement>(null)
   const [session]=useState(()=>crypto.randomUUID())
   const active=useRef<AbortController|null>(null)
   const [client,setClient]=useState(configured??'')
@@ -61,7 +64,8 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
   const [status,setStatus]=useState('')
   const [problem,setProblem]=useState('')
   useLayoutEffect(()=>{dialog.current!.showModal()},[])
-  useEffect(()=>()=>{active.current?.abort();void invoke('onenote_close',{session}).catch(()=>{})},[session])
+  useEffect(()=>()=>{active.current?.abort();if(desktop) void invoke('onenote_close',{session}).catch(()=>{})},[session])
+  useEffect(()=>()=>source?.close?.(),[source])
 
   function finish() {
     const first=plan?.rows.find(r=>r.result==='imported')
@@ -71,7 +75,7 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
   function cancel() {
     if(!active.current) {finish();return}
     active.current.abort()
-    if(!source) void invoke('onenote_close',{session}).catch(()=>{})
+    if(desktop && !source) void invoke('onenote_close',{session}).catch(()=>{})
   }
   async function run(work:(s:AbortSignal)=>Promise<void>) {
     if(active.current) return
@@ -95,9 +99,12 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     }
     setPlan(next);setDone(false)
   }
-  function open(online:boolean) {
+  function open(online:boolean,file?:File) {
+    if(!desktop && !file) {picker.current?.click();return}
     void run(async signal=>{
-      const book=online?await microsoft(client.trim(),signal):await local(session)
+      const book=file && !import.meta.env.VITE_DESKTOP_READER?
+        await (await import('./portable')).portable(file,signal):
+        online?await microsoft(client.trim(),signal):await local(session)
       signal.throwIfAborted()
       if(!book) return
       if(!book.sections.length) throw Error('empty')
@@ -126,10 +133,15 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
       {!source?<section className="importSource">
         <h3>Microsoft OneNote</h3>
         <button onClick={()=>open(false)}>{t('Datei öffnen …')} <small>.one · .onepkg</small></button>
-        {!configured && <label>{t('Microsoft-Anwendungs-ID')}<input value={client} autoComplete="off" spellCheck={false}
+        {!desktop && <input hidden ref={picker} type="file" onChange={event=>{
+          const file=event.target.files?.[0]
+          event.target.value=''
+          if(file) open(false,file)
+        }}/>}
+        {desktop && !configured && <label>{t('Microsoft-Anwendungs-ID')}<input value={client} autoComplete="off" spellCheck={false}
           onChange={e=>setClient(e.target.value)}/></label>}
-        <button className="primary" disabled={!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(client.trim())}
-          onClick={()=>open(true)}>{t('Bei Microsoft anmelden')}</button>
+        {desktop && <button className="primary" disabled={!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(client.trim())}
+          onClick={()=>open(true)}>{t('Bei Microsoft anmelden')}</button>}
       </section>:<>
         {!!(source.warnings || selection.some(s=>s.warnings)) && <p role="alert">{t('Die Quelldatei enthält Lesefehler.')}</p>}
         {plan?<>{!done && <section className="importTarget">
@@ -159,7 +171,7 @@ export default function ImportDialog({context,close}:{context:Context;close:(fol
     <div>
       {!busy && source && <button onClick={()=>{
         if(plan) {setPlan(undefined);setDone(false)}
-        else {setSource(undefined);select([]);void invoke('onenote_close',{session})}
+        else {setSource(undefined);select([]);if(desktop) void invoke('onenote_close',{session})}
         setProblem('')
       }}>{t('Zurück')}</button>}
       <button onClick={cancel}>{!busy && (done || plan && !pending)?t('Fertig'):t('Abbrechen')}</button>

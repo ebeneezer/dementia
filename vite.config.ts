@@ -9,7 +9,10 @@ const buildNumber = 'versionCode' in android ? android.versionCode : major * 1_0
 
 export default defineConfig({
   plugins: [react()],
-  define: { 'import.meta.env.VITE_BUILD_NUMBER': JSON.stringify(String(buildNumber)) },
+  define: {
+    'import.meta.env.VITE_BUILD_NUMBER': JSON.stringify(String(buildNumber)),
+    'import.meta.env.VITE_DESKTOP_READER': JSON.stringify(['macos','windows'].includes(process.env.TAURI_ENV_PLATFORM??'')),
+  },
   server: { port: 5173, strictPort: true },
   build: {
     target: 'es2022',

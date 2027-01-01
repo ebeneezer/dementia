@@ -8,7 +8,7 @@ import {LockKeyhole} from 'lucide-react'
 import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
-import {android,iosApp,macApp,windowsApp} from './platform'
+import {android,iosApp,windowsApp} from './platform'
 import {isTauri} from '@tauri-apps/api/core'
 import {macCamera} from './macCamera'
 import {t,locale} from './language'
@@ -1058,11 +1058,11 @@ export default function App({ store }: { store: Store }) {
                 }}>{size==='small' ? t('Klein') : t('Groß')}</button>)}
             </div>
             <hr/>
-            {(windowsApp || macApp) && <button onClick={()=>{
+            <button onClick={()=>{
               setMenu(false)
               if(draft.current) setSelected(undefined)
               setImporting(true)
-            }}>{t('Notizen importieren …')}</button>}
+            }}>{t('Notizen importieren …')}</button>
             <button disabled={!sync.canBackup} title={sync.canBackup?undefined:t('Erst verfügbar, wenn der Status „Abgeglichen“ lautet.')}
               onClick={()=>{setMenu(false);setBackup('save')}}>{t('Sicherung erstellen …')}</button>
             <button onClick={()=>{setMenu(false);setBackup('restore')}}>{t('Sicherung wiederherstellen …')}</button>
