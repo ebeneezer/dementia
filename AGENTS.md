@@ -1,5 +1,12 @@
 # Dementia – verbindliche Projektvorgaben
 
+## Leistung und Ressourcenverbrauch
+
+- Bei jeder relevanten Änderung und vor der Freigabe eigenständig auf unnötige Arbeit achten. Auffälligkeiten auch ohne Nachfrage untersuchen und Dr. Raus konkrete Verbesserungen empfehlen. Die wichtigsten Vorschläge nach ihrem Nutzen ordnen und Aufwand, Nachteile und Risiken benennen.
+- Insbesondere Leerlauf, Start, Tippen, Löschen, Geräteabgleich und große Anhänge im Blick behalten. Je nach Änderung HTTP-Anfragen, übertragene Daten, Reaktionszeiten, CPU, Arbeitsspeicher, lokalen Speicher und Energiebedarf prüfen. Wiederholte Abfragen, doppelte Arbeit und vermeidbare Wartezeiten gezielt untersuchen.
+- Bei Optimierungen vorher und nachher dieselben Aktionen unter vergleichbaren Bedingungen messen. Für den Abgleich den Leerlauf getrennt erfassen und Anfragen an den Signaturdienst, S3-Lesezugriffe und Schreibzugriffe unterscheiden. Messdauer, Datenmenge, Plattform und Testumgebung angeben. Simulationen und Messungen auf Geräten kenntlich machen.
+- Web, Android, macOS und Windows berücksichtigen. Bei Änderungen am Abgleich auch mehrere aktive Geräte, Offline-Neustart, unterbrochene Übertragungen und Wiederanlauf prüfen. Sofortige lokale Speicherung, Verschlüsselung, Berechtigungsprüfung und Konfliktschutz erhalten. Erkannte Leistungsprobleme nach Möglichkeit mit einem Regressionstest absichern.
+
 ## Builds bereitstellen und melden
 
 Für Android, macOS, Windows und Web gilt dauerhaft dieselbe Downloadadresse.
