@@ -1,5 +1,6 @@
 // Acceptance probe for the public page. No repository token or local service.
 import {chromium,devices,expect} from '@playwright/test'
+import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -15,16 +16,34 @@ try {
   await expect(page.locator('main a')).toHaveCount(4)
   await expect(page.locator('a.here')).toContainText('Android')
   assert.deepEqual(Object.keys(data).sort(),['android','mac','web','windows'])
+  const mac=await browser.newPage({...devices['Desktop Safari'],acceptDownloads:true})
+  await mac.goto(base)
+  await expect(mac.locator('a.here')).toHaveAttribute('title',data.mac.name)
   for(const [key,{name,sha256,build,size}] of Object.entries(data)) {
     if(expected) assert.equal(build,expected,key)
-    const link=page.locator('a[title="'+name+'"]')
+    const client=key==='mac'?mac:page
+    const link=client.locator('a[title="'+name+'"]')
     await expect(link).toContainText('Build '+build)
     assert(name.startsWith('Dementia-'+build))
-    const [download]=await Promise.all([page.waitForEvent('download',{timeout:90000}),link.click()])
+    const [download]=await Promise.all([client.waitForEvent('download',{timeout:90000}),link.click()])
     assert.equal(download.suggestedFilename(),name)
-    const bytes=readFileSync(await download.path())
+    const path=await download.path()
+    const bytes=readFileSync(path)
     assert.equal(bytes.length,size)
     assert.equal(createHash('sha256').update(bytes).digest('hex'),sha256)
+    if(key==='mac') {
+      // Check the installed version even if an older ZIP was renamed.
+      const version=execFileSync('python3',['-c',`
+import plistlib, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    info=plistlib.loads(archive.read("Dementia.app/Contents/Info.plist"))
+    assert info["CFBundleIdentifier"]=="io.github.ebeneezer.dementia"
+    assert info["CFBundleVersion"]==info["CFBundleShortVersionString"]
+    print(info["CFBundleShortVersionString"])
+`,path],{encoding:'utf8'}).trim()
+      assert.equal(version,[Math.floor(build/1e6),Math.floor(build/1000)%1000,build%1000].join('.'))
+      console.log('Mac app version',version,'OK')
+    }
     console.log(name,size,'bytes OK')
   }
   // Simulate rollout, delayed replies and disconnection without publishing.
