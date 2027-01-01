@@ -19,14 +19,17 @@ base64 = "0.22"
 getrandom = "0.2"
 zeroize = "1"
 
-[target.'cfg(not(windows))'.dependencies]
+[target.'cfg(not(any(windows, target_os = "ios")))'.dependencies]
 tauri-plugin-secure-storage = "1.5"
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 tempfile = "3"
 rfd = { version = "0.15", default-features = false }
 
-[target.'cfg(target_os = "macos")'.dependencies]
+[target.'cfg(target_os = "ios")'.dependencies]
+tempfile = "3"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSLocale", "NSString", "NSEnumerator"] }
 
 [target.'cfg(windows)'.dependencies]

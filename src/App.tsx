@@ -8,7 +8,7 @@ import {LockKeyhole} from 'lucide-react'
 import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
-import {android,windowsApp} from './platform'
+import {android,iosApp,windowsApp} from './platform'
 import {isTauri} from '@tauri-apps/api/core'
 import {macCamera} from './macCamera'
 import {t,locale} from './language'
@@ -437,7 +437,7 @@ export default function App({ store }: { store: Store }) {
   useEffect(() => {setFormat(false); setContext(undefined)},[pane,selected,mobile])
   useLayoutEffect(() => {
     const viewport = window.visualViewport
-    if (!mobile || !viewport) return
+    if ((!mobile && !iosApp) || !viewport) return
     const style = document.documentElement.style
     const reset = () => {
       style.removeProperty('--visible-height')

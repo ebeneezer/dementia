@@ -13,7 +13,7 @@ import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from 
 import {dialogType,drawPreview,mediaPlayer,previewType,readTextPreview} from './preview'
 import {previewPdf} from './previewPdf'
 import {saveFile,shareFile} from './files'
-import {android,windowsApp} from './platform'
+import {android,iosApp,windowsApp} from './platform'
 import {pickMedia} from './AndroidShare'
 import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
@@ -372,7 +372,7 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
   const rename=useRef<HTMLInputElement>(null)
   const kind=dialogType(file)
   const zoomable=kind==='photo'||kind==='pdf'
-  const canShare=!readonly && (!!android || !!(data && navigator.canShare?.({files:[data]})))
+  const canShare=!readonly && (!!android || iosApp || !!(data && navigator.canShare?.({files:[data]})))
   const extension=file.name.lastIndexOf('.')
   const split=extension>0 && file.name.length-extension<=12 ? extension : file.name.length
   useLayoutEffect(()=>{

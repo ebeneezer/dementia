@@ -744,3 +744,16 @@ dialog.lockDialog[data-view=system] { width:0; height:0; padding:0; box-shadow:n
   .lockDialog header { position:sticky; top:0; background:var(--canvas); z-index:1 }
   .lockDialog header h2 { font-size:15px }
 }
+
+/* The iPad uses the full editor and the same visual keyboard viewport. */
+.ios { -webkit-text-size-adjust: 100% }
+.ios .workspace {
+  position: fixed; inset: var(--visible-top,0px) env(safe-area-inset-right) auto env(safe-area-inset-left);
+  height: var(--visible-height,100dvh)
+}
+.ios input, .ios textarea { font-size: max(16px,1em) }
+@media (min-width:721px) and (min-height:541px), (min-width:1101px) {
+  .ios .workspace { padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom) }
+  .ios .editor header { overflow-x:auto; scrollbar-width:none }
+  .ios .tiptap { font-size:17px }
+}

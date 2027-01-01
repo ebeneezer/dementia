@@ -17,3 +17,6 @@ artifacts/
 *.key
 *.keychain-db
 *.certSigningRequest
+src-tauri/ios/Dementia.xcodeproj/
+src-tauri/ios/Info.plist
+*.mobileprovision

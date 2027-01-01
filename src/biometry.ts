@@ -1,12 +1,13 @@
 import {invoke,isTauri} from '@tauri-apps/api/core'
 import {base64,unbase64} from './binary'
-import {android,macApp,windowsApp} from './platform'
+import {android,iosApp,macApp,windowsApp} from './platform'
 import {german,t} from './language'
 
 // iPadOS can advertise a desktop Mac user agent in Safari.
 const macBrowser=!isTauri() && navigator.maxTouchPoints<=1 &&
   (/^Mac/.test(navigator.platform) || /Macintosh/.test(navigator.userAgent))
-const method=windowsApp?'Windows Hello':macApp || macBrowser?'Touch ID':android?t('Biometrie'):t('Passkey')
+const iosMethod=iosApp ? await invoke<string>('biometry_kind').catch(()=>'') : ''
+const method=iosApp?(iosMethod||t('Biometrie')):windowsApp?'Windows Hello':macApp || macBrowser?'Touch ID':android?t('Biometrie'):t('Passkey')
 export const unlockLabel=german?method+' auf diesem Gerät':'Use '+method+' on this device'
 export const unlockSetting='dementia.locks.systemUnlock'
 const passkeyPrefix='dementia.passkey.'
@@ -117,6 +118,7 @@ export async function biometric(action:Operation,salt:string,key?:Uint8Array<Arr
       fallback:t('Abbrechen')}))}
     catch(e) {clearTimeout(timer);waiting.delete(token);reject(e)}
   })
+  if(iosApp) return invoke('biometric',{...args,caption:''})
   if(macApp) return invoke('biometric',{...args,
     caption:purpose==='unlock'?t('Touch ID um zu entsperren'):args.reason})
   if(windowsApp) return invoke('biometric',args)
