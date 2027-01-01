@@ -25,7 +25,9 @@ void dm_probe(void) {
         NSString *phase = NSProcessInfo.processInfo.environment[@"DEMENTIA_IOS_TEST"];
         NSString *result = [NSHomeDirectory() stringByAppendingPathComponent:@"Documents/probe.txt"];
         NSString *script = @"const q=s=>document.querySelector(s);"
-          "if(!q('.workspace'))return q('main')?.textContent||'loading';"
+          "if(q('.startup')){try{const records=await window.__TAURI_INTERNALS__.invoke('load_records');"
+            "return 'startup error after loading '+records.length+' records';}catch(e){return 'load_records: '+String(e)}}"
+          "if(!q('.workspace'))return 'loading';"
           "if(!document.documentElement.classList.contains('ios'))return 'wrong platform';"
           "if(!crypto.subtle || !navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)return 'missing web APIs';"
           "const build=q('.buildNumber').textContent;"

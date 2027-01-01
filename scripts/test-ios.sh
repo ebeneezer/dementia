@@ -19,13 +19,14 @@ for phase in write read; do
     sleep 1
   done
   cat "$data/Documents/probe.txt"
+  echo
   test "$(cat "$data/Documents/probe.txt")" = "OK Build $2"
   mv "$data/Documents/probe.txt" "$data/Documents/$phase.txt"
   sleep 1
   xcrun simctl terminate "$device" "$bundle"
   find "$data/Library" -name '*.note' -exec shasum -a 256 {} + | sort > "$data/$phase.sha"
   test "$(wc -l < "$data/$phase.sha")" -eq 2
-  if grep -a -r --include='*.note' 'Dementia Offline 8427' "$data/Library"; then exit 1; fi
+  if find "$data/Library" -name '*.note' -exec grep -a -l 'Dementia Offline 8427' {} + | grep -q .; then exit 1; fi
 done
 cmp "$data/write.sha" "$data/read.sha"
 echo "iOS $2 simulator: encrypted note reopened, two records unchanged"
