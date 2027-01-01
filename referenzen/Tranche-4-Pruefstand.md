@@ -1,5 +1,11 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Systemfreigabe ohne Passwortdialog ab Build 4013
+
+- Der Schalter in den Listenoptionen wählt die Eingabe für alle Notizen und Ordner auf diesem Gerät. Ist er eingeschaltet, öffnet die App auch bei einem Abbruch, einer fehlgeschlagenen Prüfung oder einem fehlenden Geräteschlüssel kein Passwortfeld. Ohne Geräteschlüssel bei einer älteren Sperre die Systemfreigabe zur manuellen Eingabe ausschalten. Das bisherige Passwort und vorhandene Sperrcodes bleiben erhalten.
+- Auf dem Mac verwendet die App ab macOS 12 die eingebettete [LAAuthenticationView](https://developer.apple.com/documentation/localauthenticationembeddedui/laauthenticationview) mit dem Authentifizierungskontext für den späteren Schlüsselzugriff. Außenklick oder Escape bricht ab. Auf macOS 11 bleibt der Systemdialog.
+- [AppKit-Test](../tests/mac-touchid-prompt.m) für Layout, Außenklick, Escape und verspätete Antwort. Der [Client-Test](../tests/protection-native.mjs) simuliert Touch ID, Windows Hello und Android-Biometrie an der nativen Schnittstelle. Der [Gerätetest mit zwei Profilen](../tests/protection-paired.mjs) prüft den Abbruch beim ersten Öffnen auf einem gekoppelten Client. Die Prüfung mit einem echten Touch-ID-Sensor bleibt offen.
+
 ## 1. Januar 2027 · Geräteübergreifende Systemfreigabe ab Build 4011
 
 Vor der ersten Änderung einer Sperre alle gekoppelten Geräte aktualisieren. Ältere Clients können die erweiterten Sperrdaten nicht lesen.

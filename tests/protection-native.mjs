@@ -1,5 +1,6 @@
 // The disk store and record codec are real. Native user verification is
 // replaced at the IPC boundary so this never touches an actual OS keychain.
+import {pbkdf2Sync} from 'node:crypto'
 import {native} from './native.mjs'
 import {chromium,expect} from '@playwright/test'
 import {preview} from 'vite'
@@ -51,9 +52,9 @@ try {
         if(cmd==='replace_records') saved.push(...args.entries)
         if(cmd==='save_record' && saved.length) saved.push(args.record)
       },
-      async biometric({action,salt,data,reason,fallback}) {
+      async biometric({action,salt,data,reason,fallback,caption}) {
         calls.push(action)
-        if(action==='read' || action==='save') prompts.push({reason,fallback})
+        if(action==='read' || action==='save') prompts.push({reason,fallback,caption})
         if(action==='status') return !available?'':keys.has(salt)?'saved':'available'
         if(action==='save' && !cancelSave) {keys.set(salt,data);return 'ok'}
         if(action==='read') {
@@ -67,6 +68,12 @@ try {
     await p.goto('http://localhost:4195')
     await button('Neue Notiz').click()
     await p.keyboard.insertText('Vertrag 234')
+    // No hardware while the switch is on must never open manual entry.
+    await option('Sperren')
+    await expect(p.getByRole('alert')).toContainText('Systemfreigabe nicht verfügbar')
+    await expect(field).toHaveCount(0)
+    await button('OK').click()
+    await toggle(true)
     await option('Sperren')
     await expect(field).toHaveAttribute('autocomplete','off')
     await expect(dialog.locator('form,input[name]')).toHaveCount(0)
@@ -78,40 +85,24 @@ try {
     await row.click()
     await expect(field).toBeVisible()
     await expect(check).toHaveCount(0)
-    await p.mouse.click(2,2)
-    available=true
-    cancelSave=true
-    await row.click()
-    await expect(field).toBeVisible()
-    await expect(check).toHaveCount(0)
-    await expect(dialog.getByRole('button',{name:method})).toHaveCount(0)
     await enter('falsch')
     await expect(dialog.getByRole('alert')).toContainText('Falsches Passwort')
     await enter(password)
     await expect(editor).toContainText('Vertrag')
-    await expect(p.getByRole('alert')).toContainText('Systemfreigabe')
+    await option('Jetzt sperren')
+    available=true
+    await toggle(false)
+    await row.click()
+    await expect(p.getByRole('alert')).toContainText('Kein Schlüssel')
+    await expect(field).toHaveCount(0)
+    await expect(editor).toHaveCount(0)
     await button('OK').click()
-    assert.equal(keys.size,0)
-    cancelSave=false
-    if(platform==='MacIntel') {
-      // A slot that was written but could not be read with Touch ID must
-      // roll back without losing access through the verified password.
-      cancel=true
-      await p.reload()
-      await row.click()
-      await enter(password)
-      await expect(editor).toContainText('Vertrag')
-      await expect(p.getByRole('alert')).toContainText('Systemfreigabe')
-      assert.equal(reads,1)
-      assert.equal(keys.size,0)
-      await p.mouse.click(2,2)
-      await expect(p.getByRole('alert')).toHaveCount(0)
-      reads=0
-      cancel=false
-    }
+
+    // Simulate an existing per-item credential from a previous installation.
+    const {salt}=saved.at(-1).protection
+    keys.set(salt,pbkdf2Sync(password,'dementia/protection/1/'+salt,600000,32,'sha256').toString('base64'))
     await p.reload()
     await row.click()
-    await enter(password)
     await expect(editor).toContainText('Vertrag')
     await editor.click()
     await p.keyboard.press('Control+End')
@@ -119,19 +110,20 @@ try {
     await option('Jetzt sperren')
     cancel=true
     await row.click()
-    await expect(field).toBeVisible()
-    assert.equal(reads,platform==='MacIntel'?2:1)
+    await expect.poll(()=>reads).toBe(2)
+    await expect(dialog).toHaveCount(0)
+    await expect(field).toHaveCount(0)
     await expect(editor).toHaveCount(0)
-    await enter(password)
-    await expect(editor).toContainText('Vertrag 234 Anhang')
+    await expect(p.getByRole('alert')).toHaveCount(0)
     await p.reload()
     cancel=false
     let finish
     waitForRead=new Promise(r=>finish=r)
     await row.click()
-    await expect.poll(()=>reads).toBe(platform==='MacIntel'?3:2)
+    await expect.poll(()=>reads).toBe(3)
     assert.equal(prompts.at(-1).reason,'Entsperren')
-    if(platform==='Android') assert.equal(prompts.at(-1).fallback,'Passwort')
+    if(platform==='Android') assert.equal(prompts.at(-1).fallback,'Abbrechen')
+    if(platform==='MacIntel') assert.equal(prompts.at(-1).caption,'Touch ID um zu entsperren')
     await expect(field).toHaveCount(0)
     await expect(dialog.locator('button')).toHaveCount(0)
     finish()
@@ -141,6 +133,15 @@ try {
     await option('Sperre entfernen …')
     await expect(dialog).toHaveCount(0)
     await expect.poll(()=>keys.size).toBe(0)
+    // Declining first setup, including the Mac verification read, leaves no slot.
+    if(platform==='MacIntel') cancel=true
+    else cancelSave=true
+    await option('Sperren')
+    await expect(dialog).toHaveCount(0)
+    await expect(field).toHaveCount(0)
+    await expect(editor).toContainText('Vertrag')
+    assert.equal(keys.size,0)
+    cancelSave=cancel=false
     await option('Sperren')
     await expect(row).toContainText('Gesperrte Notiz')
     await expect(dialog).toHaveCount(0)
@@ -200,16 +201,17 @@ try {
     keys.clear()
     await p.reload()
     await row.click()
+    await expect(p.getByRole('alert')).toContainText('Kein Schlüssel')
+    await expect(field).toHaveCount(0)
+    await button('OK').click()
+    await toggle(true)
+    await row.click()
     await enter(code.replaceAll('-','').toLowerCase())
     await expect(editor).toContainText('Vertrag')
-    await p.reload()
-    await row.click()
-    await expect(editor).toContainText('Vertrag')
-    const reasons=['Entsperren','Sperren','Sperre entfernen','Sperrcode anzeigen',method+' einrichten']
+    await toggle(false)
+    const reasons=['Entsperren','Sperren','Sperre entfernen','Sperrcode anzeigen']
     assert.deepEqual(new Set(prompts.map(p=>p.reason)),new Set(reasons))
-    if(platform==='Android') for(const {reason,fallback} of prompts) {
-      assert.equal(fallback,['Sperrcode anzeigen',method+' einrichten'].includes(reason)?'Abbrechen':'Passwort')
-    }
+    if(platform==='Android') for(const {fallback} of prompts) assert.equal(fallback,'Abbrechen')
     // No original credential survives on this device. The owner can still
     // manage the sealed note, but the management credential cannot read it.
     await option('Jetzt sperren')
@@ -219,8 +221,8 @@ try {
     const body=saved.at(-1).protection.body
     cancelSave=true
     await option('In den Papierkorb')
-    await expect(field).toBeVisible()
-    await p.mouse.click(2,2)
+    await expect(dialog).toHaveCount(0)
+    await expect(field).toHaveCount(0)
     await expect(row).toContainText('Gesperrte Notiz')
     cancelSave=false
     await option('In den Papierkorb')
@@ -236,11 +238,16 @@ try {
     assert.equal(saved.at(-1).trashed,false)
     await p.reload()
     await row.click()
-    await expect(field).toBeVisible()
+    await expect(p.getByRole('alert')).toContainText('Kein Schlüssel')
+    await expect(field).toHaveCount(0)
     await expect(editor).toHaveCount(0)
+    await button('OK').click()
+    await toggle(true)
+    await row.click()
     await enter(code)
     await expect(editor).toContainText('Vertrag 234 Anhang')
     await option('Jetzt sperren')
+    await toggle(false)
     keys.clear()
     await option('In den Papierkorb')
     await expect(row).toHaveCount(0)
