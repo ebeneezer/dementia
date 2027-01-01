@@ -1,5 +1,5 @@
 param([int]$AppId, [string]$Filename)
-# Automate only the owned Windows Save As dialog in the disposable test profile.
+# Automate only the owned Windows file dialog in the disposable test profile.
 $ErrorActionPreference = 'Stop'
 if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:DEMENTIA_LOCAL_ONLY -ne '1' -or
     (Get-Process -Id $AppId).Path -ne "$env:RUNNER_TEMP\Dementia\dementia.exe") { throw 'Unexpected process' }
@@ -34,6 +34,13 @@ for ($n = 0; $n -lt 65; ++$n) {
         $items = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
         $id = if ($Filename -eq 'cancel') { '2' } else { '1' }
         $button = $items | Where-Object { $_.Current.ClassName -eq 'Button' -and $_.Current.AutomationId -eq $id } | Select-Object -First 1
+        if ($Filename -eq 'onenote') {
+            $inputBox = $items | Where-Object { $_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -in ('1148','1001') } | Select-Object -First 1
+            if (!$inputBox) { Start-Sleep -Milliseconds 150; continue }
+            $value = $inputBox.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+            $value.SetValue("$env:RUNNER_TEMP\New Section 1.one")
+            Start-Sleep -Milliseconds 200
+        }
         if ($button.Current.NativeWindowHandle -and $button.Current.IsEnabled) {
             # Accept the suggested filename, including Explorer's hidden extension.
             if (![DementiaDialog]::PostMessage($button.Current.NativeWindowHandle, 0x00F5, 0, 0)) { throw 'Dialog button' }

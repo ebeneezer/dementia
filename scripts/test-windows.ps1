@@ -72,13 +72,21 @@ try {
         node tests/windows.mjs $exe addApples
         node tests/windows.mjs $exe findApples
     } catch { $failed += 'shoppingList' }
-    foreach ($phase in 'project','pairing','media','capture','ocr') {
+    $fixture = "$env:RUNNER_TEMP\New Section 1.one"
+    curl.exe -fsSL --retry 3 'https://raw.githubusercontent.com/msiemens/onenote.rs/10dc1644ebfb12d057bbe8a47513e0757cf05e8b/crates/parser/tests/samples/New%20Section%201.one' -o $fixture
+    $hash = 'e9ec2cc5e234681a3d701145aefcf0c19aea4d2981929da227d103d2dc44aff9'
+    if ((Get-FileHash $fixture).Hash -ne $hash) { throw 'Unexpected OneNote sample' }
+    foreach ($phase in 'project','pairing','media','capture','onenote','ocr') {
         if (Test-Path $records) { Move-Item $records "$env:RUNNER_TEMP\before-$phase" }
         try {
             node tests/windows.mjs $exe $phase
             if ($phase -eq 'media') {
                 Move-Item $records "$env:RUNNER_TEMP\before-restore"
                 node tests/windows.mjs $exe restore
+            }
+            if ($phase -eq 'onenote') {
+                if ((Get-FileHash $fixture).Hash -ne $hash) { throw 'OneNote source changed' }
+                if (Get-ChildItem "$records\*.note" | Select-String -SimpleMatch 'Test Page','Windows-Import') { throw 'Plaintext import' }
             }
             if ($phase -eq 'ocr') { node tests/windows.mjs $exe offlineOCR }
         } catch { $failed += $phase }
