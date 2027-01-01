@@ -12,7 +12,7 @@ Speichern Sie diese Seite einmal im normalen Browser. Für Android, Mac, Windows
 
 Installieren Sie die Vorschau als Update und behalten Sie Ihre App-Daten und Schlüssel. Verwenden Sie Testdaten. Die [Web-App](https://dev.ts.mraus.de:4174/) behält ihre bisherige Adresse und damit den Zugriff auf den lokalen Bestand. Das Web-ZIP ist für einen HTTPS-Server bestimmt. Das unsignierte Windows-Setup benötigt WebView2.
 
-Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die [gemeinsame Veröffentlichung](https://github.com/ebeneezer/dementia/releases/latest) folgt nach allen Plattformprüfungen. Vor der ersten Sperre alle gekoppelten Geräte aktualisieren. [Hinweise zu Sperren ab Build 4003](referenzen/Sperren-4003.md)
+Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die gemeinsame Veröffentlichung folgt nach allen Plattformprüfungen. Vor der ersten Sperre alle gekoppelten Geräte aktualisieren. [Hinweise zu Sperren ab Build 4003](referenzen/Sperren-4003.md)
 
 ## Eine Notiz oder einen Ordner sperren
 
@@ -193,6 +193,8 @@ Nach dem erfolgreichen Lauf `gh run download <Laufnummer> -n android-start -D ar
 Die [Mac-Konfiguration](src-tauri/tauri.macos.conf.json) bindet die [Aufnahmerechte](src-tauri/Entitlements.plist) in die Signatur ein. Die [Info.plist](src-tauri/Info.plist) enthält die Texte der Systemabfragen. Der [Mac-Test](scripts/test-macos.sh) prüft beide Texte und liest mit `codesign` die Kamera- und Audioeingangsrechte direkt aus der signierten App. Der [native Auswahltest](tests/mac-camera.m) prüft sechs Reihenfolgen mit einer internen und zwei simulierten USB-Kameras. Die [Oberflächentests](tests/mac-camera.spec.ts) prüfen Einfügen, Wiederholen, Abbrechen und den Fehlerfall ohne eingebaute Kamera. Die endgültige Prüfung der installierten App mit Bild und Ton bleibt Teil der Geräteprüfung.
 
 ### Einzelne geprüfte Builds bereitstellen
+
+Die [Projektvorgaben](AGENTS.md) gelten für alle vier Plattformen. Bei jeder Buildmeldung ausschließlich die feste Downloadseite verlinken und die dort geprüfte Buildnummer je Plattform angeben.
 
 Für freigegebene Testpakete die [feste Downloadseite](https://ebeneezer.github.io/dementia/) verwenden. Das Werkzeug [publish_downloads.py](scripts/publish_downloads.py) übernimmt Android nach dem Update-Test im Emulator, Mac nach dem erfolgreichen App-Test und Windows aus der geprüften Windows-Vorschau. Beim Webpaket prüft es die Offline-Dateiliste und den Wechsel vom letzten gemeinsamen Build mit einer lokalen Testnotiz. Die Browserprüfungen des neuen Builds vorab ausführen. Die folgenden Aufrufe sind unabhängig voneinander möglich.
 
