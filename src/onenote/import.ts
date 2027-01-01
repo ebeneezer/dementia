@@ -1,5 +1,5 @@
 import {t} from '../language'
-import {ingest} from '../media'
+import {imageExtension,ingest} from '../media'
 import {hierarchy,newFolder,newNote,type Folder,type Note} from '../model'
 import type {Sync} from '../sync'
 import {convert,type Preview} from './convert'
@@ -134,6 +134,8 @@ async function copy(source:Source,context:Context,row:Row,target:Target,signal:A
     signal.throwIfAborted()
     const blob=ref.data!
     const file=await ingest(writer.store,new File([blob],ref.name,{type:blob.type||ref.mime}))
+    const ext=ref.unnamed && imageExtension(file.mime)
+    if(ext) file.name='Image.'+ext
     delete ref.data
     Object.assign(ref.run,{text:'\ufffc',file})
   }

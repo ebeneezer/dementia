@@ -18,7 +18,9 @@ Die Plattformen können vorübergehend unterschiedliche Buildnummern haben. Die 
 
 ## Eine Notiz oder einen Ordner sperren
 
-**Build 3010 und ältere Versionen können geschützte Einträge nicht lesen.** Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
+**Aktualisieren Sie vor dem Sperren oder Entsperren alle gekoppelten Geräte auf mindestens Build 5003.** Ältere Clients können Einträge mit dem neuen Titelfeld nicht lesen. Verwenden Sie einen getrennten Testbestand. [Prüfstand und Einschränkungen](referenzen/Tranche-4-Pruefstand.md)
+
+Ordnernamen und die erste Textzeile einer Notiz bleiben bei gesperrten Einträgen sichtbar, jeweils bis zu 256 Zeichen. Notiztitel lassen sich auch gesperrt suchen. Verwenden Sie für vertrauliche Angaben den Text unter dem Titel. Ein gesperrter Ordner verbirgt seine Einträge einschließlich ihrer Titel. Bei älteren Sperren erscheint der Name nach dem ersten erfolgreichen Entsperren.
 
 Unter **Notizen → … (Listenoptionen)** stellen Sie die Freigabe für alle Notizen und Ordner auf diesem Gerät ein. Auf iPhone und iPad heißt die Option je nach Gerät **Face ID auf diesem Gerät** oder **Touch ID auf diesem Gerät**, auf dem Mac **Touch ID auf diesem Gerät**, unter Windows **Windows Hello auf diesem Gerät**, unter Android **Biometrie auf diesem Gerät**. In der App ist sie standardmäßig aktiv. Im Mac-Browser ist **Touch ID auf diesem Gerät** ab Web-Build 4014 bei vorhandener WebAuthn-Schnittstelle voreingestellt. Ein ausdrücklich gesetztes Aus bleibt erhalten. Der Browser verwaltet den Passkey und bestimmt den Systemdialog. In anderen Browsern können Sie **Passkey auf diesem Gerät** einschalten. Die Einstellung bleibt lokal.
 
@@ -316,6 +318,6 @@ Unter Linux mit unprivilegierten Benutzernamensräumen führt `bash scripts/test
 
 ## Lokale Daten
 
-Der [Rust-Kern](crates/core/src/lib.rs) verschlüsselt Ordner und Notizen einzeln mit AES-256-GCM. Titel, Vorschau und Suchergebnisse werden aus den geöffneten Notizen abgeleitet. Notiz- und Ordnerkennungen sind UUIDs. Aufeinanderfolgende Zeilen derselben Listenart bilden eine Liste.
+Der [Rust-Kern](crates/core/src/lib.rs) verschlüsselt Ordner und Notizen einzeln mit AES-256-GCM. Der sichtbare Titel liegt im verschlüsselten Bestand außerhalb der zusätzlichen Sperre des Eintrags. Vorschau und Volltextsuche setzen das Entsperren voraus. Notiz- und Ordnerkennungen sind UUIDs. Aufeinanderfolgende Zeilen derselben Listenart bilden eine Liste.
 
 Im Web liegen verschlüsselte Datensätze, der eingepackte Datenschlüssel und ein nicht exportierbarer Web-Crypto-Schlüssel im selben Browserprofil. Code, der unter derselben Herkunft ausgeführt wird, kann die Daten über dieses Profil öffnen. Die native App verwendet den Systemschlüsselspeicher und schreibt die verschlüsselten Dateien im lokalen App-Verzeichnis. Geräte-, Ordner- und Notizsperren sind eigene Schutzmechanismen.

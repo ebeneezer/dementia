@@ -1,5 +1,13 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Namen gesperrter Einträge ab Build 5003
+
+**Alle gekoppelten Clients vor der Nutzung der Sperren aktualisieren.** Build 5002 und ältere Versionen erkennen das optionale Titelfeld im Sperrdatensatz nicht. Das Feld liegt innerhalb der Bestandsverschlüsselung. Nur der Eintrag mit eigener Sperre trägt es. Ein geschlossener Elternordner gibt keine Titel seiner Kinder preis.
+
+Der [Oberflächentest](../tests/protection.spec.ts) prüft in Chromium und WebKit mehrere gesperrte Notizen, Umbenennen, Auswahl, Titelsuche, verborgenen Text und Neustart. Der [Kopplungstest](../tests/protection-paired.mjs) nutzt zwei Rust-Dateispeicher und simuliert die Systemfreigaben für Mac, Android und iPad.
+
+Der [Updatetest](../tests/upgrade-titles.mjs) öffnet einen Bestand aus Build 5002 in Chromium mit lokalem Rust-Speicher. Zwei verschachtelte Ordner und eine Notiz ergaben drei einmalige Schreibvorgänge nach erfolgreicher Freigabe. Ein falsches Passwort und erneutes Öffnen nach einem Neustart ergaben jeweils null. Für diesen Test zeigt `DEMENTIA_PREVIOUS_DIST` auf das entpackte Webpaket 5002 und `DEMENTIA_TEST_DIST` auf die aktuelle Testversion.
+
 ## 1. Januar 2027 · Ordnerauswahl beim Sperren eines Unterordners
 
 Der [Regressionstest](../tests/protection.spec.ts) reproduzierte in Build 4016 den Sprung von „Belege“ zu „Notizen“. Ab Build 4017 bleibt „Archiv“ beim ersten und erneuten Sperren von „Belege“ geöffnet. Die Auswahl bleibt auf derselben Ordner-ID. Beim erneuten Öffnen von „Belege“ ist eine darin separat gesperrte Notiz weiterhin gesperrt.
