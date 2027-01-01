@@ -264,7 +264,7 @@ export class Sharing {
     view.draft=next
     this.changed()
     void this.persist().catch(()=>{this.error='storage';this.changed()})
-    this.schedule(300)
+    this.schedule(500)
   }
 
   pending(id:string) {return !!this.received.get(id)?.draft}
@@ -334,11 +334,13 @@ export class Sharing {
   }
   private tick=async()=>{
     if(this.stopped) return
+    this.timer=undefined
     const previous=this.error
     try {await this.refresh();this.error=''}
     catch(error) {this.error=String(error)}
     if(this.error!==previous) this.changed()
-    this.schedule(this.error?6000:document.hidden?15000:2000)
+    // An edit or a wake event during the request already scheduled its own tick.
+    if(this.timer===undefined) this.schedule(this.error?6000:document.hidden?15000:this.shares.length?2000:6000)
   }
   private schedule(delay:number) {
     window.clearTimeout(this.timer)

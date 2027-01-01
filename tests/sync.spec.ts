@@ -462,6 +462,58 @@ test('D-07 · laufende Texteingabe bei einer Änderung in einer anderen Zeile',a
   } finally {await b.close()}
 })
 
+test('D-07 · im Leerlauf seltener abfragen und eine Tippfolge nur einmal übertragen',async({page,s3})=>{
+  await configure(page,s3.endpoint)
+  await close(page)
+  const writes:number[]=[]
+  s3.server.on('request',req=>{
+    if(req.method==='PUT' && req.url?.includes('/records/')) writes.push(Date.now())
+  })
+  s3.state.lists=0
+  await page.waitForTimeout(5000)
+  expect(s3.state.lists).toBeGreaterThan(0)
+  expect(s3.state.lists).toBeLessThanOrEqual(2)
+  await button(page,'Neue Notiz').click()
+  await page.locator('.row').click({button:'right'})
+  await page.getByRole('menuitem',{name:'In den Papierkorb'}).click()
+  await expect(page.locator('.row')).toHaveCount(0)
+  await button(page,'Neue Notiz').click()
+  await page.keyboard.type('Testnotiz 12345',{delay:125})
+  const finished=Date.now()
+  expect(writes).toHaveLength(0)
+  await connected(page)
+  expect(writes).toHaveLength(1)
+  // Playwright also waits 125 ms after the final key.
+  expect(writes[0]-finished).toBeGreaterThan(280)
+  await page.reload()
+  await expect(editor(page)).toHaveText('Testnotiz 12345')
+})
+
+test('D-12 · parallele Blöcke einer Datei, nur den fehlerhaften Block erneut senden',async({page,s3})=>{
+  await configure(page,s3.endpoint)
+  await close(page)
+  await shopping(page)
+  await connected(page)
+  const attempts:number[]=[]
+  s3.server.on('request',req=>{
+    if(req.method==='PUT' && req.url?.includes('/media/')) attempts.push(Number(req.url.split('/').pop()))
+  })
+  s3.state.mediaDelay=200
+  s3.state.stallMedia=true
+  await button(page,'Anhängen').click()
+  const pick=page.waitForEvent('filechooser')
+  await page.getByText('Datei anhängen',{exact:true}).click()
+  await (await pick).setFiles({name:'Blöcke.bin',mimeType:'application/octet-stream',buffer:Buffer.alloc(4*1_048_576,7)})
+  await expect.poll(()=>s3.state.stalled).toBe(1)
+  await expect.poll(()=>[...s3.objects.keys()].filter(k=>k.includes('/media/')).length).toBe(3)
+  expect(s3.state.peakMedia).toBeGreaterThan(1)
+  expect(s3.state.peakMedia).toBeLessThanOrEqual(4)
+  await expect(status(page)).toHaveText('Anhang ausstehend')
+  s3.state.stallMedia=false
+  await connected(page)
+  expect(attempts.sort()).toEqual([0,1,1,2,3])
+})
+
 test('D-12 · mehrere Anhänge parallel, Neustart ohne Bestandsabfrage pro Datei',async({page,s3})=>{
   await configure(page,s3.endpoint)
   await close(page)

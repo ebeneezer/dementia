@@ -135,20 +135,21 @@ export async function original(store:Store,f:Attachment) {
   return new File(chunks,f.name,{type:f.mime})
 }
 
+type Progress = {next:number; active:number; failed:number[]; retryAt:number; downloaded:boolean}
+
 // Transfers run outside the foreground text round. The note itself is the
 // durable queue. On restart compare already uploaded parts, then resume.
 export class MediaQueue {
   private verified=new Set<string>()
   private remote=new Set<string>()
   private pending=new Map<string,TransferFile>()
-  private running=new Map<string,Promise<void>>()
+  private running=new Set<Promise<void>>()
   private uploaded=new Set<string>()
-  private retry=new Map<string,number>()
-  private progress=new Map<string,number>()
+  private progress=new Map<string,Progress>()
   private stopped=false
   constructor(private store:Store,private gateway:Gateway,private changed:()=>void) {}
   get busy() {return !!this.pending.size}
-  get failed() {return !!this.retry.size}
+  get failed() {return [...this.progress.values()].some(p=>p.retryAt>0)}
   ready=(f:TransferFile)=>this.verified.has(f.id) || this.remote.has(f.id)
   observe(entry:Entry) {
     for(const id of transferFiles([entry]).keys()) this.remote.add(id)
@@ -159,55 +160,59 @@ export class MediaQueue {
     for(const id of this.verified) needed.delete(id)
     this.pending=needed
     this.uploaded=uploaded
-    for(const id of this.retry.keys()) if(!needed.has(id)) this.retry.delete(id)
     for(const id of this.progress.keys()) if(!needed.has(id)) this.progress.delete(id)
     this.pump()
   }
-  // Reuse the listing for the whole queue. Keep each file sequential so that
-  // retries resume at the first unconfirmed part, with at most four in flight.
+  // Four slots across all files. A file can fill unused slots on its own.
+  // Keep the failed indices separately: later blocks may already be durable.
   private pump() {
-    if(this.stopped) return
-    for(const [id,file] of this.pending) {
-      if(this.running.size>=4) break
-      if(this.running.has(id) || (this.retry.get(id) ?? 0)>Date.now()) continue
-      const task=this.transfer(file,this.uploaded).then(downloaded=>{
-        if(downloaded===undefined || this.stopped || !this.pending.has(id)) return
-        this.verified.add(id)
-        this.pending.delete(id)
-        this.retry.delete(id)
-        this.progress.delete(id)
-        if(downloaded) window.dispatchEvent(new CustomEvent('media-ready',{detail:id}))
-      },()=>{
-        if(this.pending.has(id)) this.retry.set(id,Date.now()+2500)
-      }).finally(()=>{
-        this.running.delete(id)
-        this.pump()
-        if(!this.stopped && !this.running.size) this.changed()
-      })
-      this.running.set(id,task)
-    }
-  }
-  private async transfer(file:TransferFile,uploaded:Set<string>) {
-    const id=file.id
-    let downloaded=this.progress.has(id)
-    for(let i=this.progress.get(id) ?? 0;i<parts(file);i++) {
-      if(this.stopped || !this.pending.has(id)) return
-      this.progress.set(id,i)
-      const local=await this.store.readPart(id,i)
-      if(local) await verifyPart(file,i,local)
-      const listed=uploaded.has(id+'/'+i)
-      if(local && listed && this.remote.has(id)) continue
-      if(local && !listed && await this.gateway.createPart(id,i,local)) continue
-      const bytes=await this.gateway.getPart(id,i,partLength(file,i))
-      await verifyPart(file,i,bytes)
-      if(!local) {
-        await this.store.writePart(id,i,bytes)
-        downloaded=true
+    while(!this.stopped && this.running.size<4) {
+      const before=this.running.size
+      for(const [id,file] of this.pending) {
+        const p:Progress=this.progress.get(id) ?? {next:0,active:0,failed:[],retryAt:0,downloaded:false}
+        if(p.retryAt>Date.now() || (!p.failed.length && p.next>=parts(file))) continue
+        this.progress.set(id,p)
+        const index=p.failed.pop() ?? p.next++
+        p.active++
+        const task=this.transfer(file,index).then(downloaded=>{
+          if(downloaded) p.downloaded=true
+        },()=>{
+          p.failed.push(index)
+          p.retryAt=Date.now()+2500
+        }).finally(()=>{
+          this.running.delete(task)
+          p.active--
+          if(this.progress.get(id)===p && !p.active && !p.failed.length && p.next===parts(file)) {
+            this.verified.add(id)
+            this.pending.delete(id)
+            this.progress.delete(id)
+            if(p.downloaded && !this.stopped) window.dispatchEvent(new CustomEvent('media-ready',{detail:id}))
+          }
+          this.pump()
+          if(!this.stopped && !this.running.size) this.changed()
+        })
+        this.running.add(task)
+        if(this.running.size===4) return
       }
-      else if(!local.every((b,j)=>bytes[j]===b)) throw Error('part-conflict')
+      if(this.running.size===before) break
     }
-    return downloaded
   }
-  async pause() {this.stopped=true;await Promise.all(this.running.values())}
+  private async transfer(file:TransferFile,i:number) {
+    const id=file.id
+    const local=await this.store.readPart(id,i)
+    if(local) await verifyPart(file,i,local)
+    const listed=this.uploaded.has(id+'/'+i)
+    if(local && listed && this.remote.has(id)) return false
+    if(local && !listed && await this.gateway.createPart(id,i,local)) return false
+    const bytes=await this.gateway.getPart(id,i,partLength(file,i))
+    await verifyPart(file,i,bytes)
+    if(!local) {
+      await this.store.writePart(id,i,bytes)
+      return true
+    }
+    if(!local.every((b,j)=>bytes[j]===b)) throw Error('part-conflict')
+    return false
+  }
+  async pause() {this.stopped=true;await Promise.all(this.running)}
   resume() {this.stopped=false}
 }

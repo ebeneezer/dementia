@@ -55,6 +55,10 @@ export class Sync {
   private grantTag?: string
   private timer?: ReturnType<typeof setTimeout>
   private deadline = 0
+  private typingUntil = 0
+  private checkpoint = 0
+  private fastUntil = 0
+  private pollDelay = 1500
   private running?: Promise<void>
   private again = false
   private backoff = 0
@@ -66,6 +70,16 @@ export class Sync {
   private inserting=0
 
   constructor(readonly writer: Writer) {}
+
+  // Persist every edit immediately. Only the automatic network round waits
+  // for a pause in typing, including polls already queued before this edit.
+  // Never starve incoming changes or grant checks during continuous input.
+  edit(entry:Entry) {
+    const now=performance.now()
+    if(now>=this.typingUntil) this.checkpoint=now+5000
+    this.typingUntil=this.insertingFiles ? 0 : Math.min(now+500,this.checkpoint)
+    this.writer.write(entry)
+  }
 
   get insertingFiles() {return this.inserting>0}
 
@@ -289,6 +303,8 @@ export class Sync {
     this.setupCode=undefined
     this.usage=undefined
     this.lastRead=0
+    this.fastUntil=0
+    this.pollDelay=1500
     this.replica = undefined
     this.connection = connection
     this.gateway = new Gateway(connection.access)
@@ -301,7 +317,8 @@ export class Sync {
     const media=new MediaQueue(this.writer.store,this.gateway,()=>{
       // Local verification and downloads need no extra LIST. Only wake the
       // writer early to publish completed uploads or release a reservation.
-      if(this.replica?.pending.size || this.connection?.release) this.schedule(0)
+      if(media.failed) this.schedule(2500)
+      else if(this.replica?.pending.size || this.connection?.release) this.schedule(0)
       this.onChange()
     })
     const replica = new Replica(this.writer,connection.account,connection.placeholder,media)
@@ -312,7 +329,7 @@ export class Sync {
     this.backoff = 0
     this.problem = ''
     this.writer.onCommit = () => {
-      if (!this.backoff) this.schedule(70)
+      if (!this.backoff) this.schedule(Math.max(70,this.typingUntil-performance.now()))
       this.onChange()
     }
     window.addEventListener('online',this.wake)
@@ -376,14 +393,20 @@ export class Sync {
     if (!index.has('account')) throw new Error('missing-account')
     if (access.status==='rejected') throw access.reason
     if (Number.isSafeInteger(bytes)) this.usage={bytes,objects:index.size+uploaded.size}
-    if (index.get('account') !== this.grantTag) {
+    const grantChanged=index.get('account') !== this.grantTag
+    if (grantChanged) {
       const {grant,etag} = access.value && access.value.etag===index.get('account')
         ? access.value : await unlock(gateway,account.code,account)
       await this.refresh(grant,etag)
     }
     index.delete('account')
     index.delete('claim')
-    await this.replica!.round(this.remote!,index,candidates,this.initial)
+    const received=await this.replica!.round(this.remote!,index,candidates,this.initial)
+    // Keep active peers responsive. A lone owner need not scan the bucket
+    // at typing speed after each local edit.
+    if(received || (this.devices?.length!==0 && grantChanged)) {
+      this.fastUntil=performance.now()+4000
+    }
     this.initial=undefined
     this.replica!.media?.update(this.writer.saved.values(),uploaded)
     const connection=this.connection!
@@ -398,16 +421,32 @@ export class Sync {
     }
   }
 
+  private nextPoll() {
+    if(document.hidden) return 15000
+    const delay=performance.now()<this.fastUntil ? 350 : this.pollDelay
+    this.pollDelay=Math.min(3000,delay*2)
+    return delay
+  }
+
   private schedule(ms:number) {
     if (this.stopped || !this.replica) return
     if (this.running) { this.again = true; return }
-    if (this.timer && ms && this.deadline <= Date.now() + ms) return
-    this.deadline = Date.now() + ms
+    const deadline=performance.now()+ms
+    if (this.timer && ms && this.deadline <= deadline) return
+    this.deadline = deadline
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => { void this.flush() },ms)
+    this.timer = setTimeout(() => {
+      this.timer=undefined
+      const wait=this.typingUntil-performance.now()
+      if(wait>0 && !document.hidden) this.schedule(Math.ceil(wait))
+      else void this.flush()
+    },ms)
   }
 
-  private wake = () => this.schedule(0)
+  private wake = () => {
+    this.pollDelay=1500
+    this.schedule(0)
+  }
   private offline = () => {
     this.ready=false
     this.onChange()
@@ -428,7 +467,7 @@ export class Sync {
       this.backoff = Math.min(60000,this.backoff * 2 || 1000)
     }).finally(() => {
       this.running = undefined
-      this.schedule(this.backoff || (this.again ? 0 : document.hidden ? 15000 : 400))
+      this.schedule(this.backoff || (this.again ? 0 : this.nextPoll()))
       this.again = false
       this.onChange()
     })
