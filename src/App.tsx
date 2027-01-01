@@ -257,15 +257,49 @@ export default function App({ store }: { store: Store }) {
     setFolders(records.filter(e=>e.kind==='directory').sort((a,b)=>a.modified-b.modified))
     setNotes(records.filter(e=>e.kind==='document'))
   }
-  async function submitLock(bytes:Uint8Array<ArrayBuffer>,enroll=false) {
+  function currentLock(item:Item) {
+    const raw=writer.saved.get(item.id)
+    if(!raw || raw.kind==='deleted' || writer.dirty || sync.insertingFiles) throw Error('not-clean')
+    const current=locks.read(raw)
+    if(!current.protection || current.protection.body!==item.protection?.body ||
+      current.trashed!==item.trashed || current.protection.salt!==item.protection.salt) throw Error('lock-changed')
+    return current
+  }
+  async function manageLock() {
+    if(!request || document.hidden) return
+    const {mode,salt}=request
+    const item=currentLock(request.item)
+    if(item.kind!=='document' || item.protection?.root!==item.id || tree.hidden.has(item.folder) ||
+       (mode!=='delete' && mode!=='restore' && mode!=='purge') || (mode==='purge' && !canPurge(item))) throw Error('lock-changed')
+    if(mode==='purge') {
+      await sync.protect([{id:item.id,kind:'deleted',version:2,revision:item.revision,modified:Date.now()}])
+      void forgetDevice(salt).catch(()=>{})
+    } else await sync.protect([access.updateLock(item,{trashed:mode==='delete'})])
+    removeSelection(item.id)
+    reloadRecords()
+    setRequest(undefined)
+  }
+  async function receiveLock() {
+    const grant=sync.deviceLocks
+    if(!grant || !request || document.hidden || !systemUnlockEnabled()) throw Error('no-grant')
+    const item=currentLock(request.item)
+    if(!item.protection?.devices || item.protection.root!==item.id) throw Error('no-grant')
+    return grant.open(item.id,request.salt,item.protection.devices)
+  }
+  async function submitLock(bytes:Uint8Array<ArrayBuffer>,method:'system'|'password'|'enroll') {
     if(!request || request.mode==='code') return
     const {mode,item,salt}=request
     const generation=locks.generation
     const valid=()=>generation===locks.generation && !document.hidden
-    const key=await layer(item.protection?.root??item.id,salt,bytes)
+    const key=await layer(item.protection?.root??item.id,salt,bytes,item.protection?.devices)
     let keep=false
     try {
       if(!valid()) return
+      if(mode==='delete' || mode==='restore' || mode==='purge') {
+        try {locks.verify(item,key)} catch {throw Error('wrong-password')}
+        await manageLock()
+        return
+      }
       if(mode==='open' || mode==='compare') {
         try {locks.verify(item,key)} catch {throw Error('wrong-password')}
         if(mode==='compare') {
@@ -284,12 +318,29 @@ export default function App({ store }: { store: Store }) {
             reloadRecords()
           }
         }
-        if(enroll && systemUnlock && valid()) {
+        let approved=method==='system'
+        if(method==='enroll' && systemUnlock && valid()) {
           // A verified password must work even when enrollment is cancelled
           // or the credential store becomes unavailable.
           try {
             const result=await saveDevice(salt,bytes)
             if(result!=='ok') throw Error('enroll')
+            approved=true
+          } catch {
+            if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
+          }
+        }
+        // Upgrade only after validating the existing credential and the
+        // system approval. Leave password-only and shared copies alone.
+        const grant=sync.deviceLocks
+        if(approved && grant && !key.devices && key.root===item.id && valid() && !sync.replica?.conflicts.size) {
+          try {
+            const devices=await grant.seal(item.id,salt,bytes)
+            if(valid() && grant===sync.deviceLocks) {
+              await sync.protect([access.updateLock(currentLock(item),{devices})])
+              key.devices=devices
+              reloadRecords()
+            }
           } catch {
             if(valid()) setFileError(t('Die Systemfreigabe konnte nicht geändert werden.'))
           }
@@ -313,6 +364,11 @@ export default function App({ store }: { store: Store }) {
             g.kind==='folder' && tree.within(item.kind==='document'?item.folder:item.id,g.root))) throw Error('shared')
         const raw=[...writer.saved.values()]
         if(writer.dirty || sync.insertingFiles) throw Error('not-clean')
+        // The local switch controls prompts on this installation only.
+        // Other paired owners can use their own authenticator.
+        if(mode==='set' && sync.deviceLocks) {
+          key.devices=await sync.deviceLocks.seal(item.id,salt,bytes)
+        }
         let changes
         try {changes=await access.change(store,raw,item,key,mode==='remove')}
         catch(e) {if(mode==='remove') throw Error('wrong-password');throw e}
@@ -524,7 +580,7 @@ export default function App({ store }: { store: Store }) {
   },[mobile,web,sidebar,pane,closed,folder.protection,request,activeFolder])
 
   function showItem(context:Context) {
-    if(context.item.protection) run('unlock',context.item)
+    if(context.item.protection && (context.item.kind==='directory' || tree.hidden.has(context.item.folder))) run('unlock',context.item)
     else setContext(context)
   }
   function lockSymbol(item:Item) {
@@ -579,6 +635,11 @@ export default function App({ store }: { store: Store }) {
   function apply(task:Task, item?:Item, value = '', confirmed=false) {
     setPrompt(undefined)
     setContext(undefined)
+    if(item?.kind==='document' && item.protection && (task==='delete' || task==='restore' || task==='purge')) {
+      if(sync.replica?.conflicts.has(item.id)) {setShowSync(true);return}
+      setRequest({item,mode:task,salt:item.protection.salt})
+      return
+    }
     if(item?.protection || item && sync.replica?.conflicts.get(item.id)?.installed) return
     if (task === 'create') {
       const next = newFolder(value, item?.id)
@@ -689,6 +750,11 @@ export default function App({ store }: { store: Store }) {
     if(task==='close') { closeLocks();return }
     if(item && task==='unlock' && item.protection) {
       setRequest({item,mode:'open',salt:item.protection.salt});return
+    }
+    if(item?.kind==='document' && item.protection && (task==='delete' || task==='restore' || task==='purge')) {
+      if(task==='purge') setPrompt({item,task})
+      else apply(task,item)
+      return
     }
     if(item?.protection) return
     if(item && sync.replica?.conflicts.get(item.id)?.installed) {setShowSync(true);return}
@@ -1089,7 +1155,9 @@ export default function App({ store }: { store: Store }) {
       if(newNote) flushSync(()=>compose())
       if(editor.current) void insertFiles(editor.current,actions,files)
     }}/>
-    {request && <LockDialog key={request.mode+request.salt} request={request} systemUnlock={systemUnlock} close={()=>setRequest(undefined)} submit={submitLock}/>}
+    {request && <LockDialog key={request.mode+request.salt} request={request} systemUnlock={systemUnlock}
+      receive={request.item.protection?.devices && sync.deviceLocks?receiveLock:undefined} manage={manageLock}
+      close={()=>setRequest(undefined)} submit={submitLock}/>}
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
     {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)

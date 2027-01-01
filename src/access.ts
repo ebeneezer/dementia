@@ -3,6 +3,7 @@ import { v4 as uuid, validate as isUuid } from 'uuid'
 import { macApp, windowsApp } from './platform'
 import { Gateway, type Codec, type Access } from './rgw'
 import { hash, issue, proofFor } from './cloud'
+import {lockKeys} from './lockKeys'
 import type { Stored } from './model'
 
 // Each device opens its own envelope. Only the owner may replace the
@@ -212,12 +213,13 @@ export async function displayQR(owner:string) {
 
 // The current key is used for every new write. Historical keys are only
 // needed to open records last written before a device was revoked.
-export async function createCodec(keys: string[]): Promise<Codec & {close():void}> {
+export async function createCodec(keys: string[],account:string): Promise<Codec & {locks:ReturnType<typeof lockKeys>;close():void}> {
   const raw = keys.map(decode)
   const native = isTauri()
   const wasm = native ? undefined : await import('./wasm/dementia_core')
   const vaults = wasm ? raw.map(k => new wasm.Vault(k)) : []
   return {
+    locks:lockKeys('account/'+account,raw),
     async seal(json) {
       if (!native) return vaults[0].seal(json)
       const bytes = await invoke<ArrayBuffer>('seal_remote',{key:Array.from(raw[0]),record:JSON.parse(json)})

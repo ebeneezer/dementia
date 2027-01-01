@@ -207,7 +207,7 @@ export class Sync {
       if(this.connection && (!this.ready || this.problem || !this.clean)) throw new Error('not-clean')
       // Check the whole remote copy while the old account is still intact.
       // Reuse only records whose ETags still match on the first sync.
-      const codec=await createCodec(grant.keys)
+      const codec=await createCodec(grant.keys,grant.account)
       let initial:Map<string,RemoteRecord>
       const imports:NonNullable<Connection['imports']>=[]
       try {
@@ -346,12 +346,17 @@ export class Sync {
       await this.writer.store.writeState('account',JSON.stringify(next))
       this.connection = next
     }
-    const codec = await createCodec(grant.keys)
+    const codec = await createCodec(grant.keys,grant.account)
     this.codec?.close()
     this.codec = codec
     this.remote = new RgwStore(connection.access,codec)
     this.grantTag = etag
     this.devices = grant.devices?.map(({id,name}) => ({id,name}))
+  }
+
+  get deviceLocks() {
+    return this.connection && !this.revoked && this.ready && !this.problem && !this.enrolling &&
+      !this.stopped && navigator.onLine ? this.codec?.locks : undefined
   }
 
   private async round() {

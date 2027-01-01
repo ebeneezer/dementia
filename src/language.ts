@@ -66,13 +66,10 @@ const english = {
   "Passwort anzeigen": "Show password",
   "Die Sperre wird auf allen Geräten entfernt.": "This removes the lock on all devices.",
   "Mindestens 12 Zeichen. Kein Zurücksetzen möglich.": "At least 12 characters. There is no password reset.",
-  "Sichern Sie diesen Code für andere Geräte und für den Fall, dass die Biometrie ausfällt.": "Keep this code for other devices and in case biometrics become unavailable.",
-  "Der Code gilt für alle Sperren, die Sie auf diesem Gerät mit Biometrie anlegen.": "This code works for all biometric locks you create on this device.",
   "Bitte schreiben Sie den Code ab.": "Please write down the code.",
   "Sperrcode anzeigen": "Show Lock Code",
   "Code sichern": "Save Code",
   "Kopiert": "Copied",
-  "Eigenes Passwort verwenden": "Use a custom password",
   "Falsches Passwort oder beschädigter Inhalt.": "Wrong password or damaged content.",
   "Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.": "Could not change the lock. Check sync and your local originals.",
 

@@ -6,7 +6,7 @@ import type {Store} from './storage'
 import type {Vault} from './wasm/dementia_core'
 
 type Item=Note|Folder
-type Layer={root:string;salt:string;vault:Vault}
+type Layer={root:string;salt:string;vault:Vault;devices?:string}
 const parent=(item:Item)=>item.kind==='document'?item.folder:item.parent
 
 export async function derivePassword(password:string,salt:string) {
@@ -20,17 +20,17 @@ export async function derivePassword(password:string,salt:string) {
   } finally {bytes.fill(0)}
 }
 
-export async function layer(root:string,salt:string,bytes:Uint8Array) {
+export async function layer(root:string,salt:string,bytes:Uint8Array,devices?:string):Promise<Layer> {
   const core=await import('./wasm/dementia_core')
   await core.default()
-  return {root,salt,vault:new core.Vault(bytes)}
+  return {root,salt,vault:new core.Vault(bytes),devices}
 }
 
 // Each layer encloses a complete, validated record. Even a nested lock's
 // encrypted payload stays inside the enclosing folder's authentication.
-function wrap(item:Item,{root,salt,vault}:Layer):Item {
+function wrap(item:Item,{root,salt,vault,devices}:Layer):Item {
   const body=base64(vault.seal(JSON.stringify({...item,revision:item.revision||1})))
-  const protection={root,salt,body,files:protectedFiles(item)}
+  const protection={root,salt,body,files:protectedFiles(item),...(root===item.id && devices?{devices}:{})}
   const header={id:item.id,modified:item.modified,revision:item.revision,trashed:item.trashed,version:4 as const,protection}
   return item.kind==='document'
     ? {...header,kind:'document',blocks:[],pinned:false,folder:item.folder}
@@ -40,9 +40,10 @@ function unwrap(item:Item,key:Layer):Item {
   const lock=item.protection
   if(!lock || key.root!==lock.root || key.salt!==lock.salt) throw Error('lock-changed')
   const inner:Item=JSON.parse(key.vault.open(item.id,unbase64(lock.body)))
-  if(inner.kind!==item.kind || parent(inner)!==parent(item) || inner.trashed!==item.trashed) throw Error('lock-changed')
+  if(inner.kind!==item.kind || parent(inner)!==parent(item) ||
+      inner.trashed!==(lock.sealedTrash??item.trashed)) throw Error('lock-changed')
   rememberFiles(lock.files)
-  return {...inner,revision:item.revision}
+  return {...inner,revision:item.revision,trashed:item.trashed,modified:item.modified}
 }
 function seal(item:Item,keys:Layer[]) {
   return keys.reduceRight(wrap,item)
@@ -101,13 +102,26 @@ export class Locks {
       protectedIds.add(item.id)
       for(const ancestor of path(item)) blocked.add(ancestor.id)
     }
-    const keys=(item:Item)=>path(item).flatMap(f=>{
+    const keys=(item:Item,parentsOnly=false)=>(parentsOnly?path(item).slice(0,-1):path(item)).flatMap(f=>{
       if(f.protection) throw Error('locked')
       const key=this.keys.get(f.id)
       return key?[key]:[]
     })
     return {folders,notes,blocked,protectedIds,
       encode:(item:Item)=>seal(item,keys(item)),
+      // Only edit the authenticated outer metadata of an independently
+      // locked item. Preserve its body, file manifest and enclosing locks.
+      updateLock:(item:Item,change:{trashed:boolean}|{devices:string})=>{
+        const lock=item.protection
+        if(!lock || lock.root!==item.id) throw Error('lock-changed')
+        const outer=keys(item,true)
+        if('devices' in change) return seal({...item,protection:{...lock,...change}},outer)
+        if(item.kind!=='document' || item.trashed===change.trashed) throw Error('lock-changed')
+        const protection={...lock}
+        if(lock.sealedTrash===undefined) protection.sealedTrash=item.trashed
+        else delete protection.sealedTrash
+        return seal({...item,protection,trashed:change.trashed,modified:Date.now()},outer)
+      },
       inspect:(entry:Entry):Entry|undefined=>{
         if(entry.kind==='deleted') return entry
         let current=this.read(entry)
@@ -140,7 +154,7 @@ export class Locks {
       // Strip only enclosing layers. Independent inner locks are opaque,
       // including when their owners have an open editing session.
       change:async (store:Store,records:Entry[],target:Item,key:Layer,remove:boolean)=>{
-        const enclosing=keys(target).filter(k=>k.root!==target.id)
+        const enclosing=keys(target,true)
         const next:Item[]=[]
         for(const entry of records) {
           if(entry.kind==='deleted' || (entry.id!==target.id &&
@@ -161,4 +175,4 @@ export class Locks {
   }
 }
 
-export type LockRequest={item:Item;mode:'set'|'open'|'remove'|'compare'|'code';salt:string}
+export type LockRequest={item:Item;mode:'set'|'open'|'remove'|'compare'|'code'|'delete'|'restore'|'purge';salt:string}
