@@ -44,7 +44,8 @@ for ($n = 0; $n -lt 65; ++$n) {
         if ($Filename -eq 'onenote') {
             # The common item dialog exposes a native Edit without UIA ValuePattern.
             $inputBox = $items | Where-Object { $_.Current.ClassName -eq 'Edit' -and $_.Current.AutomationId -in ('1148','1001') -and $_.Current.NativeWindowHandle -and !$_.Current.IsOffscreen } | Select-Object -First 1
-            if (!$inputBox -or ![DementiaDialog]::SetFilename($handle, $inputBox.Current.NativeWindowHandle, "$env:RUNNER_TEMP\New Section 1.one")) {
+            $paths = '"{0}\New Section 1.one" "{0}\OneWithFileData.one"' -f $env:RUNNER_TEMP
+            if (!$inputBox -or ![DementiaDialog]::SetFilename($handle, $inputBox.Current.NativeWindowHandle, $paths)) {
                 Start-Sleep -Milliseconds 150
                 continue
             }
