@@ -286,9 +286,11 @@ test('D-15 · Passkey nur mit PRF, Abbruch, erneutes Entsperren',async({page:p,b
       getClientExtensionResults:()=>({prf:{enabled:true,results:{first:new Uint8Array(32).fill(9).buffer}}})}
     Object.assign(PublicKeyCredential,{getClientCapabilities:async()=>({'extension:prf':true}),
       isUserVerifyingPlatformAuthenticatorAvailable:async()=>true})
-    let cancel=true
     Object.assign(navigator.credentials,{create:async()=>result,get:async(options:CredentialRequestOptions)=>{
-      if(cancel) {cancel=false;throw new DOMException('Canceled','NotAllowedError')}
+      if(!sessionStorage.getItem('test.cancelled')) {
+        sessionStorage.setItem('test.cancelled','1')
+        throw new DOMException('Canceled','NotAllowedError')
+      }
       return options.publicKey?.userVerification==='required' && options.publicKey.extensions?.prf?result:null
     }})
   })
@@ -328,6 +330,8 @@ test('D-15 · Passkey nur mit PRF, Abbruch, erneutes Entsperren',async({page:p,b
   await button(p,'Listenoptionen').click()
   await expect(option).not.toBeChecked()
   await option.click()
+  // The setting must survive a reload even before a capability check resolves.
+  await p.reload()
   await row(p).click()
   await expect(paper(p)).toContainText(title)
 })
