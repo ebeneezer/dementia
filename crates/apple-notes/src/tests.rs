@@ -27,6 +27,22 @@ fn attachment(id: &str, uti: &str) -> Run {
 }
 
 #[test]
+fn persistent_journal_must_be_inactive() {
+    let (dir, db) = setup();
+    db.execute_batch("PRAGMA journal_mode=PERSIST; UPDATE ZICCLOUDSYNCINGOBJECT SET ZTITLE1='Test' WHERE Z_PK=1;").unwrap();
+    let path = dir.path().join("NoteStore.sqlite-journal");
+    let journal = fs::read(&path).unwrap();
+    assert!(!journal.is_empty());
+    assert_eq!(&journal[..28], &[0; 28]);
+    let (_, book) = Source::open(dir.path()).unwrap();
+    assert_eq!(book.sections[0].pages[0].title, "Test");
+    assert_eq!(fs::read(&path).unwrap(), journal);
+    drop(db);
+    fs::write(&path, [1; 1024]).unwrap();
+    assert!(matches!(Source::open(dir.path()), Err("apple-database")));
+}
+
+#[test]
 fn live_wal_private_snapshot_readonly_and_protected_filtered() {
     let (dir, db) = setup();
     db.execute_batch(

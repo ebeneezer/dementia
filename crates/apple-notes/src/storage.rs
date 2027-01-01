@@ -98,6 +98,22 @@ impl Directory {
         }
     }
 
+    fn check_rollback_journal(&self) -> io::Result<()> {
+        // SQLite PERSIST leaves the journal allocated after a commit but
+        // zeros its 28-byte header. Do not copy a database mid-transaction
+        // or attempt recovery against the user's live files.
+        if let Some(mut f) = self.optional("NoteStore.sqlite-journal")? {
+            if f.metadata()?.len() > 0 {
+                let mut header = [0; 28];
+                f.read_exact(&mut header)?;
+                if header != [0; 28] {
+                    return Err(io::ErrorKind::WouldBlock.into());
+                }
+            }
+        }
+        Ok(())
+    }
+
     fn snapshot(&self, dest: &Path) -> io::Result<()> {
         // Even a read-only SQLite connection may create -wal or write -shm.
         // Clone the database and WAL as in Obsidian, leaving the transient
@@ -109,16 +125,12 @@ impl Directory {
                 .map(|m| (m.ino(), m.len(), m.mtime(), m.mtime_nsec()))
         };
         let before = (identity(&db)?, wal.as_ref().map(identity).transpose()?);
-        if self
-            .optional("NoteStore.sqlite-journal")?
-            .is_some_and(|f| f.metadata().is_ok_and(|m| m.len() > 0))
-        {
-            return Err(io::ErrorKind::WouldBlock.into());
-        }
+        self.check_rollback_journal()?;
         copy(db, dest, STORE)?;
         if let Some(wal) = wal {
             copy(wal, dest, WAL)?;
         }
+        self.check_rollback_journal()?;
         let after = (
             identity(&self.file(&[STORE])?)?,
             self.optional(WAL)?.as_ref().map(identity).transpose()?,
