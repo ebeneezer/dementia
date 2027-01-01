@@ -56,7 +56,7 @@ const english = {
   "Import abgebrochen": "Import Cancelled",
   "Importergebnis": "Import Results",
   "Vorschau": "Preview",
-  "Datei öffnen …": "Open File …",
+  "Dateien öffnen …": "Open Files …",
   "Microsoft-Anwendungs-ID": "Microsoft Application ID",
   "Bei Microsoft anmelden": "Sign in with Microsoft",
   "Die Quelldatei enthält Lesefehler.": "Parts of the source could not be read.",

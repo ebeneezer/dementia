@@ -32,11 +32,11 @@ Dementia follows your device or browser language settings and supports English a
 
 ## Import Microsoft OneNote
 
-On desktop, choose **List Options (…) → Import Notes … → Open File …**. Select a section (`.one`) or notebook (`.onepkg`). In the preview, name a new top-level folder (default **OneNote**), select an existing private destination or choose **Top Level**. Check any warnings before importing. A repeat import skips existing copies even if you changed the destination. Retry missing attachments or reopen the source after a restart. The preview supports up to 256 MB per unpacked notebook package and 128 MB per attachment.
+On Windows, macOS, Android, iOS or the web, open a note list and choose **List Options (…) → Import Notes … → Open File …**. Select a section (`.one`) or notebook (`.onepkg`). In the preview, name a new top-level folder (default **OneNote**), select an existing private destination or choose **Top Level**. Check any warnings before importing. A repeat import skips existing copies even if you changed the destination. Retry missing attachments or reopen the source after a restart. The preview supports up to 256 MB per package (including its uncompressed contents) and 128 MB per attachment. The 256 MB limit also applies to standalone sections on Android, iOS and the web.
 
-**Sign in with Microsoft** requires your own public [Entra desktop application ID](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration), a mobile and desktop redirect URI of `http://localhost` and delegated [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0). Optionally set `VITE_ONENOTE_CLIENT_ID` at build time. Local files work without sign-in.
+**Sign in with Microsoft** is available on Windows and macOS. It requires your own public [Entra desktop application ID](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration), a mobile and desktop redirect URI of `http://localhost` and delegated [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0). Optionally set `VITE_ONENOTE_CLIENT_ID` at build time. Local files work without sign-in.
 
-The desktop app uses unmodified [onenote_parser 2.1.1 and macros (source)](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
+Dementia uses unmodified [onenote_parser 2.1.1 and macros (source)](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
 
 ## Share a note or folder
 

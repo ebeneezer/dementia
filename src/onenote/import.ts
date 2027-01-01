@@ -118,7 +118,7 @@ async function copy(source:Source,context:Context,row:Row,target:Target,signal:A
   const {blocks,files}=preview
   for(const ref of files) {
     if(ref.run.file) continue
-    try {ref.data??=await (ref.render?ref.render():source.resource(ref.url,signal))}
+    try {ref.data??=await (ref.render?ref.render():source.resource(ref.url,signal,section))}
     catch(e) {
       signal.throwIfAborted()
       row.problem=(/expired|large-file/.test(String(e))?failure(e):t('Anhang fehlt'))+' · '+ref.name

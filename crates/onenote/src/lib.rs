@@ -1,5 +1,8 @@
-//! Read-only desktop sources. No plaintext export directory or Obsidian runtime.
+//! Read-only OneNote sources. No plaintext export directory or Obsidian runtime.
+#[cfg(not(target_arch = "wasm32"))]
 pub mod auth;
+#[cfg(target_arch = "wasm32")]
+mod portable;
 
 use onenote_parser::{
     contents::{
@@ -11,7 +14,11 @@ use onenote_parser::{
     Parser,
 };
 use serde::Serialize;
-use std::{fmt::Write, fs::File, io::Read, path::Path};
+use std::{
+    fmt::Write,
+    io::{Read, Seek},
+    path::Path,
+};
 use typed_path::TypedPath;
 
 pub type Result<T> = std::result::Result<T, &'static str>;
@@ -55,12 +62,47 @@ enum Resource {
     File(EmbeddedFile),
 }
 
+fn check_package(file: impl Read + Seek) -> Result<usize> {
+    let cab = cab::Cabinet::new(file).map_err(|_| "invalid-file")?;
+    let mut total = 0u64;
+    let mut count = 0usize;
+    for entry in cab.folder_entries().flat_map(|f| f.file_entries()) {
+        total += u64::from(entry.uncompressed_size());
+        if total > PACKAGE_LIMIT {
+            return Err("large-package");
+        }
+        if entry.name().to_ascii_lowercase().ends_with(".one")
+            && !entry
+                .name()
+                .split(['/', '\\'])
+                .any(|s| s.eq_ignore_ascii_case("OneNote_RecycleBin"))
+        {
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
 impl Book {
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn read(path: &Path) -> Result<Self> {
+        Self::load(path, Parser::new(), || {
+            let file = std::fs::File::open(path).map_err(|_| "invalid-file")?;
+            if file.metadata().map_err(|_| "invalid-file")?.len() > PACKAGE_LIMIT {
+                return Err("large-package");
+            }
+            check_package(file)
+        })
+    }
+
+    fn load(
+        path: &Path,
+        parser: Parser<impl onenote_parser::FileSystem>,
+        check_package: impl FnOnce() -> Result<usize>,
+    ) -> Result<Self> {
         let mut book = Self::default();
         let name = path.to_str().ok_or("invalid-file")?;
         let source = TypedPath::derive(name.as_bytes());
-        let parser = Parser::new();
         match path
             .extension()
             .and_then(|s| s.to_str())
@@ -73,27 +115,7 @@ impl Book {
                 book.section(&[], &section);
             }
             "onepkg" => {
-                let file = File::open(path).map_err(|_| "invalid-file")?;
-                if file.metadata().map_err(|_| "invalid-file")?.len() > PACKAGE_LIMIT {
-                    return Err("large-package");
-                }
-                let cab = cab::Cabinet::new(file).map_err(|_| "invalid-file")?;
-                let mut total = 0u64;
-                let mut count = 0usize;
-                for entry in cab.folder_entries().flat_map(|f| f.file_entries()) {
-                    total += u64::from(entry.uncompressed_size());
-                    if total > PACKAGE_LIMIT {
-                        return Err("large-package");
-                    }
-                    if entry.name().to_ascii_lowercase().ends_with(".one")
-                        && !entry
-                            .name()
-                            .split(['/', '\\'])
-                            .any(|s| s.eq_ignore_ascii_case("OneNote_RecycleBin"))
-                    {
-                        count += 1;
-                    }
-                }
+                let count = check_package()?;
                 let notebook = parser.parse_package(source).map_err(|_| "invalid-file")?;
                 book.warnings = notebook.report().warnings().len();
                 let root = Folder {

@@ -273,6 +273,8 @@ pub fn run() {
             #[cfg(any(windows, target_os = "macos"))]
             onenote::onenote_open,
             #[cfg(any(windows, target_os = "macos"))]
+            onenote::onenote_read,
+            #[cfg(any(windows, target_os = "macos"))]
             onenote::onenote_resource,
             #[cfg(any(windows, target_os = "macos"))]
             onenote::onenote_close,

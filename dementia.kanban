@@ -5,24 +5,6 @@
       "title": "Backlog",
       "cards": [
         {
-          "id": "1e9f97d7-2c22-4c5d-b7ac-f94c4d9fedfd",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-16 · OneNote-Abschnitt übernehmen",
-          "description": "Den Obsidian Importer als Grundlage prüfen. Über Microsoft mit Leserechten einen Abschnitt auswählen. Ordner, Seiten, Tabellen und Anhänge als bearbeitbare Kopien übernehmen. Lokale .one- und .onepkg-Dateien gesondert prüfen.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
-          "id": "d73265fe-4d09-49b2-8ea1-33cd696e01c7",
-          "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
-          "title": "D-17 · Import prüfen und fortsetzen",
-          "description": "Vor dem Import eine Vorschau zeigen. Handschrift, frei platzierte Inhalte und fehlende Anhänge prüfen. Abbruch, erneuter Import und zwischenzeitlich in Dementia geänderte Kopien dürfen weder Duplikate noch stilles Überschreiben verursachen.",
-          "labels": [],
-          "checkboxes": [],
-          "comments": []
-        },
-        {
           "id": "e16f0610-3ccb-4917-bd01-1c9408f45d79",
           "listId": "9160b49e-681a-4fd3-ac4e-9bb3dd3ecfef",
           "title": "D-18 · Restliche Klärungen – kostenloser Cloud-Speicher und Aufbewahrung",
@@ -857,6 +839,24 @@
               "checked": true
             }
           ],
+          "comments": []
+        },
+        {
+          "id": "1e9f97d7-2c22-4c5d-b7ac-f94c4d9fedfd",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-16 · OneNote-Abschnitt übernehmen",
+          "description": "Den Obsidian Importer als Grundlage prüfen. Über Microsoft mit Leserechten einen Abschnitt auswählen. Ordner, Seiten, Tabellen und Anhänge als bearbeitbare Kopien übernehmen. Lokale .one- und .onepkg-Dateien gesondert prüfen. In der Vorschau einen neuen Hauptordner mit frei wählbarem Namen, einen vorhandenen privaten Ordner oder die oberste Ebene wählen. Vorgabe beim ersten Import ist ein eigener Ordner OneNote. Siehe referenzen/Tranche-5-Pruefstand.md.",
+          "labels": [],
+          "checkboxes": [],
+          "comments": []
+        },
+        {
+          "id": "d73265fe-4d09-49b2-8ea1-33cd696e01c7",
+          "listId": "5d0a5139-a76d-4cea-bdb2-e9df1935aa9e",
+          "title": "D-17 · Import prüfen und fortsetzen",
+          "description": "Vor dem Import eine Vorschau zeigen. Handschrift, frei platzierte Inhalte und fehlende Anhänge prüfen. Abbruch, erneuter Import und zwischenzeitlich in Dementia geänderte Kopien dürfen weder Duplikate noch stilles Überschreiben verursachen. Beim Wechsel des Zielordners nur neue Seiten dort ablegen. Gelöschte Seiten überspringen. Siehe referenzen/Tranche-5-Pruefstand.md.",
+          "labels": [],
+          "checkboxes": [],
           "comments": []
         }
       ]

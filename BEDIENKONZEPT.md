@@ -124,7 +124,11 @@ Ein direkter Import aus einer angemeldeten Sitzung auf iCloud.com bleibt eine Pr
 
 **Bei Microsoft anmelden** öffnet die Anmeldung bei Microsoft. Dementia fordert [Lesezugriff](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0) an. Anschließend lassen sich alle verfügbaren Notizbücher oder einzelne Abschnitte auswählen. Bei Firmen- und Schulkonten kann eine Freigabe durch die Organisation erforderlich sein.
 
-Notizbücher werden zu Hauptordnern, Abschnittsgruppen und Abschnitte zu Unterordnern, Seiten zu bearbeitbaren Notizen. Dementia übernimmt [Bilder und eingebettete Dateien](https://learn.microsoft.com/en-us/graph/onenote-get-content) an den zugehörigen Stellen. Für lokale Bestände ist **Dateien öffnen** für `.one` und `.onepkg` als Alternative vorgesehen.
+In der Vorschau ist beim ersten Import ein neuer Hauptordner **OneNote** vorgesehen. Sein Name ist frei wählbar. Als **Zielordner** lässt sich auch ein vorhandener privater Ordner oder ausdrücklich die **Oberste Ebene** auswählen. Geteilte, gesperrte und gelöschte Ordner sind als Ziel ausgeschlossen.
+
+Unter dem gewählten Ziel legt Dementia die Notizbücher, Abschnittsgruppen und Abschnitte als Ordner an. Die Seiten werden zu bearbeitbaren Notizen mit [Bildern und eingebetteten Dateien](https://learn.microsoft.com/en-us/graph/onenote-get-content). **Datei öffnen …** liest lokale Abschnitte (`.one`) und Notizbücher (`.onepkg`) ohne Microsoft-Anmeldung.
+
+Beim erneuten Import schlägt Dementia ein bereits verwendetes Ziel vor, sofern die Ordnerstruktur noch erkennbar ist. Ein anderes Ziel gilt nur für neue Seiten. Bereits importierte Kopien bleiben an ihrem aktuellen Ort und behalten ihre Änderungen. Gelöschte Kopien werden übersprungen.
 
 ### Vorschau und Ergebnis
 

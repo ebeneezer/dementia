@@ -14,8 +14,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 export CARGO_TARGET_DIR="$work/target" DEMENTIA_TEST_DIST="$work/web"
 cargo build --locked -p dementia-core --example device
-cargo build --locked -p dementia-core --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir src/wasm "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/dementia_core.wasm"
+npm run wasm
 node_modules/.bin/tsc --noEmit
 node_modules/.bin/vite build --outDir "$DEMENTIA_TEST_DIST"
 node scripts/offline.mjs "$DEMENTIA_TEST_DIST"
