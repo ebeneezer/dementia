@@ -123,7 +123,10 @@ export function ContextMenu({context, close, run, purge, inTrash, grouping, shar
       items[(items.indexOf(e.target as HTMLButtonElement)+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus()
       e.preventDefault()
     }}>
-      {!item.protection && <>
+      {item.protection ? (inTrash ? <>
+        {item.trashed && option('restore',t('Wiederherstellen'),<RotateCcw/>)}
+        {purge && option('purge',t('Endgültig löschen …'),<Trash2/>)}
+      </> : option('delete',t('In den Papierkorb'),<Trash2/>)) : <>
       {!inTrash && item.kind === 'document' && (item.pinned ? option('pin',t('Loslösen'),<PinOff/>) : option('pin',t('Anheften'),<Pin/>))}
       {!inTrash && !opened && option('lock',context.editor?t('Notiz sperren'):t('Sperren'),<LockKeyhole/>)}
       {guarded && option('close',t('Jetzt sperren'),<LockKeyhole/>)}

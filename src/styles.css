@@ -734,7 +734,6 @@ dialog.lockDialog[data-view=system] { width:0; height:0; padding:0; box-shadow:n
 .lockDialog .lockFields input { font-size:16px; min-width:0; padding:10px 0; border:0; outline:none; color:var(--ink) }
 .lockDialog .lockFields:focus-within { box-shadow:0 0 0 1px var(--accent) }
 .lockDialog .lockFields button { color:var(--secondary); width:36px }
-.lockDialog .lockLink { margin:4px auto -4px; padding:0 12px }
 .lockDialog .lockCode { gap:16px; min-height:68px; color:var(--ink) }
 .lockDialog .lockCode svg { color:var(--accent) }
 .lockDialog code { max-width:20ch; font:500 15px/1.6 ui-monospace,monospace; text-align:left; overflow-wrap:anywhere; user-select:text }

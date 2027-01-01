@@ -64,6 +64,16 @@ pub struct Protection {
     salt: Uuid,
     body: String,
     files: Vec<ProtectedFile>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    devices: Option<String>,
+    // A verified owner can move an opaque note to/from the trash. The
+    // original flag is still checked against the sealed note when opened.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        rename = "sealedTrash"
+    )]
+    sealed_trash: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -88,11 +98,21 @@ impl Record {
                 s.bytes()
                     .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
             };
+            if let Some(old) = lock.sealed_trash {
+                if lock.root != self.id
+                    || !matches!(self.content, Content::Document { trashed, .. } if trashed != old)
+                {
+                    return Err("invalid-protection");
+                }
+            }
             if self.version != 4
                 || lock.root.is_nil()
                 || lock.salt.is_nil()
                 || lock.body.len() < 40
                 || !base64(&lock.body)
+                || lock.devices.as_ref().is_some_and(|s| {
+                    lock.root != self.id || s.len() != 80 || !base64(s) || s.contains('=')
+                })
                 || lock.files.iter().any(|file| {
                     file.id.is_nil()
                         || file.size > 1 << 40

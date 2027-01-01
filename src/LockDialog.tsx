@@ -3,24 +3,24 @@ import {useLayoutEffect,useRef,useState} from 'react'
 import {isTauri} from '@tauri-apps/api/core'
 import {ArrowRight,Check,Copy,Eye,EyeOff} from 'lucide-react'
 import {t} from './language'
-import {biometric} from './biometry'
-import {deviceFor} from './deviceLock'
+import {authenticate,createDeviceLock,deviceFor,importDeviceLock} from './deviceLock'
 import {derivePassword,type LockRequest} from './protection'
 
 type NativeResult={token:string;op:'cancel'|'submit';value:string;repeat?:string}
 type NativeEntry={postMessage:(s:string)=>void;onmessage:((event:MessageEvent<string>)=>void)|null}
 const nativeEntry=isTauri()?(window as Window & {DementiaLockEntry?:NativeEntry}).DementiaLockEntry:undefined
 
-export function LockDialog({request,systemUnlock,close,submit}:{
-  request:LockRequest;systemUnlock:boolean;close:()=>void;submit:(key:Uint8Array<ArrayBuffer>,enroll?:boolean)=>Promise<void>
+export function LockDialog({request,systemUnlock,receive,manage,close,submit}:{
+  request:LockRequest;systemUnlock:boolean;close:()=>void
+  receive?:()=>Promise<Uint8Array<ArrayBuffer>>;manage:()=>Promise<void>
+  submit:(key:Uint8Array<ArrayBuffer>,method:'system'|'password'|'enroll')=>Promise<void>
 }) {
   const {item,mode,salt}=request
   const create=mode==='set'
-  const [device]=useState(()=>deviceFor(salt,create))
+  const [device]=useState(()=>deviceFor(item.protection?.root??item.id,salt))
   const ref=useRef<HTMLDialogElement>(null)
   const input=useRef<HTMLInputElement>(null)
   const repeat=useRef<HTMLInputElement>(null)
-  const pendingSlot=useRef(false)
   const [view,setView]=useState<'system'|'password'|'code'>('system')
   const [code,setCode]=useState('')
   const [copied,setCopied]=useState(false)
@@ -28,7 +28,8 @@ export function LockDialog({request,systemUnlock,close,submit}:{
   const enroll=useRef(false)
   const [visible,setVisible]=useState(false)
   const [busy,setBusy]=useState(false)
-  const heading=mode==='code'?t('Sperrcode anzeigen'):mode==='compare'?t('Entfernte Fassung entsperren'):mode==='remove'?t('Sperre entfernen'):mode==='open'?t('Entsperren'):
+  const heading=mode==='delete'?t('In den Papierkorb'):mode==='restore'?t('Wiederherstellen'):mode==='purge'?t('Endgültig löschen'):
+    mode==='code'?t('Sperrcode anzeigen'):mode==='compare'?t('Entfernte Fassung entsperren'):mode==='remove'?t('Sperre entfernen'):mode==='open'?t('Entsperren'):
     item.kind==='document'?t('Notiz sperren'):t('Ordner sperren')
 
   const action=create?t('Sperren'):mode==='compare'?t('Entsperren'):heading
@@ -42,15 +43,7 @@ export function LockDialog({request,systemUnlock,close,submit}:{
     } else setProblem(message)
   }
 
-  function discardSlot() {
-    if(pendingSlot.current) {
-      pendingSlot.current=false
-      void biometric('delete',device.id).catch(()=>{})
-    }
-  }
   function password() {
-    discardSlot()
-    setCode('')
     setView('password')
   }
   function failed(e:unknown) {
@@ -60,56 +53,52 @@ export function LockDialog({request,systemUnlock,close,submit}:{
       reason.includes('profile-in-use') ? t('Schließen Sie die anderen Dementia-Tabs und laden Sie die Seite neu.') :
       t('Sperre konnte nicht geändert werden. Prüfen Sie den Abgleich und die lokalen Originale.'))
   }
-  async function system() {
-    // Do not mount a password input or open the keyboard behind an OS prompt.
-    setView('system')
-    setProblem('')
-    let key:Uint8Array<ArrayBuffer>|undefined
-    try {
-      key=await device.read(create?'lock':mode==='remove'?'remove':'unlock')
-      if(!ref.current) return
-      setBusy(true)
-      if(create) device.remember(false)
-      await submit(key)
-    } catch(e) {
-      if(!ref.current) return
-      if(key && !String(e).includes('wrong-password')) failed(e)
-      password()
-    } finally {key?.fill(0);setBusy(false)}
-  }
   useLayoutEffect(()=>{
     ref.current!.showModal()
     async function start() {
-      if(!systemUnlock || create && !isTauri()) {
-        if(mode==='code') close()
-        else password()
-        return
-      }
-      const state=await device.status().catch(()=>'')
-      if(!ref.current) return
-      if(mode==='code') {
-        try {
+      if(!systemUnlock) return mode==='code'?close():password()
+      let key:Uint8Array<ArrayBuffer>|undefined
+      let managing=false
+      try {
+        if(mode==='code') {
           const value=await device.reveal()
           if(ref.current) {setCode(value);setView('code')}
-        } catch {if(ref.current) close()}
-        return
-      }
-      enroll.current=mode==='open' && state==='available'
-      if(state==='saved' && (!create || device.shared)) return system()
-      if(create && state==='available' && !device.shared) {
-        try {
-          const value=await device.setup()
-          pendingSlot.current=true
-          if(!ref.current) {discardSlot();return}
-          setCode(value)
-          setView('code')
           return
-        } catch { /* No lock was set. The password path remains available. */ }
-      }
-      password()
+        }
+        if(mode==='delete' || mode==='restore' || mode==='purge') {
+          const {secret}=await authenticate(mode)
+          secret.fill(0)
+          if(!ref.current) return
+          managing=true
+          setBusy(true)
+          await manage()
+          return
+        }
+        if(create) key=await createDeviceLock(salt)
+        else {
+          const state=await device.status()
+          if(!ref.current) return
+          if(state==='saved') key=await device.read(mode==='remove'?'remove':'unlock')
+          else {
+            enroll.current=mode==='open' && state==='available'
+            if(!enroll.current || !receive) return password()
+            // Cancelling the system prompt must not trigger another one
+            // after the user chooses the password fallback.
+            enroll.current=false
+            key=await importDeviceLock(item.id,salt,receive)
+          }
+        }
+        if(!ref.current) return
+        setBusy(true)
+        await submit(key,'system')
+      } catch(e) {
+        if(!ref.current) return
+        if(mode==='code') return close()
+        if(managing || key && !String(e).includes('wrong-password')) failed(e)
+        password()
+      } finally {key?.fill(0);setBusy(false)}
     }
     void start()
-    return discardSlot
   },[])
   // Keep the entire password prompt out of the Android WebView. A password
   // field can trigger the browser's own credentials sheet before any typing.
@@ -143,11 +132,11 @@ export function LockDialog({request,systemUnlock,close,submit}:{
     if(busy || view==='system') return
     // Read the two fields directly, including pasted and IME-composed input.
     // These are local encryption secrets, never website login credentials.
-    const value=code||(native?.value??input.current?.value??'')
+    const value=native?.value??input.current?.value??''
     if(!value || create && (value.length<12 || !value.trim())) {
       report(create?t('Mindestens 12 Zeichen'):t('Passwort oder Code eingeben'));return
     }
-    if(create && !code && value!==(native?.repeat??repeat.current?.value)) {
+    if(create && value!==(native?.repeat??repeat.current?.value)) {
       report(t('Die Passwörter stimmen nicht überein.'));return
     }
     setBusy(true)
@@ -156,11 +145,7 @@ export function LockDialog({request,systemUnlock,close,submit}:{
     try {
       bytes=await derivePassword(value,salt)
       if(!ref.current) return
-      if(code) {
-        device.remember(true)
-        pendingSlot.current=false
-      }
-      try {await submit(bytes,enroll.current)}
+      try {await submit(bytes,enroll.current?'enroll':'password')}
       catch(e) {
         // Preserve the exact bytes of all existing user passwords. Only
         // retry a code-shaped value after the original password failed.
@@ -170,7 +155,7 @@ export function LockDialog({request,systemUnlock,close,submit}:{
           || !formatted || formatted===value) throw e
         bytes.fill(0)
         bytes=await derivePassword(formatted,salt)
-        if(ref.current) await submit(bytes,enroll.current)
+        if(ref.current) await submit(bytes,enroll.current?'enroll':'password')
       }
     } catch(e) {
       failed(e)
@@ -194,15 +179,12 @@ export function LockDialog({request,systemUnlock,close,submit}:{
         {mode==='code'?<span/>:<button type="button" className="primary" disabled={busy} aria-label={action} onClick={()=>void attempt()}><Check/></button>}
       </header>}
       {code ? <>
-        <p>{t('Sichern Sie diesen Code für andere Geräte und für den Fall, dass die Biometrie ausfällt.')}</p>
         <button className="lockCode" disabled={busy} onClick={async()=>{
           try {await navigator.clipboard.writeText(code);setCopied(true)}
           catch {setProblem(t('Bitte schreiben Sie den Code ab.'))}
         }} aria-label={copied?t('Kopiert'):t('Code kopieren')}>
           <code>{code}</code>{copied?<Check/>:<Copy/>}
         </button>
-        <small>{t('Der Code gilt für alle Sperren, die Sie auf diesem Gerät mit Biometrie anlegen.')}</small>
-        {create && <button className="lockLink" disabled={busy} onClick={password}>{t('Eigenes Passwort verwenden')}</button>}
       </> : <>
         {mode==='remove' && <p>{t('Die Sperre wird auf allen Geräten entfernt.')}</p>}
         <section className="lockEntry">

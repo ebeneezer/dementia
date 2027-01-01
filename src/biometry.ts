@@ -32,9 +32,13 @@ const prompts={
   unlock:t('Entsperren'),
   lock:t('Sperren'),
   remove:t('Sperre entfernen'),
+  delete:t('In den Papierkorb'),
+  restore:t('Wiederherstellen'),
+  purge:t('Endgültig löschen'),
   code:t('Sperrcode anzeigen'),
   enroll:german?method+' einrichten':'Set up '+method,
 }
+export type Purpose=keyof typeof prompts
 type Port={postMessage:(s:string)=>void;onmessage:(e:MessageEvent<string>)=>void}
 const port=(window as Window & {DementiaBiometry?:Port}).DementiaBiometry
 const random=()=>crypto.getRandomValues(new Uint8Array(32))
