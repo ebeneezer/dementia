@@ -11,12 +11,21 @@ async function menu(page:Page,item:Locator,name:string) {
 }
 async function touchMenu(page:Page,item:Locator,name:string) {
   const box = (await item.boundingBox())!
-  const session = await page.context().newCDPSession(page)
-  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+30,y:box.y+24}]})
   const option = page.getByRole('menuitem',{name})
-  await option.waitFor({timeout:2000})
-  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-  await session.detach()
+  const x=box.x+30,y=box.y+24
+  if(page.context().browser()?.browserType().name()==='chromium') {
+    const session = await page.context().newCDPSession(page)
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
+    await option.waitFor({timeout:2000})
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    await session.detach()
+  } else {
+    // WebKit offers no CDP touch injection. Exercise the app's long-press timer.
+    const pointer={pointerType:'touch',clientX:x,clientY:y,isPrimary:true}
+    await item.dispatchEvent('pointerdown',pointer)
+    await option.waitFor({timeout:2000})
+    await item.dispatchEvent('pointerup',pointer)
+  }
   await option.tap()
 }
 async function nameItem(page:Page,text:string) {
@@ -557,7 +566,7 @@ test.describe('Mobil',()=>{
     await k.insertText('Abschnitt')
     await action(page,'Formatierung').tap()
     await action(page,'Überschrift').tap()
-    await action(page,'Formatierung').tap()
+    await page.keyboard.press('Escape')
     await expect(note(page).locator('.fold')).toHaveCount(0)
     await k.press('Enter')
     await k.insertText('Vorhandener Text')
@@ -601,7 +610,7 @@ test.describe('Mobil',()=>{
     await expect(page.locator('.formatPanel .lucide-x')).toHaveCount(0)
     await action(page,'Mono').tap()
     await action(page,'Klein').tap()
-    await action(page,'Formatierung').tap()
+    await page.keyboard.press('Escape')
     await expect.poll(()=>page.evaluate(()=>getSelection()?.toString())).toBe('Konto')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.insertText(' 1')
@@ -618,7 +627,7 @@ test.describe('Mobil',()=>{
     await action(page,'Formatierung').tap()
     await action(page,'Nummerierte Liste').tap()
     await expect(action(page,'Nummerierung')).toHaveAttribute('aria-pressed','true')
-    await action(page,'Formatierung').tap()
+    await page.keyboard.press('Escape')
     await page.keyboard.insertText('Koffer')
     await expect(note(page).locator('p[data-number="1"]')).toHaveText('Koffer')
     await action(page,'Formatierung').tap()
@@ -626,6 +635,8 @@ test.describe('Mobil',()=>{
     await action(page,'Nummerierung').tap()
     await expect(action(page,'Nummerierte Liste')).toHaveAttribute('aria-pressed','false')
     await expect(note(page).locator('p[data-number]')).toHaveCount(0)
+    await page.touchscreen.tap(155,20)
+    await expect(page.locator('.formatPanel')).toHaveCount(0)
   })
 
   test('Schriftfarbe im schmalen Formatmenü erhält die Auswahl',async ({page}) => {
@@ -640,7 +651,7 @@ test.describe('Mobil',()=>{
     await expect(action(page,'Automatisch')).toBeInViewport()
     await expect(action(page,'Grau')).toBeInViewport()
     await action(page,'Orange').tap()
-    await action(page,'Formatierung').tap()
+    await page.keyboard.press('Escape')
     await expect(note(page)).toBeFocused()
     await expect(note(page).locator('[data-text-color=orange]')).toHaveText('Text')
     await expect.poll(()=>page.evaluate(()=>getSelection()?.toString())).toBe('Text')
@@ -689,7 +700,7 @@ test.describe('Mobil',()=>{
     await action(page,'Formatierung').tap()
     await expect(note(page)).not.toBeFocused()
     await action(page,'Fett').tap()
-    await action(page,'Formatierung').tap()
+    await page.keyboard.press('Escape')
     await expect(note(page)).toBeFocused()
     await expect(note(page).locator('strong')).toHaveText('Text')
     await action(page,'Notizen').tap()

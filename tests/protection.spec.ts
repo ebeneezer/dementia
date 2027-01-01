@@ -456,3 +456,22 @@ test('D-14 · Ordner direkt öffnen, Abbruch, Schlosssymbol und reduzierte Beweg
   await expect(locked).toBeVisible()
   await expect(locked.locator('.shackle')).toHaveCSS('animation-name','none')
 })
+
+test.describe('Sperrdialog auf dem Telefon',()=>{
+  test.use({viewport:{width:390,height:844},hasTouch:true,isMobile:true})
+  test('Außentipp verwirft die Eingabe, ohne den dahinterliegenden Zurück-Knopf auszulösen',async({page})=>{
+    await page.goto('/')
+    await folder(page,'Notizen').tap()
+    await write(page)
+    await button(page,'Notizoptionen').tap()
+    await page.getByRole('menuitem',{name:'Notiz sperren'}).tap()
+    const dialog=page.locator('.lockDialog')
+    await dialog.getByLabel('Passwort',{exact:true}).fill(pass)
+    await expect(dialog.locator('.lucide-x')).toHaveCount(0)
+    await page.touchscreen.tap(26,24)
+    await expect(dialog).toHaveCount(0)
+    await expect(paper(page)).toBeInViewport()
+    await expect(paper(page)).toContainText(title)
+    await expect(page.locator('.lockScreen')).toHaveCount(0)
+  })
+})

@@ -83,6 +83,22 @@ try {
     await button('OK').click()
     assert.equal(keys.size,0)
     cancelSave=false
+    if(platform==='MacIntel') {
+      // A slot that was written but could not be read with Touch ID must
+      // roll back without losing access through the verified password.
+      cancel=true
+      await p.reload()
+      await row.click()
+      await enter(password)
+      await expect(editor).toContainText('Vertrag')
+      await expect(p.getByRole('alert')).toContainText('Systemfreigabe')
+      assert.equal(reads,1)
+      assert.equal(keys.size,0)
+      await p.mouse.click(2,2)
+      await expect(p.getByRole('alert')).toHaveCount(0)
+      reads=0
+      cancel=false
+    }
     await p.reload()
     await row.click()
     await enter(password)

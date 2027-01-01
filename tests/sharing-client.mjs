@@ -154,7 +154,7 @@ try {
   await expect(viewer.locator('canvas')).toBeVisible()
   await expect(button(viewer,'Entfernen')).toHaveCount(0)
   await expect(button(viewer,'Anhang umbenennen')).toHaveCount(0)
-  await b.mouse.click(2,2)
+  await button(viewer,'Fertig').click()
   await expect(viewer).toHaveCount(0)
   await expect(dialog(b)).not.toContainText('Privater Titel')
   await accept(c)
