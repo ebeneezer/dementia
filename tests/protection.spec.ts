@@ -127,14 +127,16 @@ test('Web · Ordnersperre in der wechselnden Seitenleiste und in Alle Notizen',a
   await hidden(p)
 })
 
+async function subfolder(p:Page,parent:string,name:string) {
+  await menu(p,folder(p,parent),'Neuer Unterordner …')
+  await p.getByLabel('Ordnername').fill(name)
+  await p.keyboard.press('Enter')
+}
 async function nestedFolders(p:Page) {
   await p.goto('/')
   await pinFolders(p)
-  for(const [parent,name] of [['Notizen','Archiv'],['Archiv','Belege']]) {
-    await menu(p,folder(p,parent),'Neuer Unterordner …')
-    await p.getByLabel('Ordnername').fill(name)
-    await p.keyboard.press('Enter')
-  }
+  await subfolder(p,'Notizen','Archiv')
+  await subfolder(p,'Archiv','Belege')
   await write(p)
 }
 
@@ -166,6 +168,39 @@ test('D-14 · Unterordner sperren behält Auswahl und offenen Elternordner',asyn
   await unlock(p,locked)
   await expect(active).toContainText('Belege')
   await expect(row(p)).toContainText('Gesperrte Notiz')
+})
+
+test('D-14 · Ordnersperre schließt tiefere Sperren und lässt Nachbarordner offen',async({page:p})=>{
+  await nestedFolders(p)
+  const active=p.locator('.folders .folder[aria-current="true"]')
+  const locked=folder(p,'Gesperrter Ordner')
+  await lock(p,folder(p,'Archiv'),other)
+  await unlock(p,locked,other)
+  await subfolder(p,'Archiv','Verträge')
+  await lock(p,folder(p,'Verträge'))
+  await unlock(p,locked)
+  const child=folder(p,'Belege')
+  const id=await child.getAttribute('data-item')
+  // An inherited lock has no independent session to close.
+  await child.click({button:'right'})
+  await expect(p.getByRole('menuitem',{name:'Jetzt sperren'})).toHaveCount(0)
+  await p.getByRole('menuitem',{name:'Sperren',exact:true}).click()
+  await enter(p,pass,'Sperren')
+  await expect(active).toHaveAttribute('data-item',id!)
+  await unlock(p,locked)
+  await subfolder(p,'Belege','Januar')
+  await lock(p,folder(p,'Januar'))
+  await unlock(p,locked)
+  await expect(active).toContainText('Januar')
+  await menu(p,child,'Jetzt sperren')
+  await expect(active).toHaveAttribute('data-item',id!)
+  await expect(active).toContainText('Gesperrter Ordner')
+  await expect(folder(p,'Verträge').locator('.lockIcon')).toHaveAttribute('data-state','open')
+  await unlock(p,locked)
+  await expect(locked).toHaveCount(1)
+  await expect(folder(p,'Januar')).toHaveCount(0)
+  await unlock(p,locked)
+  await expect(active).toContainText('Januar')
 })
 
 test('D-14 · Notiz sperren behält den Fokus im doppelt geschützten Unterordner',async({page:p})=>{

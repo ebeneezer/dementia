@@ -1,5 +1,11 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Ordnerauswahl beim Sperren eines Unterordners
+
+Der [Regressionstest](../tests/protection.spec.ts) reproduzierte in Build 4016 den Sprung von „Belege“ zu „Notizen“. Ab Build 4017 bleibt „Archiv“ beim ersten und erneuten Sperren von „Belege“ geöffnet. Die Auswahl bleibt auf derselben Ordner-ID. Beim erneuten Öffnen von „Belege“ ist eine darin separat gesperrte Notiz weiterhin gesperrt.
+
+Der [Kopplungstest](../tests/protection-paired.mjs) prüft auch den Empfang der Ordnersperre bei geöffnetem Editor und das erneute Sperren in der schmalen Ordneransicht. Die Systemfreigaben sind simuliert.
+
 ## 1. Januar 2027 · Ordnerauswahl beim Sperren einer Notiz
 
 Im [Regressionstest](../tests/protection.spec.ts) wechselte die Markierung von „Belege“ zurück zu „Notizen“, sobald die App eine Notiz in „Archiv → Belege“ sperrte. Beide Ordner hatten eine eigene Sperre. Jetzt bleibt „Belege“ beim ersten und erneuten Sperren der Notiz ausgewählt. **Jetzt sperren** in den Listenoptionen schließt weiterhin alle Sperren.

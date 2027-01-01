@@ -19,7 +19,7 @@ Use test data and keep your local data and keys when upgrading. Install the Andr
 **Dementia** opens system verification automatically for [note and folder locks](referenzen/Sperren-4003.md) on supported devices. Keep the generated lock code separate from the device. It covers all locks created with biometrics on that device. With system verification off, choose an independent password of at least 12 characters. Neither passwords nor lock codes can be reset. Unlocking a folder leaves independently locked notes closed. Use a separate test library and update every linked device first. Build 3010 cannot read locked entries.
 
 - **Choose how to unlock notes and folders.** Open **List Options (…)** above the notes list. Face ID, Touch ID, Windows Hello or biometrics are on by default in the installed app. In a Mac browser with WebAuthn, **Use Touch ID on this device** is on by default unless you previously disabled it. Other browsers offer **Use Passkey on this device**. The browser manages the passkey and the system prompt. The setting applies to every note and folder on this device. While it is on, cancelling or failing a check leaves the item locked without a password prompt. On macOS 12 or later, press Escape or click outside the Touch ID prompt to dismiss it. Turn off system verification to enter an existing password or recovery code. This keeps your device credentials for later use.
-- **Lock a single note.** Locking or relocking a note keeps its folder selected and its parent folders open. To close every open lock on this device, choose **Lock Now** in **List Options**.
+- **Lock a note or folder.** Locking a note keeps its folder selected. Locking a subfolder hides its contents and keeps that subfolder selected. In both cases the parent folders stay open. To close every open lock on this device, choose **Lock Now** in **List Options**.
 - **Browse folders on the web.** In a wide browser window, use the arrow above the note list to switch to folders. Choose **All Notes** to see notes from across your folders. Select **Pin Folder Sidebar** to keep both lists visible. The browser remembers this setting.
 - **Write and organize.** Mix formatted text, checklists, tables and attachments in one note. Filter folders by their contents, open a folder to see matching notes in its subfolders, then clear the search to see everything again.
 - **Drop files at the cursor.** Place the cursor in a note or table cell. Drag one or more files onto the note, anywhere inside the gold outline. The files appear together at the cursor. Undo removes the group in one step. Audio clips show a play symbol and supported videos show a still frame in both the note and the note list.
@@ -29,6 +29,14 @@ Use test data and keep your local data and keys when upgrading. Install the Andr
 - **Keep the originals.** Open an attachment to view, rename or save it. Scroll through text files and multi-page PDFs directly in the viewer. On Android and iOS, choose **Share → Save to Device** to keep a copy. Export individual notes as Markdown or PDF. These exports are unencrypted.
 
 Dementia follows your device or browser language settings and supports English and German. Text recognition runs locally. The first use downloads about 9 MB of [Tesseract language data](public/ocr-licenses.html) for English, French, German and Spanish. Subsequent scans work offline while the models are cached.
+
+## Import Microsoft OneNote
+
+On desktop, choose **List Options (…) → Import Notes … → Open File …**. Select a section (`.one`) or notebook (`.onepkg`). In the preview, name a new top-level folder (default **OneNote**), select an existing private destination or choose **Top Level**. Check any warnings before importing. A repeat import skips existing copies even if you changed the destination. Retry missing attachments or reopen the source after a restart. The preview supports up to 256 MB per unpacked notebook package and 128 MB per attachment.
+
+**Sign in with Microsoft** requires your own public [Entra desktop application ID](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration), a mobile and desktop redirect URI of `http://localhost` and delegated [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0). Optionally set `VITE_ONENOTE_CLIENT_ID` at build time. Local files work without sign-in.
+
+The desktop app uses unmodified [onenote_parser 2.1.1 and macros (source)](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
 
 ## Share a note or folder
 

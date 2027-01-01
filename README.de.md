@@ -27,9 +27,20 @@ Ist die Systemfreigabe eingeschaltet, bleibt die Passworteingabe ausgeschaltet. 
 1. Wählen Sie **Notiz sperren** im Menü der Notiz oder **Ordner sperren** in den Listenoptionen. Im Kontextmenü heißt der Befehl **Sperren**. Beenden Sie bestehende Freigaben vorher.
 2. Bei aktiver Systemfreigabe bestätigen Sie die Sperre am Gerät. Über **Sperrcode anzeigen** können Sie am Ursprungsgerät den Code sichern. Er gilt für die mit demselben Geräteschlüssel eingerichteten Sperren. Bei ausgeschalteter Systemfreigabe vergeben Sie ein Passwort mit mindestens zwölf Zeichen.
 3. Tippen Sie zum Öffnen auf den gesperrten Eintrag. Neue Sperren im verbundenen Bestand lassen sich auch mit der eigenen Systemfreigabe eines gekoppelten Geräts öffnen. Eine separat gesperrte Notiz im Ordner braucht ihre eigene Freigabe. Alte Sperren ohne verfügbaren Schlüssel erfordern weiterhin das ursprüngliche Passwort oder den Sperrcode. **Beides lässt sich nicht zurücksetzen.**
-4. **Jetzt sperren** im Menü einer separat geschützten Notiz sperrt nur diese Notiz. Der ausgewählte Unterordner und seine übergeordneten Ordner bleiben geöffnet. **Jetzt sperren** in den Listenoptionen schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
+4. **Jetzt sperren** im Kontextmenü sperrt die gewählte Notiz oder den gewählten Ordner samt Inhalt. Wenn Sie einen Unterordner sperren, bleibt er ausgewählt. Die übergeordneten Ordner bleiben geöffnet.
+5. **Jetzt sperren** in den Listenoptionen schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
 
 Bereits vorhandene Kopien bleiben lesbar. Ein Export als Markdown oder PDF aus einer geöffneten Notiz übernimmt die Sperre nicht.
+
+## Microsoft OneNote importieren
+
+Öffnen Sie am Desktop **Listenoptionen (…) → Notizen importieren … → Datei öffnen …** und wählen Sie einen Abschnitt (`.one`) oder ein Notizbuch (`.onepkg`). Wählen Sie bei mehreren Abschnitten die gewünschten aus. In der Vorschau können Sie den neuen Hauptordner **OneNote** benennen, einen vorhandenen privaten **Zielordner** oder **Oberste Ebene** wählen. Prüfen Sie die Hinweise zu Handschrift, freier Anordnung und fehlenden Inhalten. Erst **Importieren** legt Kopien an.
+
+Bereits importierte Seiten bleiben bei einem erneuten Import unverändert, auch nach einem Zielwechsel. **Erneut versuchen** holt fehlende Anhänge nach. Nach einem Neustart öffnen Sie dieselbe Quelle erneut. Die Vorschau verarbeitet Pakete bis 256 MB entpackt und einzelne Anhänge bis 128 MB.
+
+**Bei Microsoft anmelden** benötigt die öffentliche Anwendungs-ID einer eigenen [Desktop-App in Microsoft Entra](https://learn.microsoft.com/de-de/entra/identity-platform/scenario-desktop-app-configuration). Registrieren Sie `http://localhost` als Umleitungs-URI für mobile und Desktopanwendungen und aktivieren Sie die delegierte [Graph-Berechtigung Notes.Read](https://learn.microsoft.com/de-de/graph/api/page-get?view=graph-rest-1.0). Die ID kann beim Bauen über `VITE_ONENOTE_CLIENT_ID` gesetzt werden. Die Anmeldung erfolgt im Systembrowser. Für lokale Dateien entfällt dieser Schritt.
+
+Die Desktop-App nutzt [onenote_parser 2.1.1 samt Makros](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) unverändert unter [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
 
 ## Eine Notiz oder einen Ordner teilen
 

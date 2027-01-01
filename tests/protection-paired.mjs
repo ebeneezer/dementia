@@ -150,19 +150,28 @@ try {
   await a.keyboard.insertText('Quittung 839')
   await connected(a)
   await expect(folder(b,'Belege')).toBeVisible({timeout:8500})
-  for(const name of ['Belege','Archiv']) {
+  for(const name of ['Archiv','Belege']) {
+    if(name==='Belege') {
+      for(const p of [a,b]) await folder(p,name).click()
+      await expect(paper(b)).toContainText('Quittung 839')
+    }
     await folder(a,name).click({button:'right'})
     await a.getByRole('menuitem',{name:'Sperren',exact:true}).click()
     await expect(folder(a,name)).toHaveCount(0)
     await expect(folder(b,name)).toHaveCount(0,{timeout:8500})
     await connected(a)
     await connected(b)
+    for(const p of [a,b]) {
+      if(name==='Belege') {
+        await expect(active(p)).toContainText('Gesperrter Ordner')
+        await expect(folder(p,'Archiv').locator('.lockIcon')).toHaveAttribute('data-state','open')
+        await expect(paper(p)).toHaveCount(0)
+      }
+      await closed(p).click()
+      await expect(active(p)).toContainText(name)
+    }
   }
   for(const p of [a,b]) {
-    await closed(p).click()
-    await expect(active(p)).toContainText('Archiv')
-    await closed(p).click()
-    await expect(active(p)).toContainText('Belege')
     await row(p).click()
     await expect(paper(p)).toContainText('Quittung 839')
   }
@@ -187,6 +196,18 @@ try {
   await expect(row(b)).toContainText('Gesperrte Notiz')
   await expect(paper(b)).toHaveCount(0)
   console.log('Nested folders kept open on both devices, one approval to reopen the note OK')
+  await button(b,'Ordner').click()
+  for(const p of [a,b]) {
+    const id=await active(p).getAttribute('data-item')
+    await folder(p,'Belege').click({button:'right'})
+    await p.getByRole('menuitem',{name:'Jetzt sperren',exact:true}).click()
+    await expect(active(p)).toHaveAttribute('data-item',id)
+    await expect(active(p)).toContainText('Gesperrter Ordner')
+    await expect(active(p)).toBeInViewport()
+    await expect(folder(p,'Archiv').locator('.lockIcon')).toHaveAttribute('data-state','open')
+    await expect(row(p)).toHaveCount(0)
+  }
+  console.log('Locked subfolder stays selected on Mac and '+platform+' OK')
 } finally {
   await browser.close()
   await app.close()
