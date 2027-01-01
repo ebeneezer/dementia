@@ -167,6 +167,13 @@ Bei guter Verbindung erscheint neuer Text in den beiden anderen aktiven Apps inn
 - **D-14** · Notiz mit Anhang zusätzlich zu ihrem Ordner sperren. Nach Abgleich und Neustart Suche, Vorschauen, Papierkorb, Konflikte und Sicherung prüfen. Nach dem Öffnen des Ordners muss die Notiz geschlossen bleiben.
 - **D-15** · Systemfreigabe pro Gerät aktivieren und deaktivieren. Windows Hello, Touch ID, Android-Biometrie und Passkey im Web jeweils mit Abbruch, Passwortausweichweg, erneutem Sperren und Gerätewechsel prüfen.
 
+## Tranche 5 – Microsoft OneNote importieren
+
+D-16 und D-17 stehen unter **Doing**. Der [Prüfstand](referenzen/Tranche-5-Pruefstand.md) trennt lokale Dateien, simulierte Microsoft-Antworten und die Abnahme mit einem Microsoft-Konto.
+
+- **D-16** · Einen Abschnitt unter Windows in einen eigenen, frei benennbaren Hauptordner importieren. Auch einen vorhandenen privaten Ordner und die oberste Ebene als Ziel prüfen. Die Hierarchie der Quelle bleibt unter dem Ziel erhalten.
+- **D-17** · Vorschau und fehlende Anhänge prüfen, abbrechen und fortsetzen. Am zweiten Gerät eine Tabelle bearbeiten und danach unter Windows ein anderes Ziel wählen. Nur neue Seiten dürfen dort erscheinen. Bestehende und gelöschte Kopien bleiben unverändert.
+
 ## Vorgeschlagene Reihenfolge nach Meilenstein 1
 
 | Tranche | Ziel und Abnahme | Karten |
