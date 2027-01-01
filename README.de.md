@@ -27,7 +27,8 @@ Ist die Systemfreigabe eingeschaltet, bleibt die Passworteingabe ausgeschaltet. 
 1. Wählen Sie **Notiz sperren** im Menü der Notiz oder **Ordner sperren** in den Listenoptionen. Im Kontextmenü heißt der Befehl **Sperren**. Beenden Sie bestehende Freigaben vorher.
 2. Bei aktiver Systemfreigabe bestätigen Sie die Sperre am Gerät. Über **Sperrcode anzeigen** können Sie am Ursprungsgerät den Code sichern. Er gilt für die mit demselben Geräteschlüssel eingerichteten Sperren. Bei ausgeschalteter Systemfreigabe vergeben Sie ein Passwort mit mindestens zwölf Zeichen.
 3. Tippen Sie zum Öffnen auf den gesperrten Eintrag. Neue Sperren im verbundenen Bestand lassen sich auch mit der eigenen Systemfreigabe eines gekoppelten Geräts öffnen. Eine separat gesperrte Notiz im Ordner braucht ihre eigene Freigabe. Alte Sperren ohne verfügbaren Schlüssel erfordern weiterhin das ursprüngliche Passwort oder den Sperrcode. **Beides lässt sich nicht zurücksetzen.**
-4. **Jetzt sperren** im Menü einer separat geschützten Notiz sperrt nur diese Notiz. Der ausgewählte Unterordner und seine übergeordneten Ordner bleiben geöffnet. **Jetzt sperren** in den Listenoptionen schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
+4. **Jetzt sperren** im Kontextmenü sperrt die gewählte Notiz oder den gewählten Ordner samt Inhalt. Wenn Sie einen Unterordner sperren, bleibt er ausgewählt. Die übergeordneten Ordner bleiben geöffnet.
+5. **Jetzt sperren** in den Listenoptionen schließt alle geöffneten Sperren auf diesem Gerät. **Sperre entfernen …** erfordert eine erneute Freigabe und wirkt nach dem Abgleich auf allen Geräten.
 
 Bereits vorhandene Kopien bleiben lesbar. Ein Export als Markdown oder PDF aus einer geöffneten Notiz übernimmt die Sperre nicht.
 
