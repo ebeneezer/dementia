@@ -1,5 +1,15 @@
 # Tranche 4 · Schutz von Notizen und Ordnern
 
+## 1. Januar 2027 · Touch ID in der Mac-App
+
+Der [AppKit-Test](../tests/mac-touchid-prompt.m) auf macOS 26 maß für das Touch-ID-Symbol 128 × 128 Punkte in der bisher vorgegebenen Größe. Die App verwendet jetzt die [Standardgröße von Apple](https://developer.apple.com/documentation/localauthenticationembeddedui/laauthenticationview/init%28context%3Acontrolsize%3A%29). Sie betrug im selben Fenster 64 × 64 Punkte. Der Test vergleicht die Darstellung nach einer Größenänderung mit dem nativen Steuerelement. Zentrierung, Außenklick, Escape und eine verspätete Antwort nach Abbruch wurden geprüft.
+
+### Offene Abnahme für T4
+
+- **D-14** · Auf zwei gekoppelten Geräten eine separat gesperrte Notiz mit Bild in einem gesperrten Ordner prüfen. Nach Abgleich und Offline-Neustart müssen Suche, letzte Auswahl, Vorschauen und Papierkorb den Inhalt verbergen. Nach Freigabe des Ordners bleibt die Notiz gesperrt. App-Wechsel, Gerätesperre und Zeitablauf mit geöffneter Bildvorschau prüfen.
+- **D-15** · Die Listenoption zeigt die Systemfreigabe auch auf Geräten ohne nutzbare Anmeldung als aktiv an. Verfügbarkeit und gespeicherte Auswahl getrennt behandeln. Touch ID in der Mac-App und im Browser, Windows Hello und Android-Biometrie auf den Zielgeräten prüfen. Nach einem Abbruch bleibt die Sperre bestehen. Nur bei ausgeschalteter Systemfreigabe darf die manuelle Eingabe erscheinen.
+- Die unabhängige Sicherheitsprüfung steht aus.
+
 ## 1. Januar 2027 · Touch ID im Mac-Browser ab Web-Build 4014
 
 Unter macOS startet der Browser beim Sperren und beim Öffnen einer gekoppelten Sperre direkt die Passkey-Abfrage. Eine frühere ausdrückliche Auswahl gilt weiter. Der Browser entscheidet über Dialog und Benutzerprüfung. Beim ersten Zugriff benötigt eine gekoppelte Sperre die Verbindung zum Bestand. Danach reicht der lokal gebundene Passkey auch offline.
