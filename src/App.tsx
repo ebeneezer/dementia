@@ -8,7 +8,7 @@ import {LockKeyhole} from 'lucide-react'
 import {LockSymbol} from './LockSymbol'
 import {Capture,type CaptureMode} from './Capture'
 import {AndroidShare} from './AndroidShare'
-import {android,iosApp,windowsApp} from './platform'
+import {android,iosApp,macApp,windowsApp} from './platform'
 import {isTauri} from '@tauri-apps/api/core'
 import {macCamera} from './macCamera'
 import {t,locale} from './language'
@@ -17,7 +17,7 @@ import {saveFile} from './files'
 import {pdf,markdown} from './export'
 import {Attach,insertFiles,watchFileDrops,FileDialog,Thumbnail,type FileActions,type SelectedFile} from './Attachments'
 import {attachments} from './model'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Sync } from './sync'
 import { SyncDialog } from './SyncDialog'
@@ -34,6 +34,8 @@ import { Writer, type Store } from './storage'
 import { OfflineNotice } from './OfflineNotice'
 import { FormatPanel, insertTable, TableHandles } from './Formatting'
 import { ContextMenu, DateGrouping, LibraryDialog, LibraryItem, type Grouping, type Prompt, type Context, type Item, type Task } from './Library'
+
+const ImportDialog=lazy(()=>import('./onenote/ImportDialog'))
 
 // Keep the editor in one column when a phone is turned sideways.
 const narrow = matchMedia('(max-width:720px), (pointer:coarse) and (max-width:1100px) and (max-height:540px)')
@@ -84,6 +86,7 @@ export default function App({ store }: { store: Store }) {
   const sharing=useSharing(sync)
   const [sharingId,setSharingId]=useState<string>()
   const [sharedMove,setSharedMove]=useState<{id:string;folder:string}>()
+  const [importing,setImporting]=useState(false)
   const [backup,setBackup]=useState<'save'|'restore'>()
   const [file,setFile]=useState<SelectedFile>()
   const [capture,setCapture]=useState<{mode:CaptureMode;editor:Editor;pos:number}>()
@@ -1055,6 +1058,11 @@ export default function App({ store }: { store: Store }) {
                 }}>{size==='small' ? t('Klein') : t('Groß')}</button>)}
             </div>
             <hr/>
+            {(windowsApp || macApp) && <button onClick={()=>{
+              setMenu(false)
+              if(draft.current) setSelected(undefined)
+              setImporting(true)
+            }}>{t('Notizen importieren …')}</button>}
             <button disabled={!sync.canBackup} title={sync.canBackup?undefined:t('Erst verfügbar, wenn der Status „Abgeglichen“ lautet.')}
               onClick={()=>{setMenu(false);setBackup('save')}}>{t('Sicherung erstellen …')}</button>
             <button onClick={()=>{setMenu(false);setBackup('restore')}}>{t('Sicherung wiederherstellen …')}</button>
@@ -1151,6 +1159,16 @@ export default function App({ store }: { store: Store }) {
     {request && <LockDialog key={request.mode+request.salt} request={request} systemUnlock={systemUnlock}
       receive={request.item.protection?.devices && sync.deviceLocks?receiveLock:undefined} manage={manageLock}
       error={setFileError} close={()=>setRequest(undefined)} submit={submitLock}/>}
+    {importing && <Suspense fallback={null}><ImportDialog context={{sync,shared:(id,created)=>
+      !!sharing && (!created && (!sharing.person || !!sharing.error) || sharing.outgoing.some(g=>g.root===id || g.scope?.records.includes(id)))
+    }} close={id=>{
+      setImporting(false)
+      if(id && tree.byId.has(id)) {
+        const path=tree.path(id)
+        setCollapsed(old=>{const next=new Set(old);for(const node of path) next.delete(node.id);return next})
+        chooseFolder(tree.byId.get(id))
+      }
+    }}/></Suspense>}
     {backup && <Backup restore={backup==='restore'} sync={sync} close={()=>setBackup(undefined)}/>}
     {capture && <Capture {...capture} close={result=>{
       setCapture(undefined)

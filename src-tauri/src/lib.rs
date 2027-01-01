@@ -4,6 +4,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 #[cfg(windows)]
 mod windows;
+#[cfg(any(windows, target_os = "macos"))]
+mod onenote;
 #[cfg(not(any(windows, target_os = "ios")))]
 use tauri_plugin_secure_storage::{OptionsRequest, SecureStorageExt};
 #[cfg(windows)]
@@ -250,6 +252,8 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_secure_storage::init());
     #[cfg(target_os = "ios")]
     let builder = builder.manage(ios::Exports::default());
+    #[cfg(any(windows, target_os = "macos"))]
+    let builder = builder.manage(onenote::Import::default());
     builder
         .manage(Local::default())
         .invoke_handler(tauri::generate_handler![
@@ -264,6 +268,14 @@ pub fn run() {
             replace_records,
             #[cfg(any(windows, target_os = "macos"))]
             save_export,
+            #[cfg(any(windows, target_os = "macos"))]
+            onenote::onenote_login,
+            #[cfg(any(windows, target_os = "macos"))]
+            onenote::onenote_open,
+            #[cfg(any(windows, target_os = "macos"))]
+            onenote::onenote_resource,
+            #[cfg(any(windows, target_os = "macos"))]
+            onenote::onenote_close,
             #[cfg(windows)]
             windows::languages,
             #[cfg(windows)]

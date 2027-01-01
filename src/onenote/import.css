@@ -1,0 +1,22 @@
+dialog.oneNote { width:min(490px,94vw); max-height:94dvh; overflow:auto }
+.oneNote h2 { font-size:18px }
+.oneNote h3 { margin:4px 0 8px; color:var(--secondary); font-size:14px; text-transform:none }
+.importSource { display:grid; gap:12px }
+.importSource button { padding:9px 14px; gap:10px }
+.importSource label { margin-top:8px; color:var(--secondary) }
+.importSource input { margin-top:5px }
+.importRows { max-height:50dvh; overflow:auto; overflow-wrap:anywhere; border-block:1px solid var(--line) }
+.importRows label { display:flex; gap:8px; padding:9px 4px; align-items:center }
+.importRows label:hover { background:var(--hover) }
+.importRows input { width:16px; height:16px; flex:none }
+.importRows article { padding:8px 0 }
+.importRows article + article { border-top:1px solid var(--line) }
+.importRows article span { display:block; font-size:13px }
+.importRows small { display:block; color:var(--secondary); margin-top:3px }
+.oneNote .gap,.oneNote [role=alert] { color:var(--text-orange) }
+.oneNote > div { gap:8px; flex-wrap:wrap }
+.oneNote > div button { padding:6px 12px }
+.importTarget { display:grid; gap:7px }
+.importTarget select { margin-top:5px }
+.importTarget label { color:var(--secondary) }
+.importTarget select { color:var(--ink) }

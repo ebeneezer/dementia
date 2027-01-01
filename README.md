@@ -30,6 +30,14 @@ Use test data and keep your local data and keys when upgrading. Install the Andr
 
 Dementia follows your device or browser language settings and supports English and German. Text recognition runs locally. The first use downloads about 9 MB of [Tesseract language data](public/ocr-licenses.html) for English, French, German and Spanish. Subsequent scans work offline while the models are cached.
 
+## Import Microsoft OneNote
+
+On desktop, choose **List Options (…) → Import Notes … → Open File …**. Select a section (`.one`) or notebook (`.onepkg`). In the preview, name a new top-level folder (default **OneNote**), select an existing private destination or choose **Top Level**. Check any warnings before importing. A repeat import skips existing copies even if you changed the destination. Retry missing attachments or reopen the source after a restart. The preview supports up to 256 MB per unpacked notebook package and 128 MB per attachment.
+
+**Sign in with Microsoft** requires your own public [Entra desktop application ID](https://learn.microsoft.com/en-us/entra/identity-platform/scenario-desktop-app-configuration), a mobile and desktop redirect URI of `http://localhost` and delegated [Notes.Read](https://learn.microsoft.com/en-us/graph/api/page-get?view=graph-rest-1.0). Optionally set `VITE_ONENOTE_CLIENT_ID` at build time. Local files work without sign-in.
+
+The desktop app uses unmodified [onenote_parser 2.1.1 and macros (source)](https://github.com/msiemens/onenote.rs/tree/10dc1644ebfb12d057bbe8a47513e0757cf05e8b) under [MPL 2.0](https://www.mozilla.org/MPL/2.0/).
+
 ## Share a note or folder
 
 [Build 3009](https://github.com/ebeneezer/dementia/releases/tag/build-3009) enables sharing on all four clients. To try it yourself, use two independent Dementia Cloud libraries with test data. A second browser profile works. Paired devices share one identity.
