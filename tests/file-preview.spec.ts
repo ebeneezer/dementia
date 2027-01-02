@@ -195,6 +195,22 @@ test('D-12 · Suche zeigt ältere OneNote-Bilder ohne Typ und Endung auch nach N
   await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
 })
 
+test('D-12 · Gelber Auswahlrahmen wechselt vom Bild zur Dateikarte',async({page})=>{
+  await page.emulateMedia({colorScheme:'dark'})
+  await attach(page,[file('Bild.png',readFileSync('public/192x192.png'),'image/png'),file('Bericht.txt','Text')])
+  const image=page.locator('.attachment.photo')
+  const report=page.locator('.attachment[aria-label="Bericht.txt"]')
+  for(const item of [image,report]) {
+    await item.click()
+    await expect(page.locator('.attachmentViewer')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.attachmentViewer')).toBeHidden()
+    await expect(item).toHaveCSS('outline-style','solid')
+    await expect(item).toHaveCSS('outline-color','rgb(245, 188, 0)')
+  }
+  await expect(image).toHaveCSS('outline-style','none')
+})
+
 test('D-12 · Bild lässt sich weiterhin mit Doppelklick und Tastatur vergrößern',async({page})=>{
   await attach(page,[file('Bild.png',readFileSync('public/192x192.png'),'image/png')])
   await page.locator('.attachment.photo').click()
