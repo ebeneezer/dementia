@@ -378,24 +378,29 @@ test('D-12 · Dateikarte verschiebt die Leiste beim Scrollen und schließt sie b
   await attach(page,[file('Erste.txt','Start'),file('Zweite.txt','Ende')])
   const card=page.locator('.attachment').first()
   const tools=page.locator('.attachmentTools')
-  for(let i=0;i<26;i++) await page.keyboard.press('Enter')
-  await page.locator('.tiptap p').first().click()
-  await page.keyboard.press('End')
-  for(let i=0;i<8;i++) await page.keyboard.press('Enter')
+  // End can scroll the whole document on macOS. Put real paragraphs on
+  // both sides so neither the card nor its tools reach a viewport edge.
+  await page.locator('.tiptap').evaluate(el=>{
+    const {state,view}=(el as HTMLElement & {editor:Editor}).editor
+    const blank=()=>Array.from({length:24},()=>state.schema.nodes.paragraph.create())
+    view.dispatch(state.tr.insert(state.doc.content.size,blank()).insert(state.doc.firstChild!.nodeSize,blank()))
+  })
+  await card.evaluate(el=>el.scrollIntoView({block:'center'}))
   await card.click()
   await expect(tools).toBeVisible()
   await expect(button(page,'Drehen')).toHaveCount(0)
   await expect(page.locator('dialog[open]')).toHaveCount(0)
   const box=(await card.boundingBox())!,bar=(await tools.boundingBox())!
   expect(bar.x-box.x-box.width).toBeCloseTo(8,0)
-  const y=bar.y
+  expect(Math.abs((bar.y+bar.height/2)-(box.y+box.height/2))).toBeLessThan(2)
   const scroll=await page.locator('.editor .page').evaluate(p=>{
     const before=p.scrollTop
     p.scrollTop+=55
     return p.scrollTop-before
   })
-  expect(scroll).toBeGreaterThan(0)
-  await expect.poll(async()=>Math.abs((await tools.boundingBox())!.y-y+scroll)).toBeLessThan(2)
+  expect(scroll).toBeCloseTo(55,0)
+  await expect.poll(async()=>Math.abs((await card.boundingBox())!.y-box.y+scroll)).toBeLessThan(2)
+  await expect.poll(async()=>Math.abs((await tools.boundingBox())!.y-bar.y+scroll)).toBeLessThan(2)
   await button(page,'Entfernen').click()
   await button(page,'Abbrechen').click()
   await expect(card).toHaveText(/Erste.txt/)
