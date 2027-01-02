@@ -12,10 +12,10 @@
     "sha256": "4c5cbd76da89ff92b36923251cf70e6e510abae0eef559d88a919c104f9f249b"
   },
   "windows": {
-    "build": 5011,
-    "name": "Dementia-5011-Windows-x64.exe",
-    "size": 6359413,
-    "sha256": "9cc46517ee746462e746a3c6e6cca26e570cac214e9f1e2d42624cda9ee099e8"
+    "build": 5012,
+    "name": "Dementia-5012-Windows-x64.exe",
+    "size": 6358914,
+    "sha256": "8d81ecfa444643690f4ad9722b6c304d8f9ac28d0e463cc8559900f78b2e16c0"
   },
   "web": {
     "build": 5012,
