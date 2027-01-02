@@ -298,6 +298,8 @@ const english = {
   "Auf Gerät sichern": "Save to Device",
   "Mit anderer App teilen": "Share with Another App",
   "Teilen fehlgeschlagen.": "Could not share.",
+  "Erneut „Teilen“ wählen.": "Select Share again.",
+  "Teilen nicht möglich. „Original sichern“ verwenden.": "Sharing unavailable. Use Save Original.",
   "Anhang entfernen?": "Remove attachment?",
   "Ansicht zurücksetzen": "Reset Zoom",
   "Entfernen": "Remove",
