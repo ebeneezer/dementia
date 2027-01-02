@@ -1,4 +1,5 @@
 import {useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {isTauri} from '@tauri-apps/api/core'
 import {NodeSelection,TextSelection} from '@tiptap/pm/state'
 import {closeHistory} from '@tiptap/pm/history'
 import {Check,Download,Maximize2,Pencil,Play,RotateCw,Share,Share2,Trash2,X} from 'lucide-react'
@@ -6,14 +7,16 @@ import type {SelectedFile} from './Attachments'
 import type {Store} from './storage'
 import type {Attachment} from './model'
 import {saveFile,shareFile} from './files'
-import {original,safeName} from './media'
+import {blockSize,original,safeName} from './media'
 import {android,iosApp} from './platform'
 import {dialogType} from './preview'
 import {t} from './language'
 
+const browser=!isTauri() && !android
+
 // The controls are a sibling of the editable paper. They scroll with the
 // attachment, outside ProseMirror's document and any clipped table cell.
-function anchorTools(bar:HTMLElement,object:HTMLElement) {
+function anchorTools(bar:HTMLElement,object:HTMLElement,hint:HTMLElement|null) {
   const page=bar.parentElement!
   const table=object.closest('.tableWrapper')
   function place() {
@@ -23,6 +26,7 @@ function anchorTools(bar:HTMLElement,object:HTMLElement) {
     const offscreen=!rect.width || rect.bottom<=area.top || rect.top>=area.bottom ||
       (cell && (rect.left>=cell.right || rect.right<=cell.left))
     bar.style.visibility=offscreen?'hidden':''
+    if(hint) hint.style.visibility=bar.style.visibility
     if(offscreen) return
     const width=bar.offsetWidth,height=bar.offsetHeight
     const gap=8,space=page.clientWidth-width
@@ -31,11 +35,20 @@ function anchorTools(bar:HTMLElement,object:HTMLElement) {
     const y=rect.height>height+2*gap
       ? Math.min(top+rect.height-height-gap,Math.max(gap,top+gap))
       : Math.max(4,Math.min(top+(rect.height-height)/2,page.clientHeight-height-4))
-    bar.style.left=Math.round(Math.max(4,Math.min(x,space-4))+page.scrollLeft)+'px'
+    const edge=Math.max(4,Math.min(x,space-4))
+    bar.style.left=Math.round(edge+page.scrollLeft)+'px'
     bar.style.top=Math.round(y+page.scrollTop)+'px'
+    // Messages must never participate in the toolbar's size or position.
+    if(hint) {
+      const before=edge>space/2
+      hint.style.maxWidth=Math.max(0,Math.max(edge,space-edge)-2*gap)+'px'
+      hint.style.left=before?'':Math.round(edge+page.scrollLeft+width+gap)+'px'
+      hint.style.right=before?Math.round(page.clientWidth-edge-page.scrollLeft+gap)+'px':''
+      hint.style.top=Math.round(page.scrollTop+Math.max(4,Math.min(y+width,page.clientHeight-hint.offsetHeight-4)))+'px'
+    }
   }
   const observer=new ResizeObserver(place)
-  for(const element of [object,bar,page,object.closest('.paper')]) if(element) observer.observe(element)
+  for(const element of [object,bar,page,object.closest('.paper'),hint]) if(element) observer.observe(element)
   page.addEventListener('scroll',place,{passive:true,capture:true})
   place()
   return ()=>{
@@ -54,14 +67,22 @@ type Props={
 export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
   const {editor,file,dom}=selected
   const bar=useRef<HTMLDivElement>(null)
+  const hint=useRef<HTMLSpanElement>(null)
   const field=useRef<HTMLInputElement>(null)
   const [mode,setMode]=useState<'tools'|'rename'|'remove'>('tools')
   const [busy,setBusy]=useState(false)
-  const [problem,setProblem]=useState('')
+  const [message,setMessage]=useState<'retry'|'unavailable'|'missing'|'share'|'save'>()
+  const prepared=useRef<File>(undefined)
+  const pending=useRef<Promise<File|undefined>>(undefined)
+  const expiry=useRef<number>(undefined)
   const [rotate,setRotate]=useState(false)
   const kind=dialogType(file)
-  const canShare=useMemo(()=>!readonly && (android || iosApp ||
-    navigator.canShare?.({files:[new File([],file.name,{type:file.mime})]})),[readonly,file.name,file.mime])
+  const canShare=useMemo(()=>{
+    if(readonly) return false
+    if(android || iosApp) return true
+    if(typeof navigator.share!=='function' || typeof navigator.canShare!=='function') return false
+    return browser || navigator.canShare({files:[new File([],file.name,{type:file.mime})]})
+  },[readonly,file.name,file.mime])
 
   function position() {
     if(editor.isDestroyed || !dom.isConnected) return
@@ -95,20 +116,66 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
     if(name===file.name) setMode('tools')
     else change({...file,name:safeName(name)})
   }
+  function discard() {
+    window.clearTimeout(expiry.current)
+    pending.current=undefined
+    prepared.current=undefined
+  }
+  // Start only on a press of Share. When possible the click can now open
+  // the browser's share sheet synchronously, with a fresh user gesture.
+  function prepare() {
+    if(!browser || busy || readonly || pending.current || prepared.current || position()===undefined) return
+    const read=original(store,file,'webShare').catch(()=>undefined)
+    pending.current=read
+    void read.then(data=>{if(pending.current===read) prepared.current=data})
+    expiry.current=window.setTimeout(discard,20000)
+  }
+  useLayoutEffect(()=>{
+    setMessage(undefined)
+    return discard
+  },[dom,file,mode])
+  useLayoutEffect(()=>{
+    if(!message) return
+    const timer=window.setTimeout(()=>{
+      discard()
+      setMessage(undefined)
+    },message==='retry'?20000:6000)
+    return ()=>window.clearTimeout(timer)
+  },[message])
+
   async function send(share:boolean) {
     if(busy || position()===undefined || (readonly && share)) return
+    const webShare=browser && share
+    if(webShare) prepare()
     setBusy(true)
-    setProblem('')
+    setMessage(undefined)
+    let data:File|undefined,retry=false
     try {
-      // Selection alone must never load or decrypt the full attachment.
-      const data=await original(store,file)
+      data=webShare ? prepared.current ?? await pending.current : await original(store,file)
       if(position()===undefined) return
+      if(!data) return setMessage('missing')
+      if(webShare) {
+        if(!navigator.canShare({files:[data]})) return setMessage('unavailable')
+        if(navigator.userActivation?.isActive===false && message!=='retry') {
+          retry=true
+          return
+        }
+      }
       if(share) await shareFile(data)
       else await saveFile(data,file.name)
     } catch(error) {
-      if(!(error instanceof DOMException && error.name==='AbortError'))
-        setProblem(share?t('Teilen fehlgeschlagen.'):t('Speichern fehlgeschlagen.'))
-    } finally {setBusy(false)}
+      if(error instanceof DOMException && error.name==='AbortError') return
+      if(webShare && data && message!=='retry' && error instanceof DOMException && error.name==='NotAllowedError')
+        retry=true
+      else setMessage(!data?'missing':webShare?'unavailable':share?'share':'save')
+    } finally {
+      discard()
+      if(retry && position()!==undefined) {
+        prepared.current=data
+        setMessage('retry')
+      }
+      setBusy(false)
+    }
   }
 
   useLayoutEffect(()=>{
@@ -118,7 +185,7 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
     observer.observe(dom,{attributes:true,attributeFilter:['class']})
     return ()=>observer.disconnect()
   },[dom])
-  useLayoutEffect(()=>anchorTools(bar.current!,dom),[dom,mode])
+  useLayoutEffect(()=>anchorTools(bar.current!,dom,hint.current),[dom,mode,message])
   useLayoutEffect(()=>{
     const controls=bar.current!
     const input=field.current
@@ -160,27 +227,34 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
     }
   },[selected,mode,preview])
 
-  function action(label:string,icon:ReactNode,run:()=>void,danger=false) {
+  function action(label:string,icon:ReactNode,run:()=>void,style?:'danger'|'share') {
     return <button type="button" aria-label={label} title={label} disabled={busy}
-      className={danger?'danger':undefined} onClick={run} onMouseDown={e=>e.preventDefault()}>{icon}</button>
+      className={style==='danger'?'danger':undefined} onClick={run} onMouseDown={e=>e.preventDefault()}
+      onPointerDown={style==='share' && browser && file.size<=blockSize ?
+        e=>{if(e.isPrimary && e.button===0) prepare()} : undefined}>{icon}</button>
   }
   const cancel=action(t('Abbrechen'),<X/>,()=>setMode('tools'))
-  return <div ref={bar} className="attachmentTools" role="toolbar" aria-busy={busy}
+  return <><div ref={bar} className="attachmentTools" role="toolbar" aria-busy={busy}
     aria-label={mode==='remove'?t('Anhang entfernen?'):t('Anhang')} aria-orientation={mode==='rename'?'horizontal':'vertical'} data-mode={mode}>
     {mode==='rename' ? <>
       <input ref={field} aria-label={t('Anhang umbenennen')} defaultValue={file.name} autoCapitalize="off" spellCheck={false}
         onKeyDown={e=>{if(e.key==='Enter' && !e.nativeEvent.isComposing) {e.preventDefault();rename()}}}/>
       {action(t('Fertig'),<Check/>,rename)}{cancel}
     </> : mode==='remove' ? <>
-      {cancel}{action(t('Entfernen'),<Check/>,()=>change(),true)}
+      {cancel}{action(t('Entfernen'),<Check/>,()=>change(),'danger')}
     </> : <>
       {action(t('Vorschau'),kind==='audio'||kind==='video'?<Play/>:<Maximize2/>,()=>preview(selected))}
-      {canShare && action(t('Teilen'),android?<Share2/>:<Share/>,()=>void send(true))}
+      {canShare && action(t('Teilen'),android?<Share2/>:<Share/>,()=>void send(true),'share')}
       {action(t('Original sichern'),<Download/>,()=>void send(false))}
       {!readonly && rotate && action(t('Drehen'),<RotateCw/>,turn)}
       {!readonly && action(t('Anhang umbenennen'),<Pencil/>,()=>setMode('rename'))}
-      {!readonly && action(t('Entfernen'),<Trash2/>,()=>setMode('remove'),true)}
+      {!readonly && action(t('Entfernen'),<Trash2/>,()=>setMode('remove'),'danger')}
     </>}
-    {problem && <span role="alert">{problem}</span>}
   </div>
+  {message && <span ref={hint} className="attachmentHint" role={message==='retry'?'status':'alert'}>
+    {message==='retry'?t('Erneut „Teilen“ wählen.'):
+      message==='unavailable'?t('Teilen nicht möglich. „Original sichern“ verwenden.'):
+      message==='missing'?t('Original noch nicht verfügbar oder beschädigt.'):
+      message==='share'?t('Teilen fehlgeschlagen.'):t('Speichern fehlgeschlagen.')}
+  </span>}</>
 }

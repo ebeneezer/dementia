@@ -214,6 +214,104 @@ test('D-12 · Gelber Auswahlrahmen wechselt vom Bild zur Dateikarte',async({page
   await expect(image).toHaveCSS('outline-style','none')
 })
 
+test('D-12 · Web übergibt das unveränderte JPEG beim ersten Klick direkt an den Browser',async({page})=>{
+  await page.addInitScript(()=>{
+    let click=false,checked:File|undefined
+    document.addEventListener('click',()=>{click=true},true)
+    window.addEventListener('click',()=>{click=false})
+    Object.defineProperties(navigator,{
+      canShare:{value:({files:[f]}:{files:File[]})=>{checked=f;return f.size>0}},
+      share:{value:async({files:[f]}:{files:File[]})=>{
+        if(click && checked===f && f.name==='processed-12345.jpeg' && f.type==='image/jpeg')
+          document.body.dataset.jpeg=btoa(String.fromCharCode(...new Uint8Array(await f.arrayBuffer())))
+      }},
+    })
+  })
+  const data=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/jpeg').split(',')[1])
+  await attach(page,[file('processed-12345',Buffer.from(data,'base64'))])
+  await page.locator('.attachment.photo').click()
+  await page.locator('.attachmentTools').getByRole('button',{name:'Teilen',exact:true}).click({delay:180})
+  await expect(page.locator('body')).toHaveAttribute('data-jpeg',data)
+  await expect(page.locator('.attachmentHint')).toHaveCount(0)
+})
+
+test('D-12 · Web teilt ein Bild ohne Endung nach erneuter Aktivierung ohne zweiten Lesezugriff',async({page})=>{
+  await page.addInitScript(()=>{
+    let first:File|undefined,click=false
+    document.addEventListener('click',()=>{click=true},true)
+    window.addEventListener('click',()=>{click=false})
+    Object.defineProperties(navigator,{
+      canShare:{value:({files:[f]}:{files:File[]})=>f.size>0 && f.name==='Beleg.png' && f.type==='image/png'},
+      share:{value:async({files:[f]}:{files:File[]})=>{
+        if(!first) {first=f;throw new DOMException('Gesture required','NotAllowedError')}
+        if(click && first===f) document.body.dataset.shared=String(f.size)
+      }},
+    })
+  })
+  const bytes=readFileSync('public/192x192.png')
+  await attach(page,[file('Beleg',bytes)])
+  await expect(page.locator('.thumbnail canvas')).toBeVisible()
+  await page.locator('.attachment.photo').click()
+  await page.evaluate(()=>{
+    const get=IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get=function(key) {
+      if(String(key).startsWith('media/')) document.body.dataset.reads=String(Number(document.body.dataset.reads||0)+1)
+      return get.call(this,key)
+    }
+  })
+  const tools=page.locator('.attachmentTools')
+  const share=tools.getByRole('button',{name:'Teilen',exact:true})
+  const start=await tools.boundingBox()
+  await share.click()
+  await expect(page.locator('.attachmentHint')).toHaveText('Erneut „Teilen“ wählen.')
+  expect(await tools.boundingBox()).toEqual(start)
+  await share.click()
+  await expect(page.locator('body')).toHaveAttribute('data-shared',String(bytes.length))
+  await expect(page.locator('body')).toHaveAttribute('data-reads','1')
+  await expect(page.locator('.attachmentHint')).toHaveCount(0)
+  await expect(page.locator('.attachment')).toHaveAttribute('aria-label','Beleg')
+})
+
+test('D-12 · Web behält die Symbolleiste bei Ablehnung und Abbruch am Bildrand',async({page})=>{
+  await page.addInitScript(()=>{
+    let attempt=0
+    Object.defineProperties(navigator,{
+      canShare:{value:({files:[f]}:{files:File[]})=>f.size>0 && ++attempt!==3},
+      share:{value:async()=>{
+        document.body.dataset.attempt=String(attempt)
+        throw new DOMException('Test',attempt<=2?'NotAllowedError':'AbortError')
+      }},
+    })
+  })
+  const bytes=readFileSync('public/192x192.png')
+  await attach(page,[file('Beispiel.png',bytes,'image/png')])
+  await page.locator('.attachment.photo').click()
+  const tools=page.locator('.attachmentTools')
+  const share=tools.getByRole('button',{name:'Teilen',exact:true})
+  const hint=page.locator('.attachmentHint')
+  const start=await tools.boundingBox()
+  const width=()=>page.locator('.editor .page').evaluate(p=>p.scrollWidth)
+  const initialWidth=await width()
+  const downloads:string[]=[]
+  page.on('download',d=>downloads.push(d.suggestedFilename()))
+  await share.click()
+  await expect(hint).toHaveAttribute('role','status')
+  for(let n=0;n<2;n++) {
+    await share.click()
+    await expect(hint).toHaveAttribute('role','alert')
+    await expect(hint).toBeInViewport({ratio:0.99})
+    expect(await tools.boundingBox()).toEqual(start)
+    expect(await width()).toBe(initialWidth)
+    await expect(tools).toHaveText('')
+    await expect(page.locator('body')).toHaveAttribute('data-attempt','2')
+  }
+  await share.click()
+  await expect(page.locator('body')).toHaveAttribute('data-attempt','4')
+  await expect(hint).toHaveCount(0)
+  expect(downloads).toEqual([])
+  expect(await saveOriginal(page)).toEqual(bytes)
+})
+
 test('D-12 · Symbolleiste folgt dem Bildrand, Drehen erhält das Original auch offline',async({page,context})=>{
   const data=await page.evaluate(()=>{
     const canvas=document.createElement('canvas')

@@ -154,23 +154,29 @@ export async function ingest(store:Store,source:File):Promise<Attachment> {
   return file
 }
 
-export async function original(store:Store,f:Attachment,mode:'full'|'preview'='full') {
+export async function original(store:Store,f:Attachment,mode:'full'|'preview'|'webShare'='full') {
   const chunks:ArrayBuffer[]=[]
-  let type=f.mime
+  let type=f.mime,name=f.name
   for(let i=0;i<parts(f);i++) {
     const bytes=await store.readPart(f.id,i)
     if(!bytes) throw Error('missing-part')
     const raw=await decryptPart(f,i,bytes)
-    if(i===0 && needsImageCheck(f)) {
+    if(i===0 && (mode==='webShare' || needsImageCheck(f))) {
       // Older imports keep their original metadata. Stop here for non-image
       // thumbnails instead of reading a potentially large binary file.
       const detected=imageMime(raw)
       if(!detected && mode==='preview') throw Error('not-image')
       type=detected ?? type
+      // Some imported photos have a generic MIME type or no suffix. Supply
+      // the browser with matching metadata for this copy only.
+      if(mode==='webShare' && detected && !/\.[^./]+$/.test(name)) {
+        const ext=imageExtension(detected)
+        if(ext) name=name.replace(/\.+$/,'')+'.'+ext
+      }
     }
     chunks.push(raw)
   }
-  return new File(chunks,f.name,{type})
+  return new File(chunks,name,{type})
 }
 
 type Progress = {next:number; active:number; failed:number[]; retryAt:number; downloaded:boolean}
