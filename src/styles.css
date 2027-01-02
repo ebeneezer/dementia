@@ -495,7 +495,7 @@ dialog p { overflow-wrap: anywhere }
 [data-previews=small] .attachment.preview, .workspace:not([data-previews]) .attachment.preview.small { max-width:145px }
 .attachment.preview span { padding:8px 12px }
 .attachment canvas { display:block; width:100%; height:auto }
-.attachment.ProseMirror-selectednode { outline:3px solid var(--blue); outline-offset:1px; background:var(--active) }
+.attachment.ProseMirror-selectednode { outline:3px solid var(--gold); outline-offset:1px; background:var(--active) }
 .attachment.ProseMirror-selectednode canvas { opacity:.74 }
 .row .thumbnail { float:right; width:48px; height:48px; border-radius:6px; margin-inline-start:8px; background:var(--hover); display:grid; place-items:center }
 .thumbnail canvas { width:100%; height:100%; object-fit:cover }
