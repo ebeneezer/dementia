@@ -1,0 +1,186 @@
+import {useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {NodeSelection,TextSelection} from '@tiptap/pm/state'
+import {closeHistory} from '@tiptap/pm/history'
+import {Check,Download,Maximize2,Pencil,Play,RotateCw,Share,Share2,Trash2,X} from 'lucide-react'
+import type {SelectedFile} from './Attachments'
+import type {Store} from './storage'
+import type {Attachment} from './model'
+import {saveFile,shareFile} from './files'
+import {original,safeName} from './media'
+import {android,iosApp} from './platform'
+import {dialogType} from './preview'
+import {t} from './language'
+
+// The controls are a sibling of the editable paper. They scroll with the
+// attachment, outside ProseMirror's document and any clipped table cell.
+function anchorTools(bar:HTMLElement,object:HTMLElement) {
+  const page=bar.parentElement!
+  const table=object.closest('.tableWrapper')
+  function place() {
+    const rect=object.getBoundingClientRect(),area=page.getBoundingClientRect()
+    const cell=table?.getBoundingClientRect()
+    const left=rect.left-area.left,right=rect.right-area.left,top=rect.top-area.top
+    const offscreen=!rect.width || rect.bottom<=area.top || rect.top>=area.bottom ||
+      (cell && (rect.left>=cell.right || rect.right<=cell.left))
+    bar.style.visibility=offscreen?'hidden':''
+    if(offscreen) return
+    const width=bar.offsetWidth,height=bar.offsetHeight
+    const gap=8,space=page.clientWidth-width
+    // Prefer the outside edge. Full-width photos keep the rail just inside.
+    const x=right+gap<=space ? right+gap : left-gap>=width ? left-gap-width : right-gap-width
+    const y=rect.height>height+2*gap
+      ? Math.min(top+rect.height-height-gap,Math.max(gap,top+gap))
+      : Math.max(4,Math.min(top+(rect.height-height)/2,page.clientHeight-height-4))
+    bar.style.left=Math.round(Math.max(4,Math.min(x,space-4))+page.scrollLeft)+'px'
+    bar.style.top=Math.round(y+page.scrollTop)+'px'
+  }
+  const observer=new ResizeObserver(place)
+  for(const element of [object,bar,page,object.closest('.paper')]) if(element) observer.observe(element)
+  page.addEventListener('scroll',place,{passive:true,capture:true})
+  place()
+  return ()=>{
+    observer.disconnect()
+    page.removeEventListener('scroll',place,true)
+  }
+}
+
+type Props={
+  selected:SelectedFile
+  store:Store
+  readonly?:boolean
+  preview:(selection:SelectedFile)=>void
+}
+
+export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
+  const {editor,file,dom}=selected
+  const bar=useRef<HTMLDivElement>(null)
+  const field=useRef<HTMLInputElement>(null)
+  const [mode,setMode]=useState<'tools'|'rename'|'remove'>('tools')
+  const [busy,setBusy]=useState(false)
+  const [problem,setProblem]=useState('')
+  const [rotate,setRotate]=useState(false)
+  const kind=dialogType(file)
+  const canShare=useMemo(()=>!readonly && (android || iosApp ||
+    navigator.canShare?.({files:[new File([],file.name,{type:file.mime})]})),[readonly,file.name,file.mime])
+
+  function position() {
+    if(editor.isDestroyed || !dom.isConnected) return
+    const selection=editor.state.selection
+    if(selection instanceof NodeSelection && selection.node.attrs.file?.id===file.id &&
+       editor.view.nodeDOM(selection.from)===dom) return selection.from
+  }
+  function deselect() {
+    const pos=position()
+    if(pos!==undefined) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc,pos+1)))
+  }
+  function change(next?:Attachment) {
+    const pos=position()
+    if(readonly || !editor.isEditable || pos===undefined) return
+    const tr=closeHistory(editor.state.tr)
+    if(next) {
+      tr.setNodeMarkup(pos,undefined,{file:next})
+      tr.setSelection(NodeSelection.create(tr.doc,pos))
+    } else tr.delete(pos,pos+1)
+    setMode('tools')
+    editor.view.dispatch(tr)
+  }
+  function turn() {
+    const next:Attachment={...file,rotation:((file.rotation??0)+90)%360}
+    if(!next.rotation) delete next.rotation
+    change(next)
+  }
+  function rename() {
+    const name=field.current!.value.trim()
+    if(!name) return
+    if(name===file.name) setMode('tools')
+    else change({...file,name:safeName(name)})
+  }
+  async function send(share:boolean) {
+    if(busy || position()===undefined || (readonly && share)) return
+    setBusy(true)
+    setProblem('')
+    try {
+      // Selection alone must never load or decrypt the full attachment.
+      const data=await original(store,file)
+      if(position()===undefined) return
+      if(share) await shareFile(data)
+      else await saveFile(data,file.name)
+    } catch(error) {
+      if(!(error instanceof DOMException && error.name==='AbortError'))
+        setProblem(share?t('Teilen fehlgeschlagen.'):t('Speichern fehlgeschlagen.'))
+    } finally {setBusy(false)}
+  }
+
+  useLayoutEffect(()=>{
+    const update=()=>setRotate(dom.matches('.photo,.pdf'))
+    update()
+    const observer=new MutationObserver(update)
+    observer.observe(dom,{attributes:true,attributeFilter:['class']})
+    return ()=>observer.disconnect()
+  },[dom])
+  useLayoutEffect(()=>anchorTools(bar.current!,dom),[dom,mode])
+  useLayoutEffect(()=>{
+    const controls=bar.current!
+    const input=field.current
+    if(input) {
+      input.focus({preventScroll:true})
+      const dot=file.name.lastIndexOf('.')
+      input.setSelectionRange(0,dot>0?dot:file.name.length)
+    }
+    function outside(event:PointerEvent) {
+      const target=event.target as Element
+      if(!controls.contains(target) && !dom.contains(target)) deselect()
+    }
+    function key(event:KeyboardEvent) {
+      if(event.isComposing || event.defaultPrevented || editor.isDestroyed) return
+      const target=event.target as Element
+      if(event.key==='Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        if(mode==='tools') deselect()
+        else setMode('tools')
+      } else if(target===editor.view.dom && event.key==='Tab' && !event.shiftKey) {
+        event.preventDefault()
+        controls.querySelector('button')?.focus()
+      } else if(target===editor.view.dom && event.key==='Enter') {
+        event.preventDefault()
+        event.stopPropagation()
+        preview(selected)
+      } else if(controls.contains(target) && target!==input && ['ArrowDown','ArrowUp'].includes(event.key)) {
+        event.preventDefault()
+        const buttons=Array.from(controls.querySelectorAll<HTMLButtonElement>('button:enabled'))
+        buttons[(buttons.indexOf(target as HTMLButtonElement)+(event.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length]?.focus()
+      }
+    }
+    document.addEventListener('pointerdown',outside,true)
+    document.addEventListener('keydown',key,true)
+    return ()=>{
+      document.removeEventListener('pointerdown',outside,true)
+      document.removeEventListener('keydown',key,true)
+    }
+  },[selected,mode,preview])
+
+  function action(label:string,icon:ReactNode,run:()=>void,danger=false) {
+    return <button type="button" aria-label={label} title={label} disabled={busy}
+      className={danger?'danger':undefined} onClick={run} onMouseDown={e=>e.preventDefault()}>{icon}</button>
+  }
+  const cancel=action(t('Abbrechen'),<X/>,()=>setMode('tools'))
+  return <div ref={bar} className="attachmentTools" role="toolbar" aria-busy={busy}
+    aria-label={mode==='remove'?t('Anhang entfernen?'):t('Anhang')} aria-orientation={mode==='rename'?'horizontal':'vertical'} data-mode={mode}>
+    {mode==='rename' ? <>
+      <input ref={field} aria-label={t('Anhang umbenennen')} defaultValue={file.name} autoCapitalize="off" spellCheck={false}
+        onKeyDown={e=>{if(e.key==='Enter' && !e.nativeEvent.isComposing) {e.preventDefault();rename()}}}/>
+      {action(t('Fertig'),<Check/>,rename)}{cancel}
+    </> : mode==='remove' ? <>
+      {cancel}{action(t('Entfernen'),<Check/>,()=>change(),true)}
+    </> : <>
+      {action(t('Vorschau'),kind==='audio'||kind==='video'?<Play/>:<Maximize2/>,()=>preview(selected))}
+      {canShare && action(t('Teilen'),android?<Share2/>:<Share/>,()=>void send(true))}
+      {action(t('Original sichern'),<Download/>,()=>void send(false))}
+      {!readonly && rotate && action(t('Drehen'),<RotateCw/>,turn)}
+      {!readonly && action(t('Anhang umbenennen'),<Pencil/>,()=>setMode('rename'))}
+      {!readonly && action(t('Entfernen'),<Trash2/>,()=>setMode('remove'),true)}
+    </>}
+    {problem && <span role="alert">{problem}</span>}
+  </div>
+}

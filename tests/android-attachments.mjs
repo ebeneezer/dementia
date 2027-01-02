@@ -120,6 +120,8 @@ export async function checkAudio(page) {
   await page.getByRole('menuitem',{name:/Attach File|Datei anhängen/i}).click()
   await input.setInputFiles({name:'Audio.webm',mimeType:'audio/webm',buffer:webm(11_727_844)})
   await page.locator('.attachment .audioPlay').click()
+  await expect(page.locator('.attachmentViewer')).toHaveCount(0)
+  await page.locator('.attachmentTools').getByRole('button',{name:/Preview|Vorschau/}).click()
   const audio=page.locator('.fileDisplay audio')
   await audio.evaluate(el=>{el.preload='auto';el.load()})
   await expect.poll(()=>audio.evaluate(el=>el.duration),{timeout:10000}).toBeCloseTo(3.48,2)

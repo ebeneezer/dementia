@@ -103,7 +103,7 @@ export async function four(android,mac,web,win,lab) {
   await button(web,'Original sichern').click()
   const {readFile}=await import('node:fs/promises')
   assert(data.equals(await readFile(await (await download).path())))
-  await button(web,'Fertig').click()
+  await web.keyboard.press('Escape')
   console.log('Vier Blöcke, Unterbrechung, Textvorrang, Wiederanlauf und Original OK')
 
   await edit(android).click()
@@ -122,6 +122,7 @@ export async function four(android,mac,web,win,lab) {
     await connected(p)
   }
   await win.locator('.attachment.pdf').click()
+  await button(win,'Vorschau').click()
   await button(win,'Nächste Seite').click()
   await expect(win.locator('.viewerPages')).toContainText('2 / 2')
   await button(win,'Original sichern').click()

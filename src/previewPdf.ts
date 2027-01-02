@@ -5,13 +5,14 @@ import {pdfTask,renderPage} from './preview'
 // Keep a single PDF.js document for the dialog. Empty page boxes preserve
 // the scroll range without retaining a full-size canvas for every sheet.
 export async function previewPdf(stage:HTMLElement,file:File,signal:AbortSignal,
-  position:(page:number,total:number)=>void,changed:(zoomed:boolean)=>void) {
+  position:(page:number,total:number)=>void,changed:(zoomed:boolean)=>void,turn=0) {
   const task=await pdfTask(file,signal)
   const destroy=()=>void task.destroy().catch(()=>{})
   if(signal.aborted) {destroy();signal.throwIfAborted()}
   signal.addEventListener('abort',destroy,{once:true})
   const doc=await task.promise
-  const first=(await doc.getPage(1)).getViewport({scale:1})
+  const firstPage=await doc.getPage(1)
+  const first=firstPage.getViewport({scale:1,rotation:firstPage.rotate+turn})
   signal.throwIfAborted()
   const book=document.createElement('div')
   book.className='pdfDocument'
@@ -42,13 +43,13 @@ export async function previewPdf(stage:HTMLElement,file:File,signal:AbortSignal,
     try {
       sheet=await doc.getPage(i+1)
       if(disposed) return
-      const bounds=sheet.getViewport({scale:1})
+      const bounds=sheet.getViewport({scale:1,rotation:sheet.rotate+turn})
       const above=box.offsetTop+box.offsetHeight<=stage.scrollTop
       const old=box.offsetHeight
       box.style.aspectRatio=String(bounds.width/bounds.height)
       // A nearby landscape page may be shorter than its initial placeholder.
       if(above) stage.scrollTop+=box.offsetHeight-old
-      render=renderPage(sheet,canvas,1800)
+      render=renderPage(sheet,canvas,1800,turn)
       await render.promise
       if(!disposed) box.replaceChildren(canvas)
     } catch {

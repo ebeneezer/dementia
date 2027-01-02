@@ -5,6 +5,7 @@ import type {Editor} from '@tiptap/core'
 import {t} from './language'
 import {createEditor,receiveBlocks} from './editor'
 import {FileDialog,Thumbnail,type SelectedFile} from './Attachments'
+import {AttachmentTools} from './AttachmentTools'
 import {saveFile,shareFile} from './files'
 import {android,iosApp} from './platform'
 import {pdf} from './export'
@@ -65,13 +66,14 @@ function SharedNote({manager,grant,note,store}:{manager:Sharing;grant:Share;note
   const host=useRef<HTMLDivElement>(null)
   const page=useRef<HTMLDivElement>(null)
   const editor=useRef<Editor|null>(null)
+  const [attachment,setAttachment]=useState<SelectedFile>()
   const [file,setFile]=useState<SelectedFile>()
   const latest=useRef(note)
   latest.current=note
   useLayoutEffect(()=>{
     const instance=createEditor(host.current!,note,blocks=>{
       if(grant.role==='edit') manager.edit(grant.id,{...latest.current,blocks,modified:Date.now()})
-    },{store,shared:grant.role,open:setFile,busy:()=>{},error:()=>{}})
+    },{store,shared:grant.role,select:setAttachment,busy:()=>{},error:()=>{}})
     instance.setEditable(grant.role==='edit',false)
     editor.current=instance
     return ()=>{instance.destroy();editor.current=null}
@@ -81,7 +83,9 @@ function SharedNote({manager,grant,note,store}:{manager:Sharing;grant:Share;note
     if(instance && !instance.view.composing) receiveBlocks(instance,note.blocks,page.current!)
   },[note.blocks])
   return <>
-    <div className="page" ref={page}><div className="paper" ref={host}/></div>
+    <div className="page" ref={page}><div className="paper" ref={host}/>
+      {attachment && !file && <AttachmentTools key={attachment.file.id} readonly selected={attachment} store={store} preview={setFile}/>}
+    </div>
     {file && attachments(note).some(f=>f.id===file.file.id) &&
       <FileDialog readonly store={store} selected={file} close={()=>setFile(undefined)}/>}
   </>

@@ -53,6 +53,8 @@ pub struct Attachment {
     pub size: u64,
     pub key: String,
     pub small: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -132,6 +134,7 @@ fn validate_paragraph(p: &Paragraph, ids: &mut HashSet<Uuid>, version: u32) -> R
                 || file.mime.len() > 255
                 || !file.mime.bytes().all(|b| b.is_ascii_graphic())
                 || file.size > 1 << 40
+                || !matches!(file.rotation, None | Some(90 | 180 | 270))
                 || file.key.len() != 64
                 || !file.key.bytes().all(|b| b.is_ascii_hexdigit())
                 || run.text != "\u{fffc}"

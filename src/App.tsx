@@ -16,6 +16,7 @@ import {Backup} from './Backup'
 import {saveFile} from './files'
 import {pdf,markdown} from './export'
 import {Attach,insertFiles,watchFileDrops,FileDialog,Thumbnail,type FileActions,type SelectedFile} from './Attachments'
+import {AttachmentTools} from './AttachmentTools'
 import {attachments} from './model'
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
@@ -104,10 +105,11 @@ export default function App({ store }: { store: Store }) {
   const [sharedMove,setSharedMove]=useState<{id:string;folder:string}>()
   const [importing,setImporting]=useState(false)
   const [backup,setBackup]=useState<'save'|'restore'>()
+  const [attachment,setAttachment]=useState<SelectedFile>()
   const [file,setFile]=useState<SelectedFile>()
   const [capture,setCapture]=useState<{mode:CaptureMode;editor:Editor;pos:number}>()
   const [fileError,setFileError]=useState('')
-  const actions:FileActions={store,open:setFile,error:setFileError,busy:delta=>sync.fileActivity(delta)}
+  const actions:FileActions={store,select:setAttachment,error:setFileError,busy:delta=>sync.fileActivity(delta)}
   const [problem, setProblem] = useState('')
   const [locks]=useState(()=>new Locks())
   const [request,setRequest]=useState<LockRequest>()
@@ -277,7 +279,7 @@ export default function App({ store }: { store: Store }) {
   const currentAccess=useRef(access)
   currentAccess.current=access
   function dismissPrivateViews() {
-    setFile(undefined);setCapture(undefined);setMenu(false);setSharingId(undefined)
+    setAttachment(undefined);setFile(undefined);setCapture(undefined);setMenu(false);setSharingId(undefined)
     setContext(undefined);setPrompt(undefined);setRequest(undefined);setSharedMove(undefined)
     setSearch('');setSearchScope('notes');setFormat(false)
     drag.cancel()
@@ -1258,8 +1260,10 @@ export default function App({ store }: { store: Store }) {
           <h2>{closed.kind==='document'?titleOf(closed):closed.name}</h2></div>}
         {current && <time dateTime={new Date(current.modified).toISOString()}>{dateTime.format(current.modified)}</time>}
         <div ref={host} className="paper" inert={trash}/>
+        {attachment && !file && !trash && current && (!mobile || pane==='editor') &&
+          <AttachmentTools key={attachment.file.id} selected={attachment} store={store} preview={setFile}/>}
       </div>
-      {toolbar?.table && editor.current && !trash && !format && <TableHandles editor={editor.current} mobile={mobile}/>}
+      {toolbar?.table && editor.current && !attachment && !trash && !format && <TableHandles editor={editor.current} mobile={mobile}/>}
       {mobile && !trash && (formatPanel || <footer>{toolsBar}<span className="spacer" />{newAction}</footer>)}
     </section>
     <AndroidShare current={!!current && !trash && (!mobile || pane==='editor')} attach={(files,newNote)=>{

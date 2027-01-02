@@ -276,6 +276,7 @@ test('Mac – Videovorschau und Einfügen mit synthetischem Bild und Ton',async(
     })).toBeGreaterThan(100)
   }
   await page.locator('.attachment.video').click()
+  await button(page,'Vorschau').click()
   await expect(page.locator('.fileDisplay video[controls]')).toBeVisible()
   await expect(page.locator('.fileDisplay')).toHaveAttribute('data-zoomable','false')
   await page.mouse.click(2,2)

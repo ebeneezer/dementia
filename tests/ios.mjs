@@ -83,10 +83,10 @@ try {
     }
     await expect(page.locator('.ProseMirror')).toContainText('Reise 4016')
     await page.locator('.attachment').tap()
-    const sheet=page.locator('.attachmentViewer')
-    for(const action of ['Auf Gerät sichern','Auf Gerät sichern','Mit anderer App teilen']) {
-      await sheet.getByRole('button',{name:'Teilen',exact:true}).tap()
-      await button(action).tap()
+    const sheet=page.locator('.attachmentTools')
+    await expect(page.locator('.attachmentViewer')).toHaveCount(0)
+    for(const action of ['Original sichern','Original sichern','Teilen']) {
+      await sheet.getByRole('button',{name:action,exact:true}).tap()
       await expect.poll(()=>aborted).toBe(true)
       await expect(sheet.getByRole('button',{name:'Teilen',exact:true})).toBeEnabled()
     }

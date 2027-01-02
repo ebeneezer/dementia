@@ -23,11 +23,7 @@ async function attach(page:Page,files:ReturnType<typeof file>[],mobile=false) {
 }
 async function saveOriginal(page:Page) {
   const download=page.waitForEvent('download')
-  const share=page.locator('.viewerTools').getByRole('button',{name:'Teilen',exact:true})
-  if(await share.isVisible()) {
-    await share.click()
-    await button(page,'Auf Gerät sichern').click()
-  } else await button(page,'Original sichern').click()
+  await button(page,'Original sichern').click()
   return readFileSync(await (await download).path())
 }
 async function documentFile() {
@@ -50,6 +46,7 @@ test('D-12 · langer TXT-Bericht bleibt offline vollständig, scrollbar und als 
   await context.setOffline(true)
   await page.reload()
   await page.locator('.attachment').click()
+  await button(page,'Vorschau').click()
   const stage=page.locator('.fileDisplay')
   const text=stage.locator('pre')
   await expect(text).toBeVisible()
@@ -92,6 +89,7 @@ test('D-12 · Textformate, falscher MIME-Typ, UTF-16 und alte Berichte',async({p
   await attach(page,samples)
   for(const [index,entry] of samples.entries()) {
     await page.locator('.attachment').nth(index).click()
+    await button(page,'Vorschau').click()
     const text=page.locator('.fileDisplay pre')
     await expect(text).toHaveText(index===1?'Grüße':index===2?'Größe,7':entry.buffer.toString() || 'Leere Datei.')
     await expect(text.locator('*')).toHaveCount(0)
@@ -106,6 +104,7 @@ test('D-12 · PDF offline durchscrollen, blättern und zoomen, Seiten außerhalb
   await expect(page.locator('.attachment.pdf')).toContainText('6 Seiten')
   await context.setOffline(true)
   await page.locator('.attachment').click()
+  await button(page,'Vorschau').click()
   const stage=page.locator('.fileDisplay')
   const canvas=(n:number)=>stage.locator('[data-page="'+n+'"] canvas')
   const color=async(n:number)=>canvas(n).evaluate(c=>
@@ -142,6 +141,7 @@ test('D-12 · PDF offline durchscrollen, blättern und zoomen, Seiten außerhalb
   await expect(pages).toContainText('5 / 6')
   await page.mouse.click(2,2)
   await page.locator('.attachment').click()
+  await button(page,'Vorschau').click()
   await expect(pages).toContainText('1 / 6')
   await page.mouse.click(2,2)
   expect(errors).toEqual([])
@@ -156,10 +156,12 @@ test('D-12 · Bild ohne Dateiendung und Typ bleibt offline sichtbar, Text bleibt
   await page.reload()
   await expect(page.locator('.thumbnail canvas')).toBeVisible()
   await page.locator('.attachment.photo').click()
+  await button(page,'Vorschau').click()
   await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
   expect((await saveOriginal(page)).equals(png)).toBe(true)
   await page.keyboard.press('Escape')
   await page.locator('.attachment').last().click()
+  await button(page,'Vorschau').click()
   await expect(page.locator('.fileDisplay pre')).toHaveText('Beschreibung ohne Dateiendung')
 })
 
@@ -168,6 +170,7 @@ test('D-12 · Bildsignatur hat Vorrang vor falscher Endung und falschem Medienty
   await attach(page,[file('Bild.txt',png,'text/plain'),file('Bild.pdf',png,'application/pdf')])
   await expect(page.locator('.attachment.photo canvas')).toHaveCount(2)
   await page.locator('.attachment[aria-label="Bild.pdf"]').click()
+  await button(page,'Vorschau').click()
   await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
 })
 
@@ -192,6 +195,7 @@ test('D-12 · Suche zeigt ältere OneNote-Bilder ohne Typ und Endung auch nach N
   await expect(page.locator('.attachment').nth(1)).toContainText('Beispiel.conf')
   await expect(page.locator('.thumbnail canvas')).toBeVisible()
   await page.locator('.attachment[aria-label="Anlage"]').click()
+  await button(page,'Vorschau').click()
   await expect(page.locator('.fileDisplay[data-preview=photo] canvas')).toBeVisible()
 })
 
@@ -202,18 +206,124 @@ test('D-12 · Gelber Auswahlrahmen wechselt vom Bild zur Dateikarte',async({page
   const report=page.locator('.attachment[aria-label="Bericht.txt"]')
   for(const item of [image,report]) {
     await item.click()
-    await expect(page.locator('.attachmentViewer')).toBeVisible()
-    await page.keyboard.press('Escape')
-    await expect(page.locator('.attachmentViewer')).toBeHidden()
+    await expect(page.locator('.attachmentViewer')).toHaveCount(0)
+    await expect(page.locator('.attachmentTools')).toBeVisible()
     await expect(item).toHaveCSS('outline-style','solid')
     await expect(item).toHaveCSS('outline-color','rgb(245, 188, 0)')
   }
   await expect(image).toHaveCSS('outline-style','none')
 })
 
+test('D-12 · Symbolleiste folgt dem Bildrand, Drehen erhält das Original auch offline',async({page,context})=>{
+  const data=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas')
+    canvas.width=350
+    canvas.height=220
+    const ctx=canvas.getContext('2d')!
+    ctx.fillStyle='#267b96'
+    ctx.fillRect(0,0,350,220)
+    ctx.fillStyle='#ff9800'
+    ctx.fillRect(0,0,80,40)
+    return canvas.toDataURL().split(',')[1]
+  })
+  const bytes=Buffer.from(data,'base64')
+  await attach(page,[file('Reise.png',bytes,'image/png')])
+  const image=page.locator('.attachment.photo')
+  const canvas=image.locator('canvas')
+  const tools=page.getByRole('toolbar',{name:'Anhang',exact:true})
+  await expect(page.locator('.thumbnail canvas')).toBeVisible()
+  await expect(canvas).toBeVisible()
+  await page.evaluate(()=>{
+    const get=IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get=function(key) {
+      if(String(key).startsWith('media/')) document.body.dataset.reread='true'
+      return get.call(this,key)
+    }
+  })
+  await image.click()
+  await expect(tools).toBeVisible()
+  await expect(tools).toHaveText('')
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  const box=(await image.boundingBox())!,bar=(await tools.boundingBox())!
+  expect(box.x+box.width-bar.x-bar.width).toBeCloseTo(8,0)
+  expect(bar.y).toBeGreaterThan(box.y)
+  expect(bar.height).toBeGreaterThan(bar.width*3)
+  await button(page,'Drehen').click()
+  await expect(canvas).toHaveJSProperty('width',220)
+  await expect(canvas).toHaveJSProperty('height',350)
+  await expect(image).toHaveClass(/ProseMirror-selectednode/)
+  const orange=()=>canvas.evaluate(c=>Array.from((c as HTMLCanvasElement).getContext('2d')!.getImageData(210,10,1,1).data))
+  expect(await orange()).toEqual([255,152,0,255])
+  for(const width of [350,220,350,220]) {
+    await button(page,'Drehen').click()
+    await expect(canvas).toHaveJSProperty('width',width)
+  }
+  expect(await orange()).toEqual([255,152,0,255])
+  await expect(page.locator('body')).not.toHaveAttribute('data-reread','true')
+  await button(page,'Rückgängig').click()
+  await expect(canvas).toHaveJSProperty('width',350)
+  await button(page,'Wiederholen').click()
+  await expect(canvas).toHaveJSProperty('width',220)
+  await page.waitForFunction(()=>window.dispatchEvent(new Event('beforeunload',{cancelable:true})))
+  await context.setOffline(true)
+  await page.reload()
+  await expect(canvas).toHaveJSProperty('height',350)
+  expect(await orange()).toEqual([255,152,0,255])
+  await image.click()
+  expect((await saveOriginal(page)).equals(bytes)).toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(tools).toHaveCount(0)
+  await expect(image).not.toHaveClass(/ProseMirror-selectednode/)
+})
+
+test('D-12 · Dateikarte verschiebt die Leiste beim Scrollen und schließt sie beim Tippen in Text',async({page})=>{
+  await attach(page,[file('Erste.txt','Start'),file('Zweite.txt','Ende')])
+  const card=page.locator('.attachment').first()
+  const tools=page.locator('.attachmentTools')
+  for(let i=0;i<26;i++) await page.keyboard.press('Enter')
+  await page.locator('.tiptap p').first().click()
+  await page.keyboard.press('End')
+  for(let i=0;i<8;i++) await page.keyboard.press('Enter')
+  await card.click()
+  await expect(tools).toBeVisible()
+  await expect(button(page,'Drehen')).toHaveCount(0)
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  const box=(await card.boundingBox())!,bar=(await tools.boundingBox())!
+  expect(bar.x-box.x-box.width).toBeCloseTo(8,0)
+  const y=bar.y
+  const scroll=await page.locator('.editor .page').evaluate(p=>{
+    const before=p.scrollTop
+    p.scrollTop+=55
+    return p.scrollTop-before
+  })
+  expect(scroll).toBeGreaterThan(0)
+  await expect.poll(async()=>Math.abs((await tools.boundingBox())!.y-y+scroll)).toBeLessThan(2)
+  await button(page,'Entfernen').click()
+  await button(page,'Abbrechen').click()
+  await expect(card).toHaveText(/Erste.txt/)
+  await page.locator('.tiptap p').filter({hasText:'Prüfprotokoll'}).click()
+  await expect(tools).toHaveCount(0)
+  await expect(card).not.toHaveClass(/ProseMirror-selectednode/)
+})
+
+test('D-12 · PDF am Objekt drehen und bei Bedarf in der Vorschau lesen',async({page})=>{
+  await attach(page,[await documentFile()])
+  await page.locator('.attachment.pdf').click()
+  await button(page,'Drehen').click()
+  const canvas=page.locator('.attachment.pdf canvas')
+  await expect.poll(()=>canvas.evaluate(c=>c.clientWidth/c.clientHeight)).toBeCloseTo(600/420,1)
+  await button(page,'Vorschau').click()
+  const first=page.locator('.pdfPage canvas').first()
+  await expect.poll(()=>first.evaluate(c=>c.clientWidth/c.clientHeight)).toBeCloseTo(600/420,1)
+  await expect(page.locator('.attachmentViewer')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.attachmentTools')).toBeVisible()
+})
+
 test('D-12 · Bild lässt sich weiterhin mit Doppelklick und Tastatur vergrößern',async({page})=>{
   await attach(page,[file('Bild.png',readFileSync('public/192x192.png'),'image/png')])
   await page.locator('.attachment.photo').click()
+  await button(page,'Vorschau').click()
   const stage=page.locator('.fileDisplay')
   const image=stage.locator('canvas')
   await expect(image).toBeVisible()
@@ -253,6 +363,7 @@ test('D-12 · Binärdateien, defektes PDF und Medien ohne Decoder lassen sich un
   await attach(page,samples)
   for(const [index,source] of samples.entries()) {
     await page.locator('.attachment').nth(index).click()
+    await button(page,'Vorschau').click()
     await expect(page.getByRole('alert')).toContainText('Keine Vorschau')
     const download=page.waitForEvent('download')
     await button(page,'Auf Gerät sichern').click()
@@ -276,10 +387,12 @@ test('D-12 · Abbruch während des Ladens lässt die nächste Datei unverändert
     }
   })
   await page.locator('.attachment').first().click()
+  await button(page,'Vorschau').click()
   await expect(page.locator('body')).toHaveAttribute('data-pending','yes')
   await expect(page.locator('.attachmentViewer [role=status]')).toBeVisible()
   await page.mouse.click(2,2)
   await page.locator('.attachment').last().click()
+  await button(page,'Vorschau').click()
   const text=page.locator('.fileDisplay pre')
   await expect(text).toHaveText('Zweiter Bericht')
   await page.evaluate(()=>document.dispatchEvent(new Event('continue-load')))
@@ -292,6 +405,13 @@ test.describe('Mobile PDF-Vorschau',()=>{
   test('D-12 · Scrollen mit einem Finger, Pinch mit zwei Fingern und Drehen',async({page,browserName})=>{
     await attach(page,[await documentFile()],true)
     await page.locator('.attachment.pdf').tap()
+    const tools=page.locator('.attachmentTools')
+    await expect(tools).toBeVisible()
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    const image=(await page.locator('.attachment.pdf').boundingBox())!
+    const rail=(await tools.boundingBox())!
+    expect(image.x+image.width-rail.x-rail.width).toBeCloseTo(8,0)
+    await button(page,'Vorschau').tap()
     const stage=page.locator('.fileDisplay')
     await expect(stage.locator('canvas').first()).toBeVisible()
     const width=()=>stage.locator('.pdfDocument').evaluate(e=>e.clientWidth)

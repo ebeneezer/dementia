@@ -97,8 +97,9 @@ Beim ersten Erkennen lädt die App etwa 9 MB Sprachdaten von GitHub für Deutsch
 - Abspielbare Videos zeigen das erste Bild in der Notiz und in der Liste, sofern der Videodecoder es bereitstellt.
 - In der Notizenliste unter **… → Anhänge** zwischen **Klein** und **Groß** wählen. Die Einstellung gilt für Bilder und PDF in allen Notizen auf diesem Gerät. Sie bleibt nach einem Neustart erhalten. Bis zur ersten Auswahl gelten die bisherigen Größen.
 - Audioanhänge zeigen in der Notiz und der Notizenliste ein Wiedergabesymbol.
-- Textdateien und mehrseitige PDF lassen sich im geöffneten Anhang durchscrollen. Der Stift öffnet das Namensfeld, der Papierkorb fragt vor dem Entfernen nach. Bilder und PDF-Seiten passen sich beim Drehen an. Mit zwei Fingern zoomen, mit einem Finger den vergrößerten Ausschnitt verschieben. Das Rahmensymbol setzt den Zoom zurück.
-- Unter Android und iOS führt das Teilen-Symbol zu **Auf Gerät sichern** und **Mit anderer App teilen**. Beide Aktionen geben das Original aus. Die zweite öffnet die Systemauswahl. Dafür liegt vorübergehend eine lesbare Kopie im privaten App-Speicher. Auf Geräten ohne Teilen-Funktion sichert der Download-Pfeil das Original direkt.
+- Wählen Sie einen Anhang aus. Am gelben Rahmen erscheint eine senkrechte Symbolleiste. Der Stift öffnet das Namensfeld. Beim Papierkorb bestätigen Sie das Entfernen mit dem Haken. Ein Klick in den Text oder die Escape-Taste beendet die Auswahl.
+- Der Drehpfeil dreht Bilder und PDFs in der Notiz um 90 Grad. Aktualisieren Sie vor der ersten Drehung alle verbundenen Geräte auf Build 5010 oder neuer. Ältere Versionen können Notizen mit gespeicherter Drehung nicht lesen.
+- **Vorschau** öffnet die große Ansicht zum Lesen, Zoomen und Abspielen. Der Download-Pfeil sichert das unveränderte Original. Wo das System das Teilen von Dateien unterstützt, öffnet das Teilen-Symbol direkt die Systemauswahl. Unter Android und iOS liegt dafür vorübergehend eine lesbare Kopie im privaten App-Speicher.
 - Über **Notizoptionen → Als Markdown exportieren** oder **Als PDF exportieren** geben Sie eine einzelne Notiz unverschlüsselt aus. Markdown enthält eingebettete Originale als Daten-URLs. Manche Programme blenden solche Links aus. Das PDF gibt die Ansicht mit Bildern, der ersten PDF-Seite und Dateinamen wieder.
 
 ## Den gesamten Bestand sichern
