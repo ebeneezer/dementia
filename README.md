@@ -28,6 +28,7 @@ Use test data and keep your local data and keys when upgrading. Install the Andr
 - **Use the Mac camera.** Choose **Take Photo** or **Record Video** from the paperclip menu. The preview opens beside the paperclip and uses the built-in camera even when a USB webcam is connected. Choose **Retake** or **Insert**. Press Escape or click outside the preview to cancel. You can still attach existing files on a Mac without a built-in camera.
 - **Scan paper.** Choose **Scan Document**, adjust the corners and combine pages into a PDF. Use **Scan Text** to recognize printed text, correct it and insert it at the cursor.
 - **Select an attachment.** A vertical toolbar appears beside its yellow outline. Preview, rename, save, share where supported, or remove the attachment. Rotate images and PDFs in the note without changing the original. Update all linked devices to build 5010 or later before rotating. Older versions cannot read notes with saved rotations.
+- **Resize a preview in the note.** Use the diagonal arrows to switch one image, PDF or video poster between small and large. Reopening the note restores the default size. The eye opens the detailed viewer.
 - **Export a note.** Choose Markdown or PDF. These exports are unencrypted.
 - **Empty Trash.** Clear any search, open **Trash** and choose **Empty**. Check the number of notes and folders, including subfolders, before selecting **Delete Permanently**. Locked items and their parent folders stay in Trash.
 
