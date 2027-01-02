@@ -51,14 +51,35 @@ export async function readTextPreview(file:File,signal:AbortSignal) {
   return text
 }
 
-function scaled(source:HTMLVideoElement|HTMLImageElement|HTMLCanvasElement,w:number,h:number,width:number) {
+function scaled(source:HTMLVideoElement|HTMLImageElement|HTMLCanvasElement,w:number,h:number,width:number,rotation=0) {
   if(!w || !h) throw Error('empty-preview')
+  const sideways=rotation===90 || rotation===270
+  if(sideways) [w,h]=[h,w]
   const scale=Math.min(1,width/w,width*2/h)
   const canvas=document.createElement('canvas')
   canvas.width=Math.max(1,Math.round(w*scale))
   canvas.height=Math.max(1,Math.round(h*scale))
-  canvas.getContext('2d')!.drawImage(source,0,0,canvas.width,canvas.height)
+  const ctx=canvas.getContext('2d')!
+  ctx.translate(canvas.width/2,canvas.height/2)
+  ctx.rotate(rotation*Math.PI/180)
+  const x=sideways?canvas.height:canvas.width,y=sideways?canvas.width:canvas.height
+  ctx.drawImage(source,-x/2,-y/2,x,y)
   return canvas
+}
+
+// Rotate the visible pixels at their original resolution. The editor and
+// the list can both do this without reading or retaining decrypted files.
+export function turnPreview(host:HTMLElement,before:Attachment,after:Attachment) {
+  const source=host.firstElementChild
+  if(!(source instanceof HTMLCanvasElement) || before.id!==after.id || before.key!==after.key ||
+     before.mime!==after.mime || before.size!==after.size || before.name!==after.name || before.small!==after.small) return false
+  const angle=((after.rotation??0)-(before.rotation??0)+360)%360
+  if(angle) {
+    const canvas=scaled(source,source.width,source.height,Math.max(source.width,source.height),angle)
+    source.replaceWith(canvas)
+    host.style.setProperty('--file-ratio',String(canvas.width/canvas.height))
+  }
+  return true
 }
 
 export function mediaPlayer<K extends 'audio'|'video'>(kind:K,mime:string) {
@@ -134,9 +155,10 @@ export async function pdfTask(blob:Blob,signal?:AbortSignal) {
     enableXfa:false,isImageDecoderSupported:false,isOffscreenCanvasSupported:false,maxImageSize:16_777_216})
 }
 
-export function renderPage(sheet:PDFPageProxy,canvas:HTMLCanvasElement,width:number) {
-  const bounds=sheet.getViewport({scale:1})
-  const viewport=sheet.getViewport({scale:Math.min(width/bounds.width,width*2/bounds.height)})
+export function renderPage(sheet:PDFPageProxy,canvas:HTMLCanvasElement,width:number,turn=0) {
+  const rotation=sheet.rotate+turn
+  const bounds=sheet.getViewport({scale:1,rotation})
+  const viewport=sheet.getViewport({scale:Math.min(width/bounds.width,width*2/bounds.height),rotation})
   canvas.width=Math.ceil(viewport.width)
   canvas.height=Math.ceil(viewport.height)
   return sheet.render({canvas,viewport})
@@ -153,7 +175,7 @@ export async function drawPreview(store:Store,file:Attachment,width:number,page=
     try {
       const doc=await task.promise
       const sheet=await doc.getPage(page)
-      await renderPage(sheet,canvas,width).promise
+      await renderPage(sheet,canvas,width,file.rotation).promise
       return {canvas,pages:doc.numPages}
     } finally {await task.destroy()}
   }
@@ -161,6 +183,6 @@ export async function drawPreview(store:Store,file:Attachment,width:number,page=
   image.src=URL.createObjectURL(blob)
   try {
     await image.decode()
-    return {canvas:scaled(image,image.naturalWidth,image.naturalHeight,width),pages:1}
+    return {canvas:scaled(image,image.naturalWidth,image.naturalHeight,width,file.rotation),pages:1}
   } finally {URL.revokeObjectURL(image.src)}
 }

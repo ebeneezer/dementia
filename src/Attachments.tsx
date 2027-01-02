@@ -6,25 +6,25 @@ import {Node,type Editor} from '@tiptap/core'
 import {Plugin,PluginKey,NodeSelection,TextSelection} from '@tiptap/pm/state'
 import {Decoration,DecorationSet} from '@tiptap/pm/view'
 import {closeHistory} from '@tiptap/pm/history'
-import {Camera,Video,ScanLine,ScanText,Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,Share,Share2,Trash2,Pencil,Check,FileText,Scan,ZoomIn,ZoomOut} from 'lucide-react'
+import {Camera,Video,ScanLine,ScanText,Paperclip,ImagePlus,FilePlus2,Mic,Square,ChevronLeft,ChevronRight,Download,FileText,Scan,ZoomIn,ZoomOut} from 'lucide-react'
 import type {Store} from './storage'
 import type {Attachment} from './model'
-import {AttachmentReadError,AttachmentWriteError,ingest,original,safeName} from './media'
-import {dialogType,drawPreview,mediaPlayer,previewType,readTextPreview} from './preview'
+import {AttachmentReadError,AttachmentWriteError,ingest,original} from './media'
+import {dialogType,drawPreview,mediaPlayer,previewType,readTextPreview,turnPreview} from './preview'
 import {recordingTimeline} from './recording'
 import {previewPdf} from './previewPdf'
-import {saveFile,shareFile} from './files'
-import {android,iosApp,windowsApp} from './platform'
+import {saveFile} from './files'
+import {android,windowsApp} from './platform'
 import {pickMedia} from './AndroidShare'
 import type {CaptureMode} from './Capture'
 import {previewZoom} from './previewZoom'
 
 const pending=new PluginKey<DecorationSet>('inserting')
-export type SelectedFile={editor:Editor;file:Attachment;position:()=>number|undefined}
+export type SelectedFile={editor:Editor;file:Attachment;dom:HTMLElement}
 export interface FileActions {
   store:Store
   shared?:'view'|'edit'
-  open:(value:SelectedFile)=>void
+  select:(value:SelectedFile|undefined)=>void
   error:(text:string)=>void
   busy:(delta:number)=>void
 }
@@ -125,7 +125,7 @@ export function fileNode(actions:FileActions) {
     renderText:({node})=>node.attrs.file.name,
     addNodeView() {
       return ({node,editor,getPos})=>{
-        const file:Attachment=node.attrs.file
+        let file:Attachment=node.attrs.file
         const dom=document.createElement('span')
         dom.className='attachment'+(file.small?' small':'')
         dom.contentEditable='false'
@@ -164,27 +164,56 @@ export function fileNode(actions:FileActions) {
         const ready=(e:Event)=>{if((e as CustomEvent).detail===file.id) void render()}
         window.addEventListener('media-ready',ready)
         void render()
-        const open=(event:Event)=>{
+        const select=(event:Event)=>{
           event.preventDefault()
           const pos=getPos()
           if(pos===undefined || (!editor.isEditable && !actions.shared)) return
           editor.view.dispatch(editor.state.tr.setSelection(NodeSelection.create(editor.state.doc,pos)))
-          actions.open({editor,file,position:getPos})
         }
-        // WebKit can scroll back to the old selection on mousedown. Let the
-        // completed click select the attachment and open it in one step.
+        // Select on the completed click without moving the caret on press.
         dom.onmousedown=event=>{
-          if(event.button===0 && !event.shiftKey && hasMouse()) event.preventDefault()
+          if(event.button===0 && !event.shiftKey) event.preventDefault()
         }
-        dom.oncontextmenu=open
-        dom.onclick=open
-        return {dom,ignoreMutation:()=>true,destroy(){active=false;window.removeEventListener('media-ready',ready)}}
+        dom.oncontextmenu=select
+        dom.onclick=select
+        return {
+          dom,ignoreMutation:()=>true,
+          update(next) {
+            if(next.type!==node.type || dom.classList.contains('loading') || !turnPreview(dom,file,next.attrs.file)) return false
+            file=next.attrs.file
+            return true
+          },
+          destroy(){active=false;window.removeEventListener('media-ready',ready)},
+        }
       }
     },
     addProseMirrorPlugins() {
       const editor=this.editor
       return [new Plugin<DecorationSet>({
         key:pending,
+        // Mouse, touch, arrow keys and undo all use the same node selection.
+        view() {
+          let current:SelectedFile|undefined
+          return {
+            update(view) {
+              const selection=view.state.selection
+              if(selection instanceof NodeSelection && selection.node.type.name==='attachment') {
+                const dom=view.nodeDOM(selection.from)
+                if(dom instanceof HTMLElement) {
+                  const file=selection.node.attrs.file
+                  if(current?.dom!==dom || current.file!==file) {
+                    current={editor,dom,file}
+                    actions.select(current)
+                  }
+                  return
+                }
+              }
+              if(current) actions.select(undefined)
+              current=undefined
+            },
+            destroy(){if(current) actions.select(undefined)},
+          }
+        },
         filterTransaction(tr,state) {
           if(!actions.shared || !tr.docChanged || tr.getMeta('preventUpdate')) return true
           if(actions.shared==='view') return false
@@ -340,42 +369,46 @@ export function Attach({editor,actions,disabled,capture}:{capture:(mode:CaptureM
 
 export function Thumbnail({file,store}:{file:Attachment;store:Store}) {
   const ref=useRef<HTMLSpanElement>(null)
+  const rendered=useRef<Attachment>(undefined)
   useEffect(()=>{
     if(!previewType(file)) return
+    if(rendered.current && ref.current && turnPreview(ref.current,rendered.current,file)) {
+      rendered.current=file
+      return
+    }
     let active=true
     const draw=()=>void drawPreview(store,file,118).then(({canvas})=>{
-      if(active) ref.current?.replaceChildren(canvas)
+      if(active) {
+        rendered.current=file
+        ref.current?.replaceChildren(canvas)
+      }
     }).catch(()=>{})
     const ready=(e:Event)=>{if((e as CustomEvent).detail===file.id) draw()}
     const observer=new IntersectionObserver(events=>{if(events.some(e=>e.isIntersecting)){observer.disconnect();draw()}})
     observer.observe(ref.current!)
     window.addEventListener('media-ready',ready)
     return ()=>{active=false;observer.disconnect();window.removeEventListener('media-ready',ready)}
-  },[store,file.id,file.mime,file.name])
+  },[store,file.id,file.key,file.mime,file.name,file.rotation])
   if(dialogType(file)==='audio')
     return <span key="audio" className="thumbnail" aria-hidden="true"><span className="audioPlay"/></span>
   return <span className={previewType(file)==='video'?'thumbnail video':'thumbnail'} ref={ref} aria-hidden="true"><Paperclip/></span>
 }
 
 export function FileDialog({selected,store,close,readonly=false}:{selected:SelectedFile;store:Store;close:()=>void;readonly?:boolean}) {
-  const {editor,file,position}=selected
+  const {editor,file}=selected
   const ref=useRef<HTMLDialogElement>(null)
   const display=useRef<HTMLDivElement>(null)
-  const [name,setName]=useState(file.name)
   const [problem,setProblem]=useState('')
   const [page,setPage]=useState(1)
   const [pages,setPages]=useState(1)
   const [data,setData]=useState<File>()
-  const [mode,setMode]=useState<'view'|'rename'|'share'|'remove'>('view')
   const [busy,setBusy]=useState(false)
   const [loading,setLoading]=useState(true)
   const [unavailable,setUnavailable]=useState(false)
   const [zoomed,setZoomed]=useState(false)
   const zoom=useRef<{reset:()=>void;goTo?:(page:number)=>void;scale?:(factor:number)=>void}>(undefined)
-  const rename=useRef<HTMLInputElement>(null)
   const kind=dialogType(data ? {...file,mime:data.type} : file)
   const zoomable=kind==='photo'||kind==='pdf'
-  const canShare=!readonly && (!!android || iosApp || !!(data && navigator.canShare?.({files:[data]})))
   const extension=file.name.lastIndexOf('.')
   const split=extension>0 && file.name.length-extension<=12 ? extension : file.name.length
   useLayoutEffect(()=>{
@@ -395,12 +428,6 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
       history.pushState({...history.state,attachment:true},'')
     }
   },[])
-  useLayoutEffect(()=>{
-    if(mode==='rename') {
-      rename.current?.focus()
-      rename.current?.setSelectionRange(0,split)
-    }
-  },[mode,split])
   useEffect(()=>{
     let request=0
     async function load() {
@@ -446,7 +473,7 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
         pre.textContent=text || t('Leere Datei.')
         stage.replaceChildren(pre)
       } else if(kind==='pdf') {
-        const controls=await previewPdf(stage,blob,signal,(i,n)=>{setPage(i);setPages(n)},setZoomed)
+        const controls=await previewPdf(stage,blob,signal,(i,n)=>{setPage(i);setPages(n)},setZoomed,file.rotation)
         if(signal.aborted) return
         zoom.current=controls
       } else if(kind==='photo') {
@@ -484,57 +511,26 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
     }
   },[store,file,data,kind])
 
-  function change(remove=false) {
-    if(readonly) return
-    if(!editor.isDestroyed && (remove || safeName(name)!==file.name)) {
-      const pos=position()
-      if(pos!==undefined && editor.state.doc.nodeAt(pos)?.attrs.file?.id===file.id) {
-        const tr=editor.state.tr
-        editor.view.dispatch(remove?tr.delete(pos,pos+1):tr.setNodeMarkup(pos,undefined,{
-          file:{...file,name:safeName(name)}}))
-      }
-    }
-    close()
-  }
-  function cancel() {
-    if(mode==='view') return close()
-    setMode('view')
-    setName(file.name)
-  }
-  async function send(share:boolean) {
-    if(!data || busy || (readonly && share)) return
+  async function save() {
+    if(!data || busy) return
     setBusy(true)
-    setMode('view')
     setProblem('')
-    try {
-      if(share) await shareFile(data)
-      else await saveFile(data,file.name)
-    } catch(error) {
-      if(!(error instanceof DOMException && error.name==='AbortError'))
-        setProblem(share?t('Teilen fehlgeschlagen.'):t('Speichern fehlgeschlagen.'))
+    try {await saveFile(data,file.name)}
+    catch(error) {
+      if(!(error instanceof DOMException && error.name==='AbortError')) setProblem(t('Speichern fehlgeschlagen.'))
     } finally {setBusy(false)}
   }
-  const editing=!readonly && mode==='rename'
-  const overlay=!readonly && (mode==='share' || mode==='remove')
   const nameBreak=Math.min(split,Math.max(1,file.name.length-12))
-  const viewer=<Dialog ref={ref} className="fileDialog attachmentViewer" data-readonly={readonly} aria-label={t('Anhang')}
-    onCancel={e=>{e.preventDefault();e.stopPropagation();cancel()}}>
-    <form className="viewerTitle" inert={overlay} onSubmit={e=>{e.preventDefault();if(editing && name.trim()) change()}}>
-      <button type="button" className="fullscreenExit" onClick={cancel}>{editing?t('Abbrechen'):t('Fertig')}</button>
-      {editing ? <>
-        <input ref={rename} aria-label={t('Anhang umbenennen')} value={name} onChange={e=>setName(e.target.value)}
-          autoCapitalize="off" spellCheck={false} enterKeyHint="done"/>
-        <button key="confirm" type="submit" disabled={!name.trim()} aria-label={t('Fertig')} title={t('Fertig')}><Check/></button>
-      </> : <>
-        <h2 title={file.name}>
-          <span className="viewerName"><span>{file.name.slice(0,nameBreak)}</span>{file.name.slice(nameBreak)}</span>
-          <small>{sizeOf(file)}</small>
-        </h2>
-        {!readonly && <button key="rename" type="button" aria-label={t('Anhang umbenennen')} title={t('Anhang umbenennen')}
-          onClick={()=>setMode('rename')}><Pencil/></button>}
-      </>}
-    </form>
-    <div className="viewerBody" inert={overlay}>
+  const viewer=<Dialog ref={ref} className="fileDialog attachmentViewer" aria-label={t('Vorschau')}
+    onCancel={e=>{e.preventDefault();e.stopPropagation();close()}}>
+    <div className="viewerTitle">
+      <button type="button" className="fullscreenExit" onClick={close}>{t('Fertig')}</button>
+      <h2 title={file.name}>
+        <span className="viewerName"><span>{file.name.slice(0,nameBreak)}</span>{file.name.slice(nameBreak)}</span>
+        <small>{sizeOf(file)}</small>
+      </h2>
+    </div>
+    <div className="viewerBody">
       <div ref={display} className="fileDisplay" data-preview={kind} data-zoomable={zoomable}
         tabIndex={zoomable || kind==='text'?0:undefined} role="region" aria-label={file.name}
         onKeyDown={e=>{
@@ -546,7 +542,7 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
       {loading && <span role="status">{t('Bitte warten …')}</span>}
       {unavailable && <span className="filePlaceholder">
         <FileText/><span role="alert">{t('Keine Vorschau verfügbar.')}</span>
-        <button disabled={busy} onClick={()=>void send(false)}>{t('Auf Gerät sichern')}</button>
+        <button disabled={busy} onClick={()=>void save()}>{t('Auf Gerät sichern')}</button>
       </span>}
       {zoomed && <button className="resetZoom" aria-label={t('Ansicht zurücksetzen')} title={t('Ansicht zurücksetzen')}
         onPointerUp={e=>{
@@ -558,11 +554,9 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
     </div>
     {problem && <p role="alert">{problem}</p>}
     {busy && <p role="status">{t('Bitte warten …')}</p>}
-    {!editing && <footer className="viewerTools" inert={overlay}>
-      {canShare ? <button aria-expanded={mode==='share'} aria-label={t('Teilen')} title={t('Teilen')}
-        disabled={!data || busy} onClick={()=>setMode('share')}>{android?<Share2/>:<Share/>}</button> :
-        <button disabled={!data || busy} aria-label={t('Original sichern')} title={t('Original sichern')}
-          onClick={()=>void send(false)}><Download/></button>}
+    <footer className="viewerTools">
+      <button disabled={!data || busy} aria-label={t('Original sichern')} title={t('Original sichern')}
+        onClick={()=>void save()}><Download/></button>
       {kind==='pdf' && !loading && !unavailable && data && <span className="viewerPages">
         <button aria-label={t('Verkleinern')} title={t('Verkleinern')} disabled={!zoomed} onClick={()=>zoom.current?.scale?.(1/1.5)}><ZoomOut/></button>
         {pages>1 && <>
@@ -572,21 +566,7 @@ export function FileDialog({selected,store,close,readonly=false}:{selected:Selec
         </>}
         <button aria-label={t('Vergrößern')} title={t('Vergrößern')} onClick={()=>zoom.current?.scale?.(1.5)}><ZoomIn/></button>
       </span>}
-      {!readonly && <button disabled={busy} aria-label={t('Entfernen')} title={t('Entfernen')} onClick={()=>setMode('remove')}><Trash2/></button>}
-    </footer>}
-    {overlay && <div className="viewerOverlay" onClick={cancel}>
-      <div className="viewerActions" role="group" aria-label={mode==='share'?t('Teilen'):t('Anhang entfernen?')}
-        onClick={e=>e.stopPropagation()}>
-        {mode==='share' ? <>
-          <button autoFocus onClick={()=>void send(true)}><Share2/>{t('Mit anderer App teilen')}</button>
-          <button onClick={()=>void send(false)}><Download/>{t('Auf Gerät sichern')}</button>
-        </> : <>
-          <p>{t('Anhang entfernen?')}</p>
-          <button className="danger" onClick={()=>change(true)}><Trash2/>{t('Entfernen')}</button>
-        </>}
-        <button autoFocus={mode==='remove'} onClick={cancel}>{t('Abbrechen')}</button>
-      </div>
-    </div>}
+    </footer>
   </Dialog>
   return readonly ? createPortal(viewer,document.body) : viewer
 }

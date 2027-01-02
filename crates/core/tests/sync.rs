@@ -132,6 +132,17 @@ fn attachments_require_version_three_and_survive_independent_text_edits() {
 }
 
 #[test]
+fn attachment_rotation_is_optional_and_only_accepts_quarter_turns() {
+    let mut note: Value = serde_json::from_str(include_str!("media.json")).unwrap();
+    let vault = Vault::from_key(&[32; 32]).unwrap();
+    for angle in [90, 180, 270, 45, 360] {
+        note["blocks"][1]["runs"][0]["file"]["rotation"] = json!(angle);
+        let record: Record = serde_json::from_value(note.clone()).unwrap();
+        assert_eq!(vault.seal(&record).is_ok(), matches!(angle, 90 | 180 | 270));
+    }
+}
+
+#[test]
 fn native_restore_replaces_only_the_empty_library_and_can_resume_after_restart() {
     let dir = tempfile::tempdir().unwrap();
     let open = || Store::load(dir.path(), |_| Vault::from_key(&[1; 32])).unwrap();

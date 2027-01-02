@@ -44,6 +44,7 @@ for(const record of [false,true]) test('D-12 · Android-Zeitsprung bei '+(record
     await (await chooser).setFiles({name:'Audio.webm',mimeType:'audio/webm',buffer:broken})
   }
   await page.locator('.attachment').click()
+  await button('Vorschau').click()
   const audio=page.locator('.fileDisplay audio')
   await expect.poll(()=>audio.evaluate(node=>(node as HTMLAudioElement).duration)).toBeCloseTo(3.48,2)
   const playback=await audio.evaluate(async node=>{
@@ -52,11 +53,7 @@ for(const record of [false,true]) test('D-12 · Android-Zeitsprung bei '+(record
   })
   expect(Buffer.from(playback).equals(correct)).toBe(true)
   const saving=page.waitForEvent('download')
-  const share=page.locator('.viewerTools').getByRole('button',{name:'Teilen',exact:true})
-  if(await share.isVisible()) {
-    await share.click()
-    await button('Auf Gerät sichern').click()
-  } else await button('Original sichern').click()
+  await button('Original sichern').click()
   const original=readFileSync(await (await saving).path())
   expect(original.equals(record?correct:broken)).toBe(true)
 })

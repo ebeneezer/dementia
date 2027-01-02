@@ -49,7 +49,7 @@ export async function validateProjection(entries:Original[],root:string,kind:'no
 // references or a file copied across note boundaries on their authority.
 export function checkEdits(base:Original[],next:Original[]) {
   if(base.length!==next.length) throw Error('invalid-edits')
-  const files=(n:Note)=>attachments(n).map(f=>[f.id,f.key,f.size,f.mime,f.name]).sort()
+  const files=(n:Note)=>attachments(n).map(f=>[f.id,f.key,f.size,f.mime,f.name,f.rotation]).sort()
   for(let i=0;i<base.length;i++) {
     const a=base[i],b=next[i]
     if(a.kind==='directory' && same(a,b)) continue

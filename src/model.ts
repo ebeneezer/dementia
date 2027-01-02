@@ -15,7 +15,7 @@ export const fonts = {serif:'Serif', mono:'Mono'}
 export const sizes = {small:t('Klein'), large:t('Groß'), xlarge:t('Sehr groß')}
 export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | Color
 export type Attachment = {
-  id:string; name:string; mime:string; size:number; key:string; small:boolean
+  id:string; name:string; mime:string; size:number; key:string; small:boolean; rotation?:number
 }
 export type Run = {
   file?: Attachment

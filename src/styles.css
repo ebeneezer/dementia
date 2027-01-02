@@ -126,7 +126,7 @@ h2 { font-size: 17px; letter-spacing: -.3px; font-weight: 650; margin: 11px 10px
 .menu button:disabled, .menu button:disabled:hover { background:none; color:inherit }
 .groupOptions { margin-block:3px; padding:4px; background:var(--sidebar); border-radius:8px }
 .groupOptions h3 { margin-top:5px }
-.page { flex: 1; display: flex; flex-direction: column; overflow: auto; scroll-padding-block: 12px 72px }
+.page { position:relative; flex: 1; display: flex; flex-direction: column; overflow: auto; scroll-padding-block: 12px 72px }
 .page.fileDrop { outline: 2px solid var(--gold); outline-offset: -3px }
 .page time { font-size: 12px; text-align: center; color: var(--muted); padding: 4px 0 15px }
 .paper { flex: 1; display: flex; flex-direction: column }
@@ -533,6 +533,38 @@ dialog.fileDialog { width:min(380px,94vw); max-height:90dvh; overflow:auto; padd
 .menu .previewSize button[aria-pressed=true] { color:var(--accent); background:var(--hover); font-weight:600 }
 .menu .previewSize button:hover { background:var(--hover); color:var(--accent) }
 
+/* Keep attachment actions in the note, outside the editable document. */
+.page .attachmentTools {
+  --tool-size:32px;
+  position:absolute; z-index:3; display:flex; flex-direction:column; align-items:center; justify-content:start;
+  width:max-content; max-width:calc(100% - 8px); max-height:calc(100% - 8px); overflow:auto;
+  gap:1px; margin:0; padding:3px; border:1px solid var(--line); border-radius:14px;
+  background:var(--canvas); box-shadow:0 2px 9px #0002,0 1px 3px #0001;
+  scrollbar-width:none; overscroll-behavior:contain
+}
+.attachmentTools::-webkit-scrollbar { display:none }
+.page .attachmentTools button {
+  display:grid; place-items:center; flex:none; width:var(--tool-size); height:var(--tool-size);
+  padding:0; border-radius:10px; background:none; color:var(--accent); touch-action:manipulation
+}
+.page .attachmentTools button.danger { color:var(--text-red) }
+.page .attachmentTools svg { width:18px; height:18px; stroke-width:1.8 }
+.page .attachmentTools button:focus-visible { outline-color:var(--gold) }
+.page .attachmentTools button:active { background:var(--active) }
+@media (hover:hover) {
+  .page .attachmentTools button:hover { background:var(--hover) }
+}
+@media (pointer:coarse) {
+  .page .attachmentTools { --tool-size:42px; border-radius:16px }
+  .page .attachmentTools svg { width:21px; height:21px }
+}
+.page .attachmentTools[data-mode=rename] { flex-direction:row; width:min(315px,calc(100% - 12px)) }
+.page .attachmentTools input {
+  flex:1; min-width:0; margin:0; padding:6px; border:0; border-radius:9px;
+  font:inherit; font-size:16px; background:var(--sidebar); color:var(--ink); outline-color:var(--gold)
+}
+.attachmentTools [role=alert] { padding:6px; color:var(--text-red); max-width:180px; font-size:13px }
+
 /* Attachment viewer. Only the preview surface owns pinch and pan gestures. */
 dialog.attachmentViewer[open] {
   display:flex; flex-direction:column; padding:0; width:min(820px,94vw); height:min(850px,90dvh);
@@ -556,9 +588,6 @@ dialog .fullscreenExit { display:none }
 .viewerTitle small { display:block; font-size:12px; font-weight:400; margin-top:1px }
 .viewerName { display:flex; white-space:pre; justify-content:center; overflow:hidden }
 .viewerName span { overflow:hidden; text-overflow:ellipsis }
-.attachmentViewer .viewerTitle input {
-  background:var(--sidebar); font-size:16px; min-width:0; margin:0; padding:8px; outline-color:var(--accent)
-}
 .viewerBody { flex:1; min-height:0; position:relative; background:color-mix(in srgb,var(--sidebar) 65%,var(--canvas)) }
 .attachmentViewer .fileDisplay { position:absolute; inset:0; overflow:hidden; outline:none }
 .fileDisplay[data-zoomable=true] { touch-action:none }
@@ -579,7 +608,7 @@ dialog .fullscreenExit { display:none }
 }
 .attachmentViewer .pdfPage + .pdfPage { margin-top:12px }
 .fileDisplay .pdfPage canvas { inset:0; width:100%; height:100% }
-.attachmentViewer[data-readonly=true] :is(.viewerTitle,.viewerTools)::after { content:""; width:48px; flex:none }
+.attachmentViewer :is(.viewerTitle,.viewerTools)::after { content:""; width:48px; flex:none }
 @media (max-width:390px) {
   .attachmentViewer .viewerPages button { min-width:38px }
   .attachmentViewer .viewerPages { font-size:12px }
@@ -595,11 +624,6 @@ dialog .fullscreenExit { display:none }
 .attachmentViewer .viewerTools { border-top:1px solid var(--line) }
 .viewerPages { display:flex; align-items:center; font-size:14px; font-variant-numeric:tabular-nums }
 .attachmentViewer p { margin:0; padding:10px 16px; font-size:14px; text-align:center }
-.attachmentViewer .viewerOverlay { position:absolute; inset:0; background:#0003; justify-content:flex-start; align-items:flex-end; padding:12px }
-.attachmentViewer .viewerActions {
-  display:block; min-width:min(100%,255px); max-width:100%; overflow:auto; max-height:100%; background:var(--canvas);
-  border:1px solid var(--line); border-radius:15px; box-shadow:0 5px 35px #0003
-}
 .viewerActions button {
   width:100%; min-height:48px; padding-inline:18px; font-size:16px; color:var(--ink);
   justify-content:flex-start; background:none; border-radius:0; gap:12px
@@ -619,8 +643,6 @@ dialog .fullscreenExit { display:none }
   }
   .viewerTitle::before { display:none }
   .attachmentViewer .fullscreenExit { display:flex; font-size:14px }
-  .attachmentViewer .viewerOverlay { padding-bottom:calc(12px + env(safe-area-inset-bottom)); justify-content:center }
-  .attachmentViewer .viewerActions { width:min(100%,430px) }
   .menu .previewSize button { min-height:42px }
 }
 

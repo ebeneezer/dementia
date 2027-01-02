@@ -230,6 +230,7 @@ test('D-12 · Nach dem Ablegen zwei große Bilder nacheinander öffnen',async({p
   for(const image of await images.all()) {
     await image.evaluate(el=>el.scrollIntoView({block:'center'}))
     await image.click()
+    await button(page,'Vorschau').click()
     await expect(page.locator('.viewerName')).toHaveText((await image.getAttribute('title'))!)
     await page.keyboard.press('Escape')
     await expect(page.locator('.attachmentViewer')).toHaveCount(0)
@@ -285,7 +286,8 @@ test('D-12 · Datei ziehen, umbenennen, entfernen und rückgängig machen',async
   await page.reload()
   await card.click()
   await button(page,'Entfernen').click()
-  await page.locator('.viewerActions').getByRole('button',{name:'Entfernen'}).click()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await page.getByRole('toolbar',{name:'Anhang entfernen?'}).getByRole('button',{name:'Entfernen'}).click()
   await expect(card).toHaveCount(0)
   await button(page,'Rückgängig').click()
   await card.click()
@@ -326,6 +328,7 @@ test('D-12 · Audioaufnahme abbrechen oder als abspielbare Datei sichern',async(
   await button(page,'Aufnahme beenden').click()
   await expect(page.locator('.row .thumbnail .audioPlay')).toBeVisible()
   await page.locator('.attachment .audioPlay').click({timeout:5000})
+  await button(page,'Vorschau').click()
   await expect(page.locator('.fileDisplay audio')).toBeVisible()
   await expect.poll(()=>page.locator('.fileDisplay audio').evaluate(node=>(node as HTMLAudioElement).readyState)).toBeGreaterThan(1)
   expect((await download(page,()=>button(page,'Original sichern').click())).buffer.length).toBeGreaterThan(0)
@@ -361,6 +364,7 @@ test.describe('Mobile Anhangsvorschau',()=>{
     const width=(await bounds(inline)).width
     expect(width).toBeGreaterThan(300)
     await inline.tap()
+    await button(page,'Vorschau').tap()
     await expect(full).toBeVisible()
     await expect(page.locator('.attachmentViewer input')).toHaveCount(0)
     await expect.poll(async()=>(await bounds(full)).width).toBeCloseTo(375,0)
