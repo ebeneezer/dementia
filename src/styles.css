@@ -492,7 +492,11 @@ dialog p { overflow-wrap: anywhere }
   width:min(calc(100% - 4px), calc(max(120px, 100dvh - var(--file-bars, 146px)) * var(--file-ratio)))
 }
 .attachment.pdf { --file-bars:202px }
-[data-previews=small] .attachment.preview, .workspace:not([data-previews]) .attachment.preview.small { max-width:145px }
+[data-previews=small] .attachment.preview:not([data-inline-size]),
+.workspace:not([data-previews]) .attachment.preview.small:not([data-inline-size]),
+.attachment.preview[data-inline-size=small] {
+  max-width:min(145px,calc(145px * var(--file-ratio)),65%)
+}
 .attachment.preview span { padding:8px 12px }
 .attachment canvas { display:block; width:100%; height:auto }
 .attachment.ProseMirror-selectednode { outline:3px solid var(--gold); outline-offset:1px; background:var(--active) }

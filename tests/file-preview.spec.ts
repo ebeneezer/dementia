@@ -312,6 +312,52 @@ test('D-12 · Web behält die Symbolleiste bei Ablehnung und Abbruch am Bildrand
   expect(await saveOriginal(page)).toEqual(bytes)
 })
 
+test('D-12 · Direktzoom betrifft nur das markierte Bild und bleibt ohne Dialog und Dateiabruf',async({page,context})=>{
+  await page.addInitScript(()=>localStorage.setItem('attachmentSize','small'))
+  const png=readFileSync('public/192x192.png')
+  await attach(page,[file('Links.png',png,'image/png'),file('Rechts.png',png,'image/png')])
+  const images=page.locator('.attachment.photo')
+  const left=images.first(),right=images.last()
+  await expect(images).toHaveCount(2)
+  await expect(page.locator('.thumbnail canvas')).toBeVisible()
+  await context.setOffline(true)
+  const widths=()=>images.evaluateAll(items=>items.map(el=>el.clientWidth))
+  const initial=await widths()
+  expect(initial.every(width=>width<=145)).toBe(true)
+  const original=await left.locator('canvas').elementHandle()
+  await page.evaluate(()=>{
+    const get=IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get=function(key) {
+      if(String(key).startsWith('media/')) document.body.dataset.reread='true'
+      return get.call(this,key)
+    }
+  })
+  await left.click()
+  const tools=page.locator('.attachmentTools')
+  const zoomIn=tools.getByRole('button',{name:'Vergrößern'})
+  await zoomIn.click()
+  await expect(left).toHaveClass(/ProseMirror-selectednode/)
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  await expect.poll(async()=>(await widths())[0]).toBeGreaterThan(300)
+  expect((await widths())[1]).toBe(initial[1])
+  await expect(tools).toBeInViewport({ratio:0.99})
+  await page.keyboard.press('Escape')
+  await right.click()
+  await expect(zoomIn).toBeVisible()
+  await left.click()
+  await button(page,'Verkleinern').press('Enter')
+  await expect.poll(widths).toEqual(initial)
+  await expect(zoomIn).toBeVisible()
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  expect(await original.evaluate(canvas=>canvas.isConnected)).toBe(true)
+  await expect(page.locator('body')).not.toHaveAttribute('data-reread','true')
+  expect(await page.evaluate(()=>localStorage.getItem('attachmentSize'))).toBe('small')
+  await zoomIn.click()
+  await button(page,'Listenoptionen').click()
+  await button(page,'Klein').click()
+  await expect.poll(widths).toEqual(initial)
+})
+
 test('D-12 · Symbolleiste folgt dem Bildrand, Drehen erhält das Original auch offline',async({page,context})=>{
   const data=await page.evaluate(()=>{
     const canvas=document.createElement('canvas')
@@ -514,6 +560,15 @@ test.describe('Mobile PDF-Vorschau',()=>{
     const image=(await page.locator('.attachment.pdf').boundingBox())!
     const rail=(await tools.boundingBox())!
     expect(image.x+image.width-rail.x-rail.width).toBeCloseTo(8,0)
+    await button(page,'Verkleinern').tap()
+    await expect(button(page,'Vergrößern')).toBeInViewport()
+    const pdf=page.locator('.attachment.pdf')
+    expect((await pdf.boundingBox())!.width).toBeLessThanOrEqual(145)
+    await expect(pdf).toHaveClass(/ProseMirror-selectednode/)
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
+    await button(page,'Vergrößern').tap()
+    await expect.poll(async()=>(await pdf.boundingBox())!.width).toBeCloseTo(image.width,0)
+    await expect(page.locator('dialog[open]')).toHaveCount(0)
     await button(page,'Vorschau').tap()
     const stage=page.locator('.fileDisplay')
     await expect(stage.locator('canvas').first()).toBeVisible()

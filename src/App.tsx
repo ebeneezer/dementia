@@ -1169,6 +1169,7 @@ export default function App({ store }: { store: Store }) {
               {(['small','large'] as const).map(size=>
                 <button key={size} aria-pressed={indicatedSize===size} onClick={()=>{
                   localStorage.setItem('attachmentSize',size)
+                  host.current?.querySelectorAll('[data-inline-size]').forEach(el=>el.removeAttribute('data-inline-size'))
                   setPreviewSize(size)
                   setMenu(false)
                 }}>{size==='small' ? t('Klein') : t('Groß')}</button>)}

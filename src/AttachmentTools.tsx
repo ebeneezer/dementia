@@ -2,7 +2,7 @@ import {useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {isTauri} from '@tauri-apps/api/core'
 import {NodeSelection,TextSelection} from '@tiptap/pm/state'
 import {closeHistory} from '@tiptap/pm/history'
-import {Check,Download,Maximize2,Pencil,Play,RotateCw,Share,Share2,Trash2,X} from 'lucide-react'
+import {Check,Download,Eye,Maximize2,Minimize2,Pencil,Play,RotateCw,Share,Share2,Trash2,X} from 'lucide-react'
 import type {SelectedFile} from './Attachments'
 import type {Store} from './storage'
 import type {Attachment} from './model'
@@ -13,6 +13,13 @@ import {dialogType} from './preview'
 import {t} from './language'
 
 const browser=!isTauri() && !android
+
+// Use the same defaults as the editor, including older per-file sizes.
+function inlineSize(dom:HTMLElement) {
+  if(!dom.classList.contains('preview')) return
+  const size=dom.dataset.inlineSize ?? dom.closest<HTMLElement>('.workspace')?.dataset.previews
+  return (size ? size==='small' : dom.classList.contains('small')) ? 'small' : 'large'
+}
 
 // The controls are a sibling of the editable paper. They scroll with the
 // attachment, outside ProseMirror's document and any clipped table cell.
@@ -75,7 +82,7 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
   const prepared=useRef<File>(undefined)
   const pending=useRef<Promise<File|undefined>>(undefined)
   const expiry=useRef<number>(undefined)
-  const [rotate,setRotate]=useState(false)
+  const [size,setSize]=useState(()=>inlineSize(dom))
   const kind=dialogType(file)
   const canShare=useMemo(()=>{
     if(readonly) return false
@@ -93,6 +100,12 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
   function deselect() {
     const pos=position()
     if(pos!==undefined) editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc,pos+1)))
+  }
+  function toggleSize() {
+    if(!size || position()===undefined) return
+    // This is a local view of the existing canvas, not an edit to the note.
+    dom.dataset.inlineSize=size==='small'?'large':'small'
+    dom.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
   }
   function change(next?:Attachment) {
     const pos=position()
@@ -179,10 +192,10 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
   }
 
   useLayoutEffect(()=>{
-    const update=()=>setRotate(dom.matches('.photo,.pdf'))
+    const update=()=>setSize(inlineSize(dom))
     update()
     const observer=new MutationObserver(update)
-    observer.observe(dom,{attributes:true,attributeFilter:['class']})
+    observer.observe(dom,{attributes:true,attributeFilter:['class','data-inline-size']})
     return ()=>observer.disconnect()
   },[dom])
   useLayoutEffect(()=>anchorTools(bar.current!,dom,hint.current),[dom,mode,message])
@@ -243,10 +256,12 @@ export function AttachmentTools({selected,store,readonly=false,preview}:Props) {
     </> : mode==='remove' ? <>
       {cancel}{action(t('Entfernen'),<Check/>,()=>change(),'danger')}
     </> : <>
-      {action(t('Vorschau'),kind==='audio'||kind==='video'?<Play/>:<Maximize2/>,()=>preview(selected))}
+      {size && (size==='small' ? action(t('Vergrößern'),<Maximize2/>,toggleSize)
+        : action(t('Verkleinern'),<Minimize2/>,toggleSize))}
+      {action(t('Vorschau'),kind==='audio'||kind==='video'?<Play/>:<Eye/>,()=>preview(selected))}
       {canShare && action(t('Teilen'),android?<Share2/>:<Share/>,()=>void send(true),'share')}
       {action(t('Original sichern'),<Download/>,()=>void send(false))}
-      {!readonly && rotate && action(t('Drehen'),<RotateCw/>,turn)}
+      {!readonly && size && dom.matches('.photo,.pdf') && action(t('Drehen'),<RotateCw/>,turn)}
       {!readonly && action(t('Anhang umbenennen'),<Pencil/>,()=>setMode('rename'))}
       {!readonly && action(t('Entfernen'),<Trash2/>,()=>setMode('remove'),'danger')}
     </>}
